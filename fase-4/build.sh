@@ -28,7 +28,7 @@ jar --create --file build/capa-runtime.jar -C build/clases/runtime .
 
 echo "==> 2/3 escena.jar (inventarios en Rust, el mundo de la fase 2 y la escena de prueba)"
 javac -proc:none -cp "$CP:$MC_JAR:build/clases/runtime" -d build/clases/escena \
-  $(find ../capa/java-juego ../fase-2/java/mundo java/escena -name '*.java')
+  $(find ../capa/java-juego "$CAPA_VERSION" ../fase-2/java/mundo java/escena -name '*.java')
 jar --create --file build/escena.jar -C build/clases/escena .
 
 echo "==> 3/3 mod-fundidor.jar (el mod de prueba)"

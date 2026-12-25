@@ -7,9 +7,11 @@ import net.minecraft.SharedConstants;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 
 import java.nio.file.Path;
@@ -42,6 +44,20 @@ public final class Escena {
         n.addFreshEntityWithPassengers(e);
         return e;
     }
+
+    /** La pareja en Java de una criatura que ya existe en otro sitio, con el mismo número (fase 8). */
+    static void llegar(NivelServidor n, String tipo, int id, int edad, double x, double y, double z) {
+        sembrar(n, -2, id);
+        Entity e = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(tipo)).create(n, EntitySpawnReason.LOAD);
+        if (e == null) throw new IllegalArgumentException("no se puede crear " + tipo);
+        e.setId(id);
+        if (e instanceof AgeableMob a) a.setAge(edad);
+        e.snapTo(x, y, z, 0, 0);
+        n.addFreshEntity(e);
+    }
+
+    /** Lo que hace Mob.checkDespawn cuando hay un jugador a menos de 32 bloques. */
+    static void acompañar(NivelServidor n, int id) { ((LivingEntity) n.getEntity(id)).setNoActionTime(0); }
 
     static void turno(NivelServidor n, Entity e, long tick) {
         sembrar(n, tick, e.getId());

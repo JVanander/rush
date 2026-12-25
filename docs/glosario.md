@@ -67,6 +67,7 @@ Las palabras técnicas que aparecen en este repositorio, explicadas para alguien
 | **Mostrador** | El lugar de la memoria donde Rust deja esas copias. Nada vive ahí de forma permanente |
 | **Prestar al vuelo** | Prestar una criatura en el momento en que Java la encuentra, aunque no tuviera turno |
 | **Lugar** | El espacio del mostrador que ocupa una criatura desde que nace hasta que Java la olvida |
+| **Anfitrión** | El programa que arranca Horizon con nuestro puente dentro |
 | **Turno** | La actualización de una criatura dentro de un tick. Rust decide quién tiene turno en Java |
 | **Anotar** | Guardar un cambio que pidió Java para aplicarlo al terminar el tick. Mientras tanto, Rust ya contesta como si estuviera hecho |
 | **Árbitro** | Un Minecraft sin nada nuestro que repite una prueba y compara cada número |

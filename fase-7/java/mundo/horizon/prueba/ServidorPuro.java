@@ -9,6 +9,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 
+import net.minecraft.world.phys.Vec3;
+
 import java.io.BufferedReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -63,7 +65,7 @@ public final class ServidorPuro {
         crear();
         long tick = 0, comparados = 0;
         List<BlockPos> terreno = new ArrayList<>();
-        Cambio cambio = null;
+        List<Cambio> cambios = new ArrayList<>();
         try (BufferedReader r = Files.newBufferedReader(Path.of(archivo))) {
             for (String linea; (linea = r.readLine()) != null; ) {
                 StringTokenizer t = new StringTokenizer(linea);
@@ -71,10 +73,15 @@ public final class ServidorPuro {
                     case "bloque" -> {
                         BlockPos p = lugar(t);
                         BlockState b = Block.stateById(entero(t));
-                        if (terreno != null) { ponerBloque(p, b); terreno.add(p); } else cambio = new Cambio(p, b);
+                        if (terreno != null) { ponerBloque(p, b); terreno.add(p); } else cambios.add(new Cambio(p, b));
                     }
                     case "listo" -> { terrenoListo(terreno); terreno = null; }
                     case "nace" -> Escena.nacer(nivel, t.nextToken(), entero(t), decimal(t), decimal(t), decimal(t));
+                    // Las cuatro siguientes solo las usa la fase 8.
+                    case "llega" -> Escena.llegar(nivel, t.nextToken(), entero(t), entero(t), decimal(t), decimal(t), decimal(t));
+                    case "presta" -> prestar(nivel.getEntity(entero(t)), t);
+                    case "acompaña" -> Escena.acompañar(nivel, entero(t));
+                    case "hora" -> tick = entero(t) - 1;
                     case "quita" -> nivel.getEntity(entero(t)).discard();
                     case "muda" -> nivel.getEntity(entero(t)).setPos(decimal(t), decimal(t), decimal(t));
                     case "empuja" -> nivel.getEntity(entero(t)).setDeltaMovement(decimal(t), decimal(t), decimal(t));
@@ -84,8 +91,8 @@ public final class ServidorPuro {
                         long antes = System.nanoTime();
                         nivel.empezarTick(++tick);
                         // Con el código de Mojang, para que también compruebe nuestro NivelServidor.cambioBloque.
-                        if (cambio != null) nivel.setBlock(cambio.p, cambio.b, CALLADO);
-                        cambio = null;
+                        for (Cambio c : cambios) nivel.setBlock(c.p, c.b, CALLADO);
+                        cambios.clear();
                         List<Entity> todas = new ArrayList<>();
                         while (t.hasMoreTokens()) todas.add(nivel.getEntity(entero(t)));
                         for (Entity e : todas) Escena.turno(nivel, e, tick);
@@ -134,6 +141,28 @@ public final class ServidorPuro {
         StringBuilder s = new StringBuilder();
         for (int i : ids) s.append(i).append(nivel.getEntity(i) == null ? "(no existe)" : "").append(' ');
         return s.toString();
+    }
+
+    /** Lo contrario de 'datos', salvo la caja: esa la calcula Minecraft al mover la criatura. */
+    private static void prestar(Entity e, StringTokenizer t) {
+        double[] d = new double[24];
+        for (int i = 0; i < d.length; i++) d[i] = decimal(t);
+        if (e instanceof LivingEntity l) {
+            l.setHealth((float) d[0]);
+            l.hurtTime = (int) d[1];
+            l.deathTime = (int) d[2];
+            l.yHeadRot = (float) d[9];
+            l.yBodyRot = (float) d[10];
+        }
+        e.tickCount = (int) d[3];
+        e.fallDistance = d[4];
+        e.setOnGround(d[5] != 0);
+        e.setRemainingFireTicks((int) d[6]);
+        e.setYRot((float) d[7]);
+        e.setXRot((float) d[8]);
+        if (e instanceof AgeableMob a) a.setAge((int) d[11]);
+        if (!e.position().equals(new Vec3(d[12], d[13], d[14]))) e.setPos(d[12], d[13], d[14]);
+        e.setDeltaMovement(d[15], d[16], d[17]);
     }
 
     /** En el mismo orden en que los escribe Rust. */

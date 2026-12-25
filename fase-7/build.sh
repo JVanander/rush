@@ -28,7 +28,7 @@ jar --create --file build/capa-runtime.jar -C build/clases/runtime .
 
 echo "==> 2/3 prueba.jar (el mundo de la prueba)"
 javac -proc:none -cp "$CP:$MC_JAR:build/clases/runtime" -d build/clases/prueba \
-  $(find ../capa/java-juego java/mundo -name '*.java')
+  $(find ../capa/java-juego "$CAPA_VERSION" java/mundo -name '*.java')
 cp java/mundo/azar.mixins.json build/clases/prueba/
 jar --create --file build/prueba.jar -C build/clases/prueba .
 

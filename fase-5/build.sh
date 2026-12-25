@@ -28,7 +28,7 @@ jar --create --file build/capa-runtime.jar -C build/clases/runtime .
 
 echo "==> 2/3 prueba.jar (inventarios, y las escenas de las fases 2, 4 y 5)"
 javac -proc:none -cp "$CP:$MC_JAR:build/clases/runtime" -d build/clases/prueba \
-  $(find ../capa/java-juego ../fase-2/java/mundo ../fase-4/java/escena java -name '*.java')
+  $(find ../capa/java-juego "$CAPA_VERSION" ../fase-2/java/mundo ../fase-4/java/escena java -name '*.java')
 jar --create --file build/prueba.jar -C build/clases/prueba .
 
 echo "==> 3/3 los mods de las fases 2 y 4"

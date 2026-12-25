@@ -5,10 +5,10 @@ Hasta la [fase 4](../fase-4/README.md), un programa nuestro hizo el papel de Hor
 **La respuesta corta:**
 
 1. **Compartir la memoria directamente, como en nuestras pruebas, no funciona.** Horizon guarda sus datos de una forma que Java no puede leer.
-2. **Hay una alternativa razonable:** prestarle a Java una copia de los datos mientras corre el código del mod. Ya funciona en [una prueba nuestra](../fase-5/README.md), todavía no dentro de Horizon.
+2. **Hay una alternativa razonable:** prestarle a Java una copia de los datos mientras corre el código del mod. Funcionó primero en [una prueba nuestra](../fase-5/README.md) y después, con una vaca, [dentro de Horizon](../fase-8/README.md).
 3. **Ya existe otro puente de Java para Horizon**, y está mucho más avanzado que este proyecto. Le falta justo la parte que nosotros investigamos.
 
-Solo leímos código y documentación: no ejecutamos Horizon ni ese puente. Las palabras técnicas están en el [glosario](glosario.md).
+Esta página salió de leer código y documentación. Después, en la fase 8, ejecutamos Horizon; el otro puente no lo hemos ejecutado. Las palabras técnicas están en el [glosario](glosario.md).
 
 ## Cómo guarda Horizon sus datos
 
@@ -48,7 +48,9 @@ Lo que había que averiguar, y lo que falta:
 
 ### Cómo conectarlo sin modificar Horizon
 
-Horizon tiene sus propios Mixins, [escritos en Rust](https://github.com/horizon-rust/horizon/blob/7e84340fbd62e40d68b1c541e8a94ff15d5a1719/docs/modding/src/concepts/native-route/2-mixins.md). Un mod nativo puede poner código al principio de una función del juego y cancelarla. En teoría bastaría para desviar el tick de una criatura hacia Java, sin mantener una copia propia de Horizon. Tampoco lo hemos probado.
+Horizon tiene sus propios Mixins, [escritos en Rust](https://github.com/horizon-rust/horizon/blob/7e84340fbd62e40d68b1c541e8a94ff15d5a1719/docs/modding/src/concepts/native-route/2-mixins.md). Un mod nativo puede poner código al principio de una función del juego y cancelarla. En teoría bastaría para desviar el tick de una criatura hacia Java, sin mantener una copia propia de Horizon.
+
+La [fase 8](../fase-8/README.md) probó ese desvío en el Horizon verdadero y funciona, pero poniendo el código a mano. Falta hacerlo como mod nativo.
 
 ## Ya existe un puente de Java
 

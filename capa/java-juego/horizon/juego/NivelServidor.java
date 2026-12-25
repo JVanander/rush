@@ -14,7 +14,6 @@ import net.minecraft.world.level.entity.PersistentEntitySectionManager;
 import net.minecraft.world.level.entity.Visibility;
 import net.minecraft.world.level.storage.LevelStorageSource;
 
-import java.util.List;
 import java.util.Map;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
@@ -26,10 +25,9 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
  *
  * No avanza solo. Rust decide qué criaturas tienen turno, y cuándo.
  */
-public final class NivelServidor extends ServerLevel {
+public final class NivelServidor extends NivelBase {
     private NivelServidor(MinecraftServer s, LevelStorageSource.LevelStorageAccess acceso, LevelStem dimension) {
-        super(s, Interno.leer(MinecraftServer.class, "executor", s), acceso, s.getWorldData().overworldData(), Level.OVERWORLD,
-                dimension, false, 0L, List.of(), true);
+        super(s, acceso, dimension);
         noSave = true;
     }
 

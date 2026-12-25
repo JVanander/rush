@@ -1,0 +1,21 @@
+[package]
+name = "rush-horizon"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Fase 8: Horizon con las vacas en Java"
+# Tiene que compilarse con las mismas dependencias que Horizon (ver preparar.sh).
+workspace = "../../local/horizon"
+
+[[bin]]
+name = "rush-horizon"
+path = "src/main.rs"
+
+[dependencies]
+horizon-game = { path = "../../local/horizon/crates/horizon-game", default-features = false }
+horizon-client = { path = "../../local/horizon/crates/horizon-client", default-features = false }
+horizon-world = { path = "../../local/horizon/crates/horizon-world" }
+horizon-core = { path = "../../local/horizon/crates/horizon-core" }
+horizon-guest-stack = { path = "../../local/horizon/crates/horizon-guest-stack" }
+jni = { version = "0.21", features = ["invocation"] }
+anyhow = "1"

@@ -2,7 +2,7 @@
 
 **Un experimento para que los mods de Java de Minecraft funcionen en un Minecraft escrito en Rust.**
 
-> **Estado:** investigación. Las piezas básicas ya funcionan con clases reales de Minecraft 26.3, pero **todavía no puedes jugar con mods usando esto**: aún no está conectado a Horizon. Es un proyecto independiente, no oficial de Horizon ni de Mojang.
+> **Estado:** investigación. Un mod de prueba ya cambia el comportamiento de una vaca dentro del Horizon verdadero, pero **todavía no puedes jugar con mods usando esto**: solo funciona con vacas. Es un proyecto independiente, no oficial de Horizon ni de Mojang.
 
 **En esta página:** [el problema](#el-problema) · [la idea](#la-idea) · [qué está probado](#qué-está-probado) · [qué falta](#qué-falta) · [pruébalo](#pruébalo) · [preguntas](#preguntas-frecuentes) · [carpetas](#qué-hay-en-cada-carpeta)
 
@@ -111,7 +111,7 @@ Para buscar errores, comparamos un inventario normal con uno en Rust durante 200
 
 *Cómo leerla: es el tiempo por criatura en cada tick. Las dos barras de arriba son lo que cuesta prestar; la de abajo, lo que tarda Minecraft en actualizar la criatura.*
 
-Los mods de las fases 2 y 4 dieron los mismos resultados con datos guardados al estilo de Horizon. Además, Rust ahora entiende el nombre de la espada y puede cambiarlo. Es una imitación nuestra: **aún no lo probamos dentro de Horizon**.
+Los mods de las fases 2 y 4 dieron los mismos resultados con datos guardados al estilo de Horizon. Además, Rust ahora entiende el nombre de la espada y puede cambiarlo. Es una imitación nuestra; la fase 8 la lleva al juego real.
 
 → [Detalles de la fase 5](fase-5/README.md)
 
@@ -145,6 +145,21 @@ Probamos las 92 especies con vida que tiene el juego, además del jugador, y tod
 
 → [Detalles de la fase 7](fase-7/README.md)
 
+### ✅ Fase 8: ¿funciona dentro del Horizon verdadero?
+
+**Sí, con una vaca.** Abrimos un mundo normal en Horizon y dejamos que el turno de la vaca lo hiciera Java. Con el mod, huye de un zombi que mueve Horizon:
+
+```mermaid
+flowchart TD
+  H["Horizon mueve al zombi<br/>en Rust"] --> V["Toca mover a la vaca"]
+  V --> J["Java ejecuta el código de Minecraft<br/>con el mod: ¡hay un zombi!"]
+  J --> R["Horizon recibe la vaca,<br/>que ya se está alejando"]
+```
+
+Sus movimientos son idénticos a los de Minecraft 26.4.1 puro. Con Java ya caliente, su turno tarda unas cuatro veces más que el de Horizon: 30 millonésimas de segundo en vez de 8. Los primeros son bastante más lentos. Por eso conviene usarlo solo en lo que un mod cambió.
+
+→ [Detalles de la fase 8](fase-8/README.md)
+
 ## Qué falta
 
 | Falta | Por qué importa |
@@ -152,7 +167,8 @@ Probamos las 92 especies con vida que tiene el juego, además del jugador, y tod
 | **Compartir los demás objetos** (mapas, listas que crecen) | Unos 9 de cada 10 mods que cambian la lógica del juego necesitan algún objeto. Solo están resueltos los inventarios |
 | **Jugadores** | Los animales y monstruos ya funcionan, pero en las pruebas no hay nadie a quien perseguir. Un jugador necesita además una conexión de red |
 | **Responder las demás preguntas** | Rust ya contesta por bloques y criaturas cercanas. Faltan la luz, el clima y muchas otras |
-| **Conectarlo a Horizon** | Hasta ahora un programa nuestro hace su papel. [Leímos el código de Horizon](docs/horizon.md) y las fases 5, 6 y 7 imitan su forma de guardar los datos, pero falta probarlo dentro del juego |
+| **Más que vacas en Horizon** | Las 92 especies ya funcionan en nuestro programa de prueba. Falta conectarlas al juego una por una, y que se entienda con los golpes, los sonidos y los jugadores |
+| **Instalarlo como un mod** | Hoy hay que agregar diez líneas al código de Horizon. Sus [mods nativos](docs/horizon.md#cómo-conectarlo-sin-modificar-horizon) deberían permitir lo mismo sin tocarlo |
 | **Correr un mod real completo** | Los mods que ejecutamos hasta ahora los escribimos nosotros para probar |
 | **Pantallas y gráficos** | Todavía no se ha empezado |
 
@@ -160,7 +176,7 @@ Los mods de rendimiento, como Sodium o Lithium, quedan fuera a propósito: reemp
 
 ## Pruébalo
 
-La fase 7 es la más completa. Necesitas:
+La fase 7 es la más completa de las que no necesitan compilar Horizon. Necesitas:
 
 - Linux
 - [JDK](https://adoptium.net/) 25 o más nuevo (las herramientas para compilar Java)
@@ -213,7 +229,8 @@ No. Todo se genera en tu computadora con tu copia, y nada de eso se sube aquí.
 | [`fase-5/`](fase-5/README.md) | Los datos guardados como en Horizon y prestados a Java |
 | [`fase-6/`](fase-6/README.md) | Java le pregunta a Rust por bloques y criaturas a mitad del tick |
 | [`fase-7/`](fase-7/README.md) | Animales y monstruos que piensan, con sus datos en Rust |
-| [`capa/`](capa/) | El código de Java que comparten las fases 2, 4, 5, 6 y 7 |
+| [`fase-8/`](fase-8/README.md) | Una vaca del Horizon verdadero, movida por Java |
+| [`capa/`](capa/) | El código de Java que comparten las fases 2 y 4 a 8 |
 
 Dentro de cada fase, `rust-host/` es el lado de Rust y `java/` el lado de Java. La fase 3 solo tiene Java y un script de Python.
 

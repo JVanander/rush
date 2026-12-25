@@ -8,3 +8,5 @@ MC_LIBS="$MINECRAFT_DIR/libraries"
 for f in "$MC_JAR" "$MC_JSON"; do
   [ -f "$f" ] || { echo "No encuentro $f. Indica tu carpeta con MINECRAFT_DIR y la versión con MC_VERSION."; exit 1; }
 done
+# Las pocas piezas de la capa que dependen de la versión de Minecraft.
+CAPA_VERSION="../capa/java-juego-$MC_VERSION"

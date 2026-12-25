@@ -41,6 +41,11 @@ public final class ServidorRust {
         nivel.criaturasDeRust(criaturas);
     }
 
+    public static void llegar(String tipo, int id, int edad, double x, double y, double z) { Escena.llegar(nivel, tipo, id, edad, x, y, z); }
+
+    /** Hay un jugador cerca, aunque Java no lo vea (fase 8). */
+    public static void acompañar(int id) { Escena.acompañar(nivel, id); }
+
     public static void nacer(String tipo, int semilla, double x, double y, double z) { Escena.nacer(nivel, tipo, semilla, x, y, z); }
 
     /**
