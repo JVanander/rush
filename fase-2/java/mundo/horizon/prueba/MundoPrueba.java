@@ -2,6 +2,7 @@ package horizon.prueba;
 
 import net.minecraft.SharedConstants;
 import net.minecraft.core.Registry;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.RegistryDataLoader;
 import net.minecraft.server.Bootstrap;
@@ -24,6 +25,8 @@ public final class MundoPrueba {
     private MundoPrueba() { }
 
     private static NivelVacio nivel;
+    /** Los registros ya cargados, para las pruebas que arman su propio mundo. */
+    static RegistryAccess registros;
 
     /** Arranca los registros reales de Minecraft (sin ventana ni servidor) y crea el mundo vacío. */
     public static void preparar() {
@@ -38,7 +41,8 @@ public final class MundoPrueba {
         var mundo = RegistryDataLoader.load(datos, base, RegistryDataLoader.WORLD_REGISTRIES, Runnable::run).join();
         capas = capas.replaceFrom(RegistryLayer.WORLD, mundo);
         etiquetas.forEach(Registry.PendingTags::apply);
-        nivel = new NivelVacio(capas.compositeAccess());
+        registros = capas.compositeAccess();
+        nivel = new NivelVacio(registros);
     }
 
     /**

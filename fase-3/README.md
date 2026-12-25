@@ -2,7 +2,7 @@
 
 **La pregunta:** las fases [1](../fase-1/README.md) y [2](../fase-2/README.md) funcionaron con mods pequeños escritos por nosotros. ¿Cuánto trabajo haría falta para los mods que la gente usa?
 
-**La respuesta:** el tamaño es manejable, pero con lo que sabemos hacer hoy no alcanza. Falta resolver cómo compartir objetos complejos.
+**La respuesta:** el tamaño es manejable, pero no alcanza con compartir números: casi todos los mods necesitan también objetos complejos. La [fase 4](../fase-4/README.md) empezó a resolverlos.
 
 Si es lo primero que lees del proyecto, empieza por [Cómo funciona](../docs/como-funciona.md). Las palabras técnicas están en el [glosario](../docs/glosario.md).
 
@@ -106,12 +106,12 @@ flowchart TD
   A["Un mod cambia un método"] --> B["El método usa datos"]
   A --> C["El método llama a otros"]
   B --> D["Números:<br/>✅ resuelto en la fase 2"]
-  B --> E["Objetos:<br/>❌ falta resolver"]
+  B --> E["Objetos:<br/>🟡 inventarios resueltos<br/>en la fase 4"]
   C --> F["Opción 1: los ejecuta Rust"]
   C --> G["Opción 2: se quedan en Java"]
 ```
 
-**Primero hay que resolver los objetos.** Es el siguiente paso propuesto, empezando por algo concreto como un inventario.
+**Primero hay que resolver los objetos.** La [fase 4](../fase-4/README.md) empezó por los inventarios y funcionó. Faltan los demás, como los mapas y las listas que crecen.
 
 **Después, decidir quién ejecuta las llamadas.** Las dos opciones tienen un costo:
 

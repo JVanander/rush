@@ -55,3 +55,8 @@ Las palabras técnicas que aparecen en este repositorio, explicadas para alguien
 | **Proxy** | El objeto de Java que representa a una entidad cuyos datos están en Rust |
 | **Borrador** | Un espacio de memoria que no es de nadie, donde escriben los constructores para no pisar datos reales |
 | **En lote** | Hacer una sola llamada para muchos objetos, en vez de una por objeto |
+| **Pila** | Un montón de ítems iguales que ocupa un espacio del inventario. En el código es un `ItemStack` |
+| **Casilla** | El lugar de la memoria de Rust que corresponde a un espacio del inventario |
+| **Ficha** | Un número que representa detalles que Rust no entiende, como el nombre de una espada. Los detalles los guarda Java |
+| **Versión** | Un contador que sube cuando Rust cambia una casilla. Sirve para saber que una referencia vieja ya no vale |
+| **Semilla** | El número con el que empieza una prueba al azar. Con la misma semilla se repite igual |

@@ -62,7 +62,7 @@ import java.util.function.Consumer;
  * que las partes del tick() que solo corren en un servidor (daño por ahogo,
  * cerebro de los animales...) se saltan.
  */
-public final class NivelVacio extends Level {
+public class NivelVacio extends Level {
     private final Holder<Biome> bioma;
     private final WorldBorder borde = new WorldBorder();
     private final TickRateManager ritmo = new TickRateManager();

@@ -22,8 +22,8 @@ done
 CP="${CP#:}"
 
 echo "==> 1/3 capa-runtime.jar (cascarón, Mixin y puente con Rust)"
-javac -proc:none -cp "$CP" -d build/clases/runtime $(find java/runtime -name '*.java')
-cp -r java/runtime/META-INF build/clases/runtime/
+javac -proc:none -cp "$CP" -d build/clases/runtime $(find ../capa/java -name '*.java')
+cp -r ../capa/java/META-INF build/clases/runtime/
 jar --create --file build/capa-runtime.jar -C build/clases/runtime .
 
 echo "==> 2/3 mundo.jar (un mundo vacío para la prueba)"

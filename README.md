@@ -80,25 +80,41 @@ Funciona con cinco datos por criatura (vida, tiempo de daño, tiempo de muerte, 
 *Cómo leerla: un "campo" es un dato de Minecraft, como la vida o el inventario. Cada línea es un pack. La línea se va aplanando porque los mods nuevos suelen usar datos que otro mod ya usaba.*
 
 - **La buena noticia:** un pack grande necesita unos 1500 datos de Minecraft, no los 9000 o 10 000 que existen.
-- **El problema:** más de la mitad son cosas complejas, como inventarios y listas. Hoy solo sabemos compartir números.
+- **El problema:** más de la mitad son cosas complejas, como inventarios y listas. La fase 4 empieza a resolverlo.
 
 → [Detalles de la fase 3](fase-3/README.md)
+
+### ✅ Fase 4: ¿se puede compartir algo más complejo que un número?
+
+**Sí, los inventarios.** Una tolva de Minecraft pasó ítems de un barril a otro con todo guardado en Rust. Un mod de prueba fundió el hierro por el camino, y una espada llamada "Excalibur" llegó con su nombre:
+
+```mermaid
+flowchart TD
+  A["Barril de arriba<br/>5 de hierro crudo · Excalibur · 3 de tierra"] --> T["Tolva<br/>con el mod: funde el hierro crudo"]
+  T --> B["Barril de abajo<br/>5 lingotes · Excalibur · 3 de tierra"]
+```
+
+Rust sabe qué ítem hay y cuántos. Los detalles que no entiende, como el nombre, los representa con un número, igual que la ficha de un guardarropa.
+
+Para buscar errores, comparamos un inventario normal con uno en Rust durante 200 000 operaciones al azar, y siempre quedaron iguales. Leer un ítem tarda unas 5 veces más que en Minecraft puro, aunque siguen siendo unas 11 milmillonésimas de segundo.
+
+→ [Detalles de la fase 4](fase-4/README.md)
 
 ## Qué falta
 
 | Falta | Por qué importa |
 |---|---|
-| **Compartir objetos complejos** (inventarios, listas) | Los necesitan unos 9 de cada 10 mods que cambian la lógica del juego. Es el siguiente paso propuesto |
+| **Compartir los demás objetos** (mapas, listas que crecen) | Unos 9 de cada 10 mods que cambian la lógica del juego necesitan algún objeto. Solo están resueltos los inventarios |
 | **Decidir qué ejecuta cada lado** | El código que un mod cambia llama a miles de otras partes del juego. Hay que elegir cuáles corren en Rust y cuáles en Java |
 | **Conectarlo a Horizon** | Hasta ahora usamos un programa de prueba propio que hace el papel de Horizon |
-| **Correr un mod real completo** | Los dos mods usados hasta ahora los escribimos nosotros para probar |
+| **Correr un mod real completo** | Los mods que ejecutamos hasta ahora los escribimos nosotros para probar |
 | **Pantallas y gráficos** | Todavía no se ha empezado |
 
 Los mods de rendimiento, como Sodium o Lithium, quedan fuera a propósito: reemplazan el motor del juego, y Horizon ya tiene el suyo.
 
 ## Pruébalo
 
-La fase 2 es la más interesante de ver. Necesitas:
+La fase 4 es la más completa. Necesitas:
 
 - Linux
 - [JDK](https://adoptium.net/) 25 o más nuevo (las herramientas para compilar Java)
@@ -106,7 +122,7 @@ La fase 2 es la más interesante de ver. Necesitas:
 - Minecraft 26.3 con Fabric, ya instalado desde un launcher
 
 ```bash
-cd fase-2
+cd fase-4
 bash build.sh   # compila todo, la primera vez tarda más
 bash run.sh     # corre la prueba, unos 10 segundos
 ```
@@ -143,6 +159,8 @@ No. Todo se genera en tu computadora con tu copia, y nada de eso se sube aquí.
 | [`fase-1/`](fase-1/README.md) | El horno de imitación y las mediciones |
 | [`fase-2/`](fase-2/README.md) | La prueba con una entidad real de Minecraft |
 | [`fase-3/`](fase-3/README.md) | La herramienta que mide mods, y sus resultados |
+| [`fase-4/`](fase-4/README.md) | Los inventarios guardados en Rust |
+| [`capa/`](capa/) | El código de Java que comparten las fases 2 y 4 |
 
 Dentro de cada fase, `rust-host/` es el lado de Rust y `java/` el lado de Java. La fase 3 solo tiene Java y un script de Python.
 

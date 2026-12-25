@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "mod.fundidor.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": ["HopperMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

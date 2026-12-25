@@ -167,7 +167,7 @@ Son mediciones de una laptop y sirven como orden de magnitud. [Aquí están toda
 
 ## 8. Lo que aún no sabemos
 
-- **Cómo compartir objetos complejos.** Un inventario no cabe en una casilla de 4 bytes: es una lista de objetos que a su vez tienen datos. La [fase 3](../fase-3/README.md) midió que más de la mitad de los datos que usan los mods son así.
+- **Cómo compartir todos los objetos complejos.** Más de la mitad de los datos que usan los mods no son números, según la [fase 3](../fase-3/README.md). La [fase 4](../fase-4/README.md) resolvió los inventarios: Rust guarda qué ítem es y cuántos hay, y un número que representa los detalles que no entiende. Faltan los mapas, las listas que crecen y otros.
 - **Qué hacer con las llamadas.** El `tick()` de una criatura llama a muchos otros métodos. ¿Vuelven a Rust o siguen en Java? Lo primero exige que Horizon tenga un equivalente exacto de miles de métodos. Lo segundo hace que buena parte del juego termine en Java.
 - **Si encaja en Horizon.** Nuestro bloque de memoria lo diseñamos nosotros. Horizon organiza sus datos a su manera, y no hemos comprobado si se pueden compartir así.
 - **Qué pasa con varios hilos.** Todas las pruebas hacen una cosa a la vez. Un juego real reparte trabajo entre varios núcleos del procesador.

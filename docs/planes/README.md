@@ -25,4 +25,4 @@ El plan 1 responde que no hace falta escribirlas, porque se pueden sacar del Min
 | Leer 1000 entidades con 200 datos cada una toma 0,2 ms | De 0,016 a 0,13 ms |
 | La fase 3 daría el porcentaje de mods compatibles | Dio el tamaño del trabajo, no la compatibilidad. Los porcentajes del plan siguen siendo estimaciones |
 | La fase 3 usaría el pack ATM10 | Usamos otros cuatro; el más parecido es Create+ ([por qué](../../fase-3/README.md#qué-packs-medimos)) |
-| Después de medir, correr un mod real de Fabric | Proponemos resolver antes cómo compartir objetos, porque los necesitan unos 9 de cada 10 mods que cambian la lógica del juego |
+| Después de medir, correr un mod real de Fabric | Resolvimos antes cómo compartir inventarios ([fase 4](../../fase-4/README.md)), porque unos 9 de cada 10 mods que cambian la lógica del juego necesitan objetos |

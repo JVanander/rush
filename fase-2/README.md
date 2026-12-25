@@ -131,10 +131,10 @@ Para saber qué métodos cambió un mod, comparamos cada uno antes y después. L
 |---|---|
 | `rust-host/src/estado.rs` | Los datos de cada entidad y la tabla que le dice a Java dónde están |
 | `rust-host/src/main.rs` | La prueba completa y sus comprobaciones |
-| `java/runtime/.../GeneradorCascaron.java` | Reescribe las clases para que sus campos vivan en Rust |
-| `java/runtime/.../DatosSincronizados.java` | Conecta datos como la vida |
-| `java/runtime/.../MemoriaRust.java` | Lee y escribe la memoria de Rust, sin poder salirse del bloque de entidades |
-| `java/runtime/.../Puente.java` | Lo que Rust llama en Java |
+| `../capa/java/.../GeneradorCascaron.java` | Reescribe las clases para que sus campos vivan en Rust |
+| `../capa/java/.../DatosSincronizados.java` | Conecta datos como la vida |
+| `../capa/java/.../MemoriaRust.java` | Lee y escribe la memoria de Rust, sin poder salirse del bloque de entidades |
+| `../capa/java/.../Puente.java` | Lo que Rust llama en Java |
 | `java/mundo/` | Un mundo vacío, lo mínimo para que `tick()` pueda correr |
 | `java/mod-vida/` | El mod de prueba |
 
@@ -142,7 +142,7 @@ Para saber qué métodos cambió un mod, comparamos cada uno antes y después. L
 
 - **Horizon.** El programa de Rust es nuestro y hace su papel. Falta ver cómo guarda Horizon sus entidades y si esto encaja.
 - **Animales y monstruos.** Su inteligencia necesita un servidor completo, y nuestro mundo vacío no lo es.
-- **Datos que no sean números.** La posición, por ejemplo, es un objeto con tres coordenadas, y sigue en Java. La [fase 3](../fase-3/README.md) midió que más de la mitad de los datos que usan los mods son así.
+- **Datos que no sean números.** La posición, por ejemplo, es un objeto con tres coordenadas, y sigue en Java. La [fase 3](../fase-3/README.md) midió que más de la mitad de los datos que usan los mods son así, y la [fase 4](../fase-4/README.md) resolvió los inventarios.
 - **Entidades creadas por un mod.** Si un mod hace aparecer una entidad, nadie le asigna espacio en Rust. Se quedaría en el borrador, mezclando sus datos con los de otras.
 - **Varios hilos o varios mundos** a la vez.
 - **El tiempo de arranque.** Cargar Minecraft tarda de 6 a 8 segundos aquí. Casi todo es del propio juego: sin nuestra capa tarda 7,4.

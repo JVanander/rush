@@ -21,6 +21,8 @@ import java.util.function.Function;
  *    todas sus hijas.
  *  - El constructor original sí corre (ver POS_BORRADOR).
  *  - Datos sincronizados, como la vida (ver DatosSincronizados).
+ *
+ * Desde la fase 4 también prepara objetos ligados (ver Ligados).
  */
 public final class GeneradorCascaron {
 
@@ -32,6 +34,7 @@ public final class GeneradorCascaron {
 
     public static final String CAMPO_POS = "horizon$pos";
     public static final String CAMPO_TIPO = "horizon$tipo";
+    public static final String CAMPO_VERSION = "horizon$version";
 
     /**
      * Mientras corre el constructor de una entidad, sus campos se escriben en
@@ -44,11 +47,14 @@ public final class GeneradorCascaron {
     private static final String CELDA = "net/minecraft/network/syncher/SynchedEntityData$DataItem";
     private static final String MEMORIA = "horizon/capa/MemoriaRust";
     private static final String DATOS = "horizon/capa/DatosSincronizados";
+    private static final String LIGADOS = "horizon/capa/Ligados";
 
     private final String raiz;
     private final Map<String, Map<String, Campo>> tabla = new HashMap<>();
     private final Set<String> nombres = new HashSet<>();
     public final List<Sincronizado> sincronizados = new ArrayList<>();
+    private final Map<String, String> ligados = new HashMap<>();     // clase -> su campo int que puede vivir en Rust
+    private final Map<String, Set<String>> avisos = new HashMap<>(); // clase -> métodos que la modifican por dentro
 
     private final Function<String, byte[]> bytesDe;
     private final Map<String, Optional<Campo>> resueltos = new HashMap<>();
@@ -58,6 +64,8 @@ public final class GeneradorCascaron {
      *   raiz|net/minecraft/world/entity/Entity
      *   campo|net/minecraft/world/entity/LivingEntity|hurtTime|I|4
      *   sinc|net/minecraft/world/entity/LivingEntity|DATA_HEALTH_ID|F|0
+     *   ligado|net/minecraft/world/item/ItemStack|count
+     *   aviso|net/minecraft/core/component/PatchedDataComponentMap|set,remove
      */
     public GeneradorCascaron(String tablaTexto, Function<String, byte[]> bytesDe) {
         this.bytesDe = bytesDe;
@@ -74,20 +82,24 @@ public final class GeneradorCascaron {
                 }
                 case "sinc" -> sincronizados.add(
                         new Sincronizado(p[1], p[2], p[3].charAt(0), Long.parseLong(p[4])));
+                case "ligado" -> ligados.put(p[1], p[2]);
+                case "aviso" -> avisos.put(p[1], Set.of(p[2].split(",")));
                 default -> throw new IllegalArgumentException("línea desconocida en la tabla: " + linea);
             }
         }
-        this.raiz = Objects.requireNonNull(r, "la tabla no dice cuál es la clase raíz");
+        if (r == null && !tabla.isEmpty()) throw new IllegalArgumentException("la tabla no dice cuál es la clase raíz");
+        this.raiz = r;
     }
 
     public byte[] transformar(byte[] bytes) {
         ClassReader lector = new ClassReader(bytes);
         String clase = lector.getClassName();
         boolean esRaiz = clase.equals(raiz);
+        boolean esObjeto = ligados.containsKey(clase) || avisos.containsKey(clase);
         boolean esCelda = clase.equals(CELDA);
         Map<String, Campo> propios = tabla.getOrDefault(clase, Map.of());
         // Casi ninguna clase toca estos campos: se descarta sin analizarla entera.
-        if (!esRaiz && !esCelda && propios.isEmpty() && !mencionaCampos(lector)) return bytes;
+        if (!esRaiz && !esCelda && !esObjeto && propios.isEmpty() && !mencionaCampos(lector)) return bytes;
 
         ClassNode cn = new ClassNode();
         lector.accept(cn, 0);
@@ -95,6 +107,7 @@ public final class GeneradorCascaron {
         boolean cambio = reescribirAccesos(cn);
         if (esRaiz) { prepararRaiz(cn); cambio = true; }
         if (esCelda) { enlazarCelda(cn); cambio = true; }
+        if (esObjeto) { prepararLigado(cn, ligados.get(clase), avisos.getOrDefault(clase, Set.of())); cambio = true; }
         if (!propios.isEmpty()) { moverCampos(cn, propios); cambio = true; }
         if (!cambio) return bytes;
 
@@ -247,6 +260,72 @@ public final class GeneradorCascaron {
         il.add(new FieldInsnNode(Opcodes.PUTFIELD, CELDA, "value", obj));
         il.add(new InsnNode(Opcodes.RETURN));
         cn.methods.add(escribir);
+    }
+
+    /**
+     * Prepara una clase cuyos objetos se pueden ligar a una casilla de Rust.
+     * El campo de Java se conserva: es donde vive el dato cuando están sueltos.
+     */
+    private void prepararLigado(ClassNode cn, String campo, Set<String> metodosAviso) {
+        cn.fields.add(new FieldNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_SYNTHETIC, CAMPO_POS, "J", null, null));
+        cn.fields.add(new FieldNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_SYNTHETIC, CAMPO_VERSION, "I", null, null));
+
+        Set<String> encontrados = new HashSet<>();
+        for (MethodNode m : cn.methods) {
+            if (!metodosAviso.contains(m.name)) continue;
+            encontrados.add(m.name);
+            for (AbstractInsnNode insn : m.instructions.toArray()) {
+                if (insn.getOpcode() < Opcodes.IRETURN || insn.getOpcode() > Opcodes.RETURN) continue;
+                InsnList il = new InsnList();
+                il.add(new VarInsnNode(Opcodes.ALOAD, 0));
+                casilla(il, cn.name);
+                il.add(new MethodInsnNode(Opcodes.INVOKESTATIC, LIGADOS, "cambio", "(Ljava/lang/Object;JI)V", false));
+                m.instructions.insertBefore(insn, il);
+            }
+        }
+        if (!encontrados.equals(metodosAviso)) throw new IllegalStateException(
+                "la tabla pide avisos de " + metodosAviso + " en " + cn.name + " y solo existen " + encontrados);
+        if (campo == null) return;
+
+        int tocados = 0;
+        for (MethodNode m : cn.methods) {
+            for (AbstractInsnNode insn : m.instructions.toArray()) {
+                if (!(insn instanceof FieldInsnNode f) || !f.owner.equals(cn.name) || !f.name.equals(campo)) continue;
+                boolean leer = f.getOpcode() == Opcodes.GETFIELD;
+                m.instructions.set(insn, new MethodInsnNode(Opcodes.INVOKESTATIC, cn.name,
+                        leer ? "horizon$leerLigado" : "horizon$escribirLigado",
+                        leer ? "(L" + cn.name + ";)I" : "(L" + cn.name + ";I)V", false));
+                tocados++;
+            }
+        }
+        if (tocados == 0) throw new IllegalStateException(cn.name + " no usa el campo " + campo);
+
+        int acceso = Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC;
+        MethodNode leer = new MethodNode(acceso, "horizon$leerLigado", "(L" + cn.name + ";)I", null, null);
+        InsnList il = leer.instructions;
+        il.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        il.add(new FieldInsnNode(Opcodes.GETFIELD, cn.name, campo, "I"));
+        casilla(il, cn.name);
+        il.add(new MethodInsnNode(Opcodes.INVOKESTATIC, LIGADOS, "leer", "(IJI)I", false));
+        il.add(new InsnNode(Opcodes.IRETURN));
+        cn.methods.add(leer);
+
+        MethodNode escribir = new MethodNode(acceso, "horizon$escribirLigado", "(L" + cn.name + ";I)V", null, null);
+        il = escribir.instructions;
+        il.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        il.add(new VarInsnNode(Opcodes.ILOAD, 1));
+        casilla(il, cn.name);
+        il.add(new MethodInsnNode(Opcodes.INVOKESTATIC, LIGADOS, "escribir", "(IJI)I", false));
+        il.add(new FieldInsnNode(Opcodes.PUTFIELD, cn.name, campo, "I"));
+        il.add(new InsnNode(Opcodes.RETURN));
+        cn.methods.add(escribir);
+    }
+
+    private static void casilla(InsnList il, String clase) {
+        il.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        il.add(new FieldInsnNode(Opcodes.GETFIELD, clase, CAMPO_POS, "J"));
+        il.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        il.add(new FieldInsnNode(Opcodes.GETFIELD, clase, CAMPO_VERSION, "I"));
     }
 
     private static void enlace(InsnList il) {
