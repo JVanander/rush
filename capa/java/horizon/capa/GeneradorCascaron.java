@@ -100,7 +100,7 @@ public final class GeneradorCascaron {
         String clase = lector.getClassName();
         boolean esRaiz = clase.equals(raiz);
         boolean esObjeto = ligados.containsKey(clase) || avisos.containsKey(clase);
-        boolean esCelda = clase.equals(CELDA);
+        boolean esCelda = clase.equals(CELDA) && !sincronizados.isEmpty();
         Map<String, Campo> propios = tabla.getOrDefault(clase, Map.of());
         // Casi ninguna clase toca estos campos: se descarta sin analizarla entera.
         if (!esRaiz && !esCelda && !esObjeto && propios.isEmpty() && !mencionaCampos(lector)) return bytes;
@@ -214,19 +214,21 @@ public final class GeneradorCascaron {
     private void moverCampos(ClassNode cn, Map<String, Campo> propios) {
         cn.fields.removeIf(f -> propios.containsKey(f.name));
         for (Campo c : propios.values()) {
+            if (PARTES.containsKey(c.desc())) { moverPartes(cn, c); continue; }
             Type tipo = Type.getType(c.desc());
             String sufijo = switch (tipo.getSort()) {
-                case Type.INT -> "Int";
+                case Type.INT, Type.BOOLEAN -> "Int"; // un boolean ocupa un int: 0 o 1
                 case Type.FLOAT -> "Float";
                 case Type.DOUBLE -> "Double";
                 default -> throw new IllegalArgumentException("tipo sin soporte: " + c);
             };
+            String primitivo = tipo.getSort() == Type.BOOLEAN ? "I" : c.desc();
             int acceso = Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC;
 
             MethodNode leer = new MethodNode(acceso, "horizon$leer$" + c.nombre(),
                     "(L" + cn.name + ";)" + c.desc(), null, null);
             posicion(leer.instructions, c.offset());
-            leer.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, MEMORIA, "leer" + sufijo, "(J)" + c.desc(), false));
+            leer.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, MEMORIA, "leer" + sufijo, "(J)" + primitivo, false));
             leer.instructions.add(new InsnNode(tipo.getOpcode(Opcodes.IRETURN)));
             cn.methods.add(leer);
 
@@ -234,10 +236,45 @@ public final class GeneradorCascaron {
                     "(L" + cn.name + ";" + c.desc() + ")V", null, null);
             posicion(escribir.instructions, c.offset());
             escribir.instructions.add(new VarInsnNode(tipo.getOpcode(Opcodes.ILOAD), 1));
-            escribir.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, MEMORIA, "escribir" + sufijo, "(J" + c.desc() + ")V", false));
+            escribir.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, MEMORIA, "escribir" + sufijo, "(J" + primitivo + ")V", false));
             escribir.instructions.add(new InsnNode(Opcodes.RETURN));
             cn.methods.add(escribir);
         }
+    }
+
+    /**
+     * Objetos de Minecraft que son solo un grupo de decimales y nunca cambian por
+     * dentro. En Rust se guardan los decimales seguidos; al leer se crea el objeto.
+     */
+    private static final Map<String, List<String>> PARTES = Map.of(
+            "Lnet/minecraft/world/phys/Vec3;", List.of("x", "y", "z"),
+            "Lnet/minecraft/world/phys/AABB;", List.of("minX", "minY", "minZ", "maxX", "maxY", "maxZ"));
+
+    private void moverPartes(ClassNode cn, Campo c) {
+        List<String> partes = PARTES.get(c.desc());
+        String clase = Type.getType(c.desc()).getInternalName();
+        int acceso = Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC;
+
+        MethodNode leer = new MethodNode(acceso, "horizon$leer$" + c.nombre(), "(L" + cn.name + ";)" + c.desc(), null, null);
+        leer.instructions.add(new TypeInsnNode(Opcodes.NEW, clase));
+        leer.instructions.add(new InsnNode(Opcodes.DUP));
+        for (int i = 0; i < partes.size(); i++) {
+            posicion(leer.instructions, c.offset() + 8L * i);
+            leer.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, MEMORIA, "leerDouble", "(J)D", false));
+        }
+        leer.instructions.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, clase, "<init>", "(" + "D".repeat(partes.size()) + ")V", false));
+        leer.instructions.add(new InsnNode(Opcodes.ARETURN));
+        cn.methods.add(leer);
+
+        MethodNode escribir = new MethodNode(acceso, "horizon$escribir$" + c.nombre(), "(L" + cn.name + ";" + c.desc() + ")V", null, null);
+        for (int i = 0; i < partes.size(); i++) {
+            posicion(escribir.instructions, c.offset() + 8L * i);
+            escribir.instructions.add(new VarInsnNode(Opcodes.ALOAD, 1));
+            escribir.instructions.add(new FieldInsnNode(Opcodes.GETFIELD, clase, partes.get(i), "D"));
+            escribir.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, MEMORIA, "escribirDouble", "(JD)V", false));
+        }
+        escribir.instructions.add(new InsnNode(Opcodes.RETURN));
+        cn.methods.add(escribir);
     }
 
     /** Deja en la pila: obj.horizon$pos + offset */

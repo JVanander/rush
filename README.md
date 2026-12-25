@@ -115,13 +115,29 @@ Los mods de las fases 2 y 4 dieron los mismos resultados con datos guardados al 
 
 → [Detalles de la fase 5](fase-5/README.md)
 
+### ✅ Fase 6: ¿y si el mod pregunta algo a mitad del trabajo?
+
+**Rust contesta en el momento.** Para mover una criatura, Minecraft pregunta por unos 119 bloques y por las criaturas que tiene cerca. Todo eso está en Rust, así que Java se lo pide:
+
+```mermaid
+flowchart TD
+  J["Java actualiza una criatura"] -- "¿Qué bloque piso?<br/>¿Quién está cerca?" --> R["Rust contesta<br/>desde su memoria"]
+  R --> J
+  J -- "Cambia este bloque" --> A["Rust lo anota y<br/>lo aplica al final"]
+```
+
+Para comprobarlo, otro proceso con **Minecraft puro** repite la misma partida y compara. En cada prueba son unos 1,4 millones de números, y todos salieron idénticos hasta la última cifra. En nuestras mediciones, el tick tarda más o menos lo mismo que en Minecraft puro.
+
+→ [Detalles de la fase 6](fase-6/README.md)
+
 ## Qué falta
 
 | Falta | Por qué importa |
 |---|---|
 | **Compartir los demás objetos** (mapas, listas que crecen) | Unos 9 de cada 10 mods que cambian la lógica del juego necesitan algún objeto. Solo están resueltos los inventarios |
-| **Responder preguntas a mitad del trabajo** | El código que un mod cambia llama a miles de otras partes del juego: qué bloque hay aquí, qué criatura está cerca. Hay que decidir cuáles responde Rust y cuáles Java |
-| **Conectarlo a Horizon** | Hasta ahora un programa nuestro hace su papel. [Leímos el código de Horizon](docs/horizon.md) y la fase 5 imita su forma de guardar los datos, pero falta probarlo dentro del juego |
+| **Criaturas con inteligencia** | Las de las pruebas se mueven y chocan, pero no piensan. Los animales y monstruos necesitan la parte de servidor de Minecraft, que todavía no conectamos |
+| **Responder las demás preguntas** | Rust ya contesta por bloques y criaturas cercanas. Faltan la luz, el clima, los jugadores y muchas otras |
+| **Conectarlo a Horizon** | Hasta ahora un programa nuestro hace su papel. [Leímos el código de Horizon](docs/horizon.md) y las fases 5 y 6 imitan su forma de guardar los datos, pero falta probarlo dentro del juego |
 | **Correr un mod real completo** | Los mods que ejecutamos hasta ahora los escribimos nosotros para probar |
 | **Pantallas y gráficos** | Todavía no se ha empezado |
 
@@ -129,7 +145,7 @@ Los mods de rendimiento, como Sodium o Lithium, quedan fuera a propósito: reemp
 
 ## Pruébalo
 
-La fase 5 es la más completa. Necesitas:
+La fase 6 es la más completa. Necesitas:
 
 - Linux
 - [JDK](https://adoptium.net/) 25 o más nuevo (las herramientas para compilar Java)
@@ -137,7 +153,7 @@ La fase 5 es la más completa. Necesitas:
 - Minecraft 26.3 con Fabric, ya instalado desde un launcher
 
 ```bash
-cd fase-5
+cd fase-6
 bash build.sh   # compila todo, la primera vez tarda más
 bash run.sh     # corre la prueba, menos de medio minuto
 ```
@@ -180,7 +196,8 @@ No. Todo se genera en tu computadora con tu copia, y nada de eso se sube aquí.
 | [`fase-3/`](fase-3/README.md) | La herramienta que mide mods, y sus resultados |
 | [`fase-4/`](fase-4/README.md) | Los inventarios guardados en Rust |
 | [`fase-5/`](fase-5/README.md) | Los datos guardados como en Horizon y prestados a Java |
-| [`capa/`](capa/) | El código de Java que comparten las fases 2, 4 y 5 |
+| [`fase-6/`](fase-6/README.md) | Java le pregunta a Rust por bloques y criaturas a mitad del tick |
+| [`capa/`](capa/) | El código de Java que comparten las fases 2, 4, 5 y 6 |
 
 Dentro de cada fase, `rust-host/` es el lado de Rust y `java/` el lado de Java. La fase 3 solo tiene Java y un script de Python.
 

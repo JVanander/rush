@@ -145,4 +145,4 @@ La prueba al azar y una comprobación agregada después encontraron también dos
 | `java/escena/.../Azar.java` | La prueba al azar |
 | `java/mod-fundidor/` | El mod de prueba |
 
-La carpeta [`capa/`](../capa/) tiene el código común a las fases 2, 4 y 5. Los archivos de `build/clases-transformadas/` contienen código de Mojang modificado: se generan solo en tu computadora y git los ignora. **No los compartas.**
+La carpeta [`capa/`](../capa/) tiene el código común a las fases 2, 4, 5 y 6. Los archivos de `build/clases-transformadas/` contienen código de Mojang modificado: se generan solo en tu computadora y git los ignora. **No los compartas.**

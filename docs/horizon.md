@@ -43,7 +43,7 @@ Casi todo lo construido sigue sirviendo: la preparación de las clases, la tabla
 Lo que había que averiguar, y lo que falta:
 
 - **Cuánto cuesta copiar.** Unos 78 ns por criatura con cinco datos, y unos 190 más si fueran cien datos extra. Es poco al lado de los 4000 ns que tarda su `tick()`.
-- **Qué hacer si el código de Java pregunta por otra cosa** a mitad del método, como un bloque del mundo o la criatura de al lado. Es el problema que ya señaló la [fase 3](../fase-3/README.md#qué-significa-para-el-diseño).
+- **Qué hacer si el código de Java pregunta por otra cosa** a mitad del método, como un bloque del mundo o la criatura de al lado. Rust le contesta en el momento: lo probamos en la [fase 6](../fase-6/README.md). Horizon ya [presta su mundo para leer](https://github.com/horizon-rust/horizon/blob/7e84340fbd62e40d68b1c541e8a94ff15d5a1719/crates/horizon-client/src/mobs.rs#L4015) mientras actualiza una criatura, así que en principio podría contestar igual.
 - **Quién ejecuta qué.** Si Java corre el `tick()` de una criatura, Rust no debe correr también el suyo, o todo pasaría dos veces.
 
 ### Cómo conectarlo sin modificar Horizon

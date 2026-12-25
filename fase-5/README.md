@@ -98,7 +98,7 @@ bash run.sh --medir   # las mediciones, sin nada más corriendo
 
 ## Lo que todavía no cubre
 
-- **Preguntas a mitad del trabajo.** Si el código de Java pregunta por un bloque o por la criatura de al lado, el mostrador no tiene la respuesta. Aquí el mundo está vacío. Es el problema más grande que queda.
+- **Preguntas a mitad del trabajo.** Si el código de Java pregunta por un bloque o por la criatura de al lado, el mostrador no tiene la respuesta. Aquí el mundo está vacío. La [fase 6](../fase-6/README.md) lo resuelve.
 - **Más datos por criatura.** Prestamos cinco. La gráfica estima lo que costaría copiar cien números más, pero no están conectados a Java.
 - **Datos que no son números**, como los efectos de poción o el objetivo de un monstruo.
 - **El Horizon verdadero.** Falta comprobar que un mod nativo puede desviar el tick de una criatura hacia Java.

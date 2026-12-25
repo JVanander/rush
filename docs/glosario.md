@@ -10,6 +10,7 @@ Las palabras técnicas que aparecen en este repositorio, explicadas para alguien
 | **Entidad** | Algo que existe en el mundo y no es un bloque: animales, monstruos, jugadores, flechas, objetos tirados |
 | **`LivingEntity`** | La parte del código de Minecraft que comparten todas las entidades con vida |
 | **Block entity** | Un bloque que guarda datos y se actualiza solo, como un horno o un cofre |
+| **Sección** | Una caja de 16×16×16 bloques. Minecraft guarda el mundo en cajas de este tamaño |
 | **Lógica del juego** | Las reglas: daño, movimiento, recetas, generación del mundo. Lo contrario es lo que solo dibuja o muestra pantallas |
 | **Vanilla** | Minecraft tal como lo publica Mojang, sin mods |
 | **Pack** o *modpack* | Un conjunto de mods preparado para jugarse junto. ATM10 (All the Mods 10) es uno muy grande |
@@ -61,4 +62,7 @@ Las palabras técnicas que aparecen en este repositorio, explicadas para alguien
 | **Versión** | Un contador que sube cuando Rust cambia una casilla. Sirve para saber que una referencia vieja ya no vale |
 | **Prestar** | Copiar los datos de Rust a un lugar que Java puede leer, dejar que corra el mod y recoger los cambios |
 | **Mostrador** | El lugar de la memoria donde Rust deja esas copias. Nada vive ahí de forma permanente |
+| **Prestar al vuelo** | Prestar una criatura en el momento en que Java la encuentra, aunque no tuviera turno |
+| **Anotar** | Guardar un cambio que pidió Java para aplicarlo al terminar el tick. Mientras tanto, Rust ya contesta como si estuviera hecho |
+| **Árbitro** | Un Minecraft sin nada nuestro que repite una prueba y compara cada número |
 | **Semilla** | El número con el que empieza una prueba al azar. Con la misma semilla se repite igual |
