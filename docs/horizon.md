@@ -5,7 +5,7 @@ Hasta la [fase 4](../fase-4/README.md), un programa nuestro hizo el papel de Hor
 **La respuesta corta:**
 
 1. **Compartir la memoria directamente, como en nuestras pruebas, no funciona.** Horizon guarda sus datos de una forma que Java no puede leer.
-2. **Hay una alternativa razonable:** prestarle a Java una copia de los datos mientras corre el código del mod. Falta probarla.
+2. **Hay una alternativa razonable:** prestarle a Java una copia de los datos mientras corre el código del mod. Ya funciona en [una prueba nuestra](../fase-5/README.md), todavía no dentro de Horizon.
 3. **Ya existe otro puente de Java para Horizon**, y está mucho más avanzado que este proyecto. Le falta justo la parte que nosotros investigamos.
 
 Solo leímos código y documentación: no ejecutamos Horizon ni ese puente. Las palabras técnicas están en el [glosario](glosario.md).
@@ -27,6 +27,8 @@ La buena noticia es la última fila: **los datos son los mismos**. Horizon sigue
 
 ## La alternativa: prestar los datos
 
+> **Actualización:** ya lo probamos, en la [fase 5](../fase-5/README.md). Con una imitación de los datos de Horizon funciona, y prestar cinco datos cuesta cerca del 2 % de lo que tarda la criatura en actualizarse.
+
 En vez de que los dos lados usen siempre la misma memoria, Rust presta una copia mientras corre Java:
 
 ```mermaid
@@ -38,9 +40,9 @@ flowchart TD
 
 Casi todo lo construido sigue sirviendo: la preparación de las clases, la tabla de métodos cambiados, el bloque de memoria y las casillas de inventario. Cambia un solo punto: el bloque deja de ser la casa de los datos y pasa a ser un mostrador donde se entregan y se devuelven.
 
-Lo que hay que averiguar:
+Lo que había que averiguar, y lo que falta:
 
-- **Cuánto cuesta copiar.** Con pocos números debería ser barato, y se puede hacer para muchas criaturas a la vez. No lo hemos medido.
+- **Cuánto cuesta copiar.** Unos 78 ns por criatura con cinco datos, y unos 190 más si fueran cien datos extra. Es poco al lado de los 4000 ns que tarda su `tick()`.
 - **Qué hacer si el código de Java pregunta por otra cosa** a mitad del método, como un bloque del mundo o la criatura de al lado. Es el problema que ya señaló la [fase 3](../fase-3/README.md#qué-significa-para-el-diseño).
 - **Quién ejecuta qué.** Si Java corre el `tick()` de una criatura, Rust no debe correr también el suyo, o todo pasaría dos veces.
 
@@ -93,6 +95,6 @@ También existe [Decaf](https://github.com/Solenopsisbot/decaf), que intenta cor
 
 **Concentrarnos en el hueco**, en este orden:
 
-1. **Probar el préstamo de datos** en nuestro programa, con criaturas guardadas de forma parecida a como lo hace Horizon: que se muevan en memoria y con los ítems identificados por texto. Medir cuánto cuesta.
+1. ✅ **Probar el préstamo de datos** en nuestro programa, con criaturas que se mueven en memoria e ítems identificados por texto. Es la [fase 5](../fase-5/README.md).
 2. **Contar cuánto importa.** La fase 3 dice qué métodos cambian los mods. Falta separar cuántos caen en este hueco y cuántos ya resuelve el otro puente.
 3. **Hablar con quien hizo horizon-java-bridge**, con esos números en la mano. Si el hueco es grande, lo nuestro podría ser una pieza de su proyecto en vez de otro distinto.

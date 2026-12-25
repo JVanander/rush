@@ -169,5 +169,5 @@ Son mediciones de una laptop y sirven como orden de magnitud. [Aquí están toda
 
 - **Cómo compartir todos los objetos complejos.** Más de la mitad de los datos que usan los mods no son números, según la [fase 3](../fase-3/README.md). La [fase 4](../fase-4/README.md) resolvió los inventarios: Rust guarda qué ítem es y cuántos hay, y un número que representa los detalles que no entiende. Faltan los mapas, las listas que crecen y otros.
 - **Qué hacer con las llamadas.** El `tick()` de una criatura llama a muchos otros métodos. ¿Vuelven a Rust o siguen en Java? Lo primero exige que Horizon tenga un equivalente exacto de miles de métodos. Lo segundo hace que buena parte del juego termine en Java.
-- **Cómo conectarlo a Horizon.** Leímos su código: guarda los datos de otra manera y no se pueden compartir así. Habría que prestarle a Java una copia mientras corre el mod. [Aquí está el detalle](horizon.md).
+- **Cómo conectarlo a Horizon.** Leímos su código: [guarda los datos de otra manera](horizon.md) y no se pueden compartir como en esta página. La [fase 5](../fase-5/README.md) probó una alternativa: prestarle a Java una copia mientras corre el mod. Funciona y cuesta poco, pero falta hacerlo dentro de Horizon.
 - **Qué pasa con varios hilos.** Todas las pruebas hacen una cosa a la vez. Un juego real reparte trabajo entre varios núcleos del procesador.

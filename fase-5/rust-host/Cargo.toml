@@ -1,0 +1,13 @@
+[package]
+name = "capa-prestamo"
+version = "0.1.0"
+edition = "2021"
+description = "Fase 5: prestarle a Java datos guardados como en Horizon"
+
+[dependencies]
+# JNI desde Rust. "invocation" permite ARRANCAR una JVM dentro del programa de Rust.
+jni = { version = "0.21", features = ["invocation"] }
+anyhow = "1"
+
+[profile.release]
+debug = 1   # símbolos para poder perfilar

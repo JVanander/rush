@@ -1,5 +1,6 @@
 package horizon.prueba;
 
+import horizon.juego.Detalles;
 import horizon.juego.InventarioRust;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
@@ -78,7 +79,7 @@ public final class Azar {
     private void guardar(ItemStack a, ItemStack b) { sueltas[r.nextInt(sueltas.length)] = new ItemStack[]{a, b}; }
 
     private void operar() {
-        int op = r.nextInt(13), i = r.nextInt(N), j = r.nextInt(N), n = 1 + r.nextInt(8);
+        int op = r.nextInt(14), i = r.nextInt(N), j = r.nextInt(N), n = 1 + r.nextInt(8);
         ItemStack a = normal.getItem(i), b = enRust.getItem(i);
         ItemStack[] s = sueltas[r.nextInt(sueltas.length)];
         ultima = "op " + op + " i=" + i + " j=" + j + " n=" + n;
@@ -102,6 +103,7 @@ public final class Azar {
             case 9 -> { guardar(a, b); }
             case 10 -> { if (s != null && s[0] != ItemStack.EMPTY) {
                 if (n < 3) { nombrar(s[0], n); nombrar(s[1], n); } else { s[0].setCount(n); s[1].setCount(n); } } }
+            case 13 -> { if (a.isDamageableItem()) { a.setDamageValue(n); b.setDamageValue(n); } }
             case 12 -> { if (r.nextInt(4) == 0) { boolean copias = r.nextBoolean(); normal.cambiarLista(copias); enRust.cambiarLista(copias); } }
             case 11 -> { if (s != null) { normal.setItem(i, s[0]); enRust.setItem(i, s[1]); } } // puede quedar repetida
         }
@@ -135,6 +137,25 @@ public final class Azar {
             v[i * 3 + 2] = s.getComponentsPatch().isEmpty() ? 0 : 1;
         }
         return v;
+    }
+
+    /** Lo que hay en el inventario normal, una línea por casilla, con los ítems por su nombre. */
+    public static String contenido(Object azar) {
+        StringBuilder sb = new StringBuilder();
+        for (ItemStack s : ((Azar) azar).normal.getItems()) sb.append(Detalles.escribir(s)).append('\n');
+        return sb.toString();
+    }
+
+    /** Pone en el inventario normal lo mismo que Rust acaba de poner en el suyo. */
+    public static void ponerNormal(Object azar, int i, int objeto, int cantidad, int dano, String datos) {
+        Azar a = (Azar) azar;
+        java.util.Arrays.fill(a.sueltas, null); // ver imitarRust
+        a.normal.getItems().set(i, Detalles.crear(objeto, cantidad, dano, datos));
+    }
+
+    public static void revisar(Object azar) {
+        ((Azar) azar).ultima = "Rust";
+        ((Azar) azar).comparar();
     }
 
     /** Repite en el inventario normal lo que Rust acaba de hacer en el suyo. */

@@ -63,12 +63,13 @@ public final class MundoPrueba {
 
     /** Un tick de todas las entidades, en una sola llamada desde Rust. */
     public static void tick(Object[] entidades) {
-        for (Object o : entidades) {
-            LivingEntity e = (LivingEntity) o;
-            e.setOldPosAndRot(); // estas dos líneas las hace ServerLevel antes de cada tick()
-            e.tickCount++;
-            e.tick();
-        }
+        for (Object o : entidades) tickUno((LivingEntity) o);
+    }
+
+    static void tickUno(LivingEntity e) {
+        e.setOldPosAndRot(); // estas dos líneas las hace ServerLevel antes de cada tick()
+        e.tickCount++;
+        e.tick();
     }
 
     public static float vida(Object e) { return ((LivingEntity) e).getHealth(); }

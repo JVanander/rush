@@ -100,13 +100,28 @@ Para buscar errores, comparamos un inventario normal con uno en Rust durante 200
 
 → [Detalles de la fase 4](fase-4/README.md)
 
+### ✅ Fase 5: ¿y si Rust guarda los datos a su manera?
+
+**También funciona, prestándolos.** Horizon guarda sus datos de una forma que Java no puede leer. Así que Rust le presta a Java una copia, Java ejecuta el código del mod y Rust recoge los cambios:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/graficas/fase-5-costo-oscuro.svg">
+  <img alt="Gráfica: prestar y recoger 5 datos tarda 78 ns, copiar 100 datos más 190 ns, y el tick de Minecraft unos 4000 ns" src="docs/graficas/fase-5-costo-claro.svg">
+</picture>
+
+*Cómo leerla: es el tiempo por criatura en cada tick. Las dos barras de arriba son lo que cuesta prestar; la de abajo, lo que tarda Minecraft en actualizar la criatura.*
+
+Los mods de las fases 2 y 4 dieron los mismos resultados con datos guardados al estilo de Horizon. Además, Rust ahora entiende el nombre de la espada y puede cambiarlo. Es una imitación nuestra: **aún no lo probamos dentro de Horizon**.
+
+→ [Detalles de la fase 5](fase-5/README.md)
+
 ## Qué falta
 
 | Falta | Por qué importa |
 |---|---|
 | **Compartir los demás objetos** (mapas, listas que crecen) | Unos 9 de cada 10 mods que cambian la lógica del juego necesitan algún objeto. Solo están resueltos los inventarios |
-| **Decidir qué ejecuta cada lado** | El código que un mod cambia llama a miles de otras partes del juego. Hay que elegir cuáles corren en Rust y cuáles en Java |
-| **Conectarlo a Horizon** | Hasta ahora un programa nuestro hace su papel. Leímos el código de Horizon y [no se puede compartir la memoria tal como lo hacemos](docs/horizon.md): habría que prestar copias. Es el siguiente paso propuesto |
+| **Responder preguntas a mitad del trabajo** | El código que un mod cambia llama a miles de otras partes del juego: qué bloque hay aquí, qué criatura está cerca. Hay que decidir cuáles responde Rust y cuáles Java |
+| **Conectarlo a Horizon** | Hasta ahora un programa nuestro hace su papel. [Leímos el código de Horizon](docs/horizon.md) y la fase 5 imita su forma de guardar los datos, pero falta probarlo dentro del juego |
 | **Correr un mod real completo** | Los mods que ejecutamos hasta ahora los escribimos nosotros para probar |
 | **Pantallas y gráficos** | Todavía no se ha empezado |
 
@@ -114,7 +129,7 @@ Los mods de rendimiento, como Sodium o Lithium, quedan fuera a propósito: reemp
 
 ## Pruébalo
 
-La fase 4 es la más completa. Necesitas:
+La fase 5 es la más completa. Necesitas:
 
 - Linux
 - [JDK](https://adoptium.net/) 25 o más nuevo (las herramientas para compilar Java)
@@ -122,9 +137,9 @@ La fase 4 es la más completa. Necesitas:
 - Minecraft 26.3 con Fabric, ya instalado desde un launcher
 
 ```bash
-cd fase-4
+cd fase-5
 bash build.sh   # compila todo, la primera vez tarda más
-bash run.sh     # corre la prueba, unos 10 segundos
+bash run.sh     # corre la prueba, menos de medio minuto
 ```
 
 El script usa tu copia de Minecraft y no la modifica. La busca en la carpeta de Horizon Launcher; si la tienes en otro lugar, mira [cómo indicárselo](fase-2/README.md#cómo-correrlo).
@@ -164,7 +179,8 @@ No. Todo se genera en tu computadora con tu copia, y nada de eso se sube aquí.
 | [`fase-2/`](fase-2/README.md) | La prueba con una entidad real de Minecraft |
 | [`fase-3/`](fase-3/README.md) | La herramienta que mide mods, y sus resultados |
 | [`fase-4/`](fase-4/README.md) | Los inventarios guardados en Rust |
-| [`capa/`](capa/) | El código de Java que comparten las fases 2 y 4 |
+| [`fase-5/`](fase-5/README.md) | Los datos guardados como en Horizon y prestados a Java |
+| [`capa/`](capa/) | El código de Java que comparten las fases 2, 4 y 5 |
 
 Dentro de cada fase, `rust-host/` es el lado de Rust y `java/` el lado de Java. La fase 3 solo tiene Java y un script de Python.
 

@@ -57,6 +57,8 @@ Las palabras técnicas que aparecen en este repositorio, explicadas para alguien
 | **En lote** | Hacer una sola llamada para muchos objetos, en vez de una por objeto |
 | **Pila** | Un montón de ítems iguales que ocupa un espacio del inventario. En el código es un `ItemStack` |
 | **Casilla** | El lugar de la memoria de Rust que corresponde a un espacio del inventario |
-| **Ficha** | Un número que representa detalles que Rust no entiende, como el nombre de una espada. Los detalles los guarda Java |
+| **Ficha** | Un número que representa los detalles de un ítem, como el nombre de una espada. Los detalles los guarda Java. Rust puede mover la ficha sin entenderlos, o pedir que se los traduzcan |
 | **Versión** | Un contador que sube cuando Rust cambia una casilla. Sirve para saber que una referencia vieja ya no vale |
+| **Prestar** | Copiar los datos de Rust a un lugar que Java puede leer, dejar que corra el mod y recoger los cambios |
+| **Mostrador** | El lugar de la memoria donde Rust deja esas copias. Nada vive ahí de forma permanente |
 | **Semilla** | El número con el que empieza una prueba al azar. Con la misma semilla se repite igual |

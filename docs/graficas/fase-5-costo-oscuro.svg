@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 202" width="720" height="202" role="img" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+<title>Prestar los datos cuesta mucho menos que ejecutar el código</title>
+<rect width="720" height="202" rx="8" fill="#191919"/>
+<text x="24.0" y="34.0" fill="#efefef" font-size="16" text-anchor="start" font-weight="600">Prestar los datos cuesta mucho menos que ejecutar el código</text>
+<text x="24.0" y="56.0" fill="#9c9c9c" font-size="13" text-anchor="start" font-weight="400">Nanosegundos por criatura en cada tick. Punto medio de cinco corridas; menos es mejor.</text>
+<text x="188.0" y="100.0" fill="#efefef" font-size="13" text-anchor="end" font-weight="400">Prestar y recoger 5 datos</text>
+<path d="M200 84h4.2a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-4.2z" fill="#338ced"/>
+<text x="216.2" y="100.0" fill="#efefef" font-size="13" text-anchor="start" font-weight="600">78 ns</text>
+<text x="188.0" y="136.0" fill="#efefef" font-size="13" text-anchor="end" font-weight="400">Copiar 100 datos más</text>
+<path d="M200 120h15.9a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-15.9z" fill="#338ced"/>
+<text x="227.9" y="136.0" fill="#efefef" font-size="13" text-anchor="start" font-weight="600">190 ns</text>
+<text x="188.0" y="172.0" fill="#efefef" font-size="13" text-anchor="end" font-weight="400">El tick() de Minecraft</text>
+<path d="M200 156h416.0a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-416.0z" fill="#7a7a7a"/>
+<text x="628.0" y="172.0" fill="#efefef" font-size="13" text-anchor="start" font-weight="600">4000 ns</text>
+<line x1="200" x2="200" y1="76" y2="186" stroke="#474747"/>
+</svg>

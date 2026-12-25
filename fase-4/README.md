@@ -80,7 +80,7 @@ La ficha no conserva siempre el mismo número: al pasar de un inventario a otro,
 
 ### La prueba al azar
 
-Los errores con ítems suelen aparecer en combinaciones que a nadie se le ocurre probar. Por eso hay dos inventarios, uno normal y otro en Rust, que reciben **las mismas 200 000 operaciones al azar**: meter, sacar, partir, intercambiar, renombrar, cambiar una pila ya sacada, meterla dos veces o reemplazar la lista entera. Cada 25, Rust también intenta un cambio.
+Los errores con ítems suelen aparecer en combinaciones que a nadie se le ocurre probar. Por eso hay dos inventarios, uno normal y otro en Rust, que reciben **las mismas 200 000 operaciones al azar**: meter, sacar, partir, intercambiar, renombrar, desgastar, cambiar una pila ya sacada, meterla dos veces o reemplazar la lista entera. Cada 25, Rust también intenta un cambio.
 
 Después de cada operación, los dos deben verse iguales desde Java. Después de cada grupo de 25, la memoria de Rust también debe coincidir. Pasa con las tres semillas que usa `probar.sh`.
 
@@ -127,9 +127,9 @@ La prueba al azar y una comprobación agregada después encontraron también dos
 - **Solo inventarios de tamaño fijo.** Las listas que crecen, los mapas y los demás objetos que midió la [fase 3](../fase-3/README.md#el-problema-principal-los-objetos) necesitan su propia solución. La ficha y la versión podrían servir para parte de ellos, pero no lo probamos.
 - **Inventarios que cambian de tamaño.** Si la lista nueva no mide lo mismo que la anterior, el programa se detiene con un error claro.
 - **Conectar inventarios por sí solo.** Hoy la prueba dice qué barriles van a Rust y cuándo se quitan. En un juego real habría que hacerlo al poner y al romper cada bloque.
-- **Partir una pila con detalles desde Rust.** Rust puede moverla o quitarle ítems. Dividirla en dos lo tiene que hacer Java.
-- **Guardar la partida.** Rust no puede escribir los detalles en el disco por su cuenta: solo tiene el número de ficha.
-- **Horizon.** El programa de Rust sigue siendo nuestro. Falta ver cómo guarda Horizon sus inventarios.
+- **Partir una pila con detalles desde Rust.** Rust puede moverla o quitarle ítems. Dividirla en dos lo tiene que hacer Java. La [fase 5](../fase-5/README.md) lo resuelve.
+- **Guardar la partida.** Rust no puede escribir los detalles en el disco por su cuenta: solo tiene el número de ficha. La fase 5 los traduce a texto.
+- **Horizon.** El programa de Rust sigue siendo nuestro. Horizon guarda sus inventarios [de otra manera](../docs/horizon.md), y la fase 5 se ocupa de eso.
 - **Varios hilos** a la vez, y un mod real completo.
 
 ## Qué hace cada archivo
@@ -145,4 +145,4 @@ La prueba al azar y una comprobación agregada después encontraron también dos
 | `java/escena/.../Azar.java` | La prueba al azar |
 | `java/mod-fundidor/` | El mod de prueba |
 
-La carpeta [`capa/`](../capa/) tiene el código común a las fases 2 y 4. Los archivos de `build/clases-transformadas/` contienen código de Mojang modificado: se generan solo en tu computadora y git los ignora. **No los compartas.**
+La carpeta [`capa/`](../capa/) tiene el código común a las fases 2, 4 y 5. Los archivos de `build/clases-transformadas/` contienen código de Mojang modificado: se generan solo en tu computadora y git los ignora. **No los compartas.**

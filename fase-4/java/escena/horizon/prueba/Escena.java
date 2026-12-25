@@ -55,6 +55,15 @@ public final class Escena {
         return e;
     }
 
+    /** La misma escena sin nada, conectada a Rust: los ítems los pone Rust. */
+    public static Object crearVacia(long pos) throws ReflectiveOperationException {
+        Escena e = new Escena();
+        InventarioRust.enlazar(e.arriba, "items", pos);
+        InventarioRust.enlazar(e.tolva, "items", pos + 27 * Ligados.TAMANO);
+        InventarioRust.enlazar(e.abajo, "items", pos + 32 * Ligados.TAMANO);
+        return e;
+    }
+
     /** Un tick de la tolva, con el método de Minecraft que usa el juego. */
     public static void tick(Object escena) {
         Escena e = (Escena) escena;

@@ -18,6 +18,7 @@ import java.lang.reflect.Field;
 import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -64,36 +65,34 @@ public final class InventarioRust extends AbstractList<ItemStack> implements Ran
     // ---- Fichas: detalles que Rust guarda sin entenderlos. La 0 es "sin detalles". ----
     // Cada ficha tiene su propia copia, así una pila vieja, de antes de que Rust moviera
     // el ítem, no puede cambiarlos. Minecraft no duplica nada hasta que alguien escribe.
-    private static final List<PatchedDataComponentMap> FICHAS = new ArrayList<>(List.of(new PatchedDataComponentMap(net.minecraft.core.component.DataComponentMap.EMPTY)));
-    private static final List<Integer> LIBRES = new ArrayList<>();
+    // Un número nunca se vuelve a usar: si la ficha es la misma, los detalles no cambiaron.
+    private static final Map<Integer, PatchedDataComponentMap> FICHAS = new HashMap<>();
+    private static int ultimaFicha;
 
     private static int nuevaFicha(PatchedDataComponentMap original) {
-        PatchedDataComponentMap d = original.copy();
-        if (LIBRES.isEmpty()) { FICHAS.add(d); return FICHAS.size() - 1; }
-        int f = LIBRES.removeLast();
-        FICHAS.set(f, d);
-        return f;
+        FICHAS.put(++ultimaFicha, original.copy());
+        return ultimaFicha;
     }
 
     /** Rust la llama cuando destruye un ítem con detalles. */
     public static void liberarFicha(int f) {
-        if (f <= 0) return;
-        if (FICHAS.get(f) == null) throw new IllegalStateException("la ficha " + f + " ya estaba libre");
-        FICHAS.set(f, null);
-        LIBRES.add(f);
+        if (f != 0 && FICHAS.remove(f) == null) throw new IllegalStateException("la ficha " + f + " ya estaba libre");
     }
 
-    public static int fichasEnUso() { return FICHAS.size() - 1 - LIBRES.size(); }
+    public static int fichasEnUso() { return FICHAS.size(); }
 
     public static PatchedDataComponentMap detalles(int ficha) { return FICHAS.get(ficha); }
 
+    /** Para cuando es Rust quien crea un ítem con detalles (ver Detalles). */
+    static int crearFicha(PatchedDataComponentMap d) {
+        return ((Reference2ObjectMap<?, ?>) PARCHE.get(d)).isEmpty() ? 0 : nuevaFicha(d);
+    }
+
     /** Deja en la casilla la ficha que corresponde a esos detalles, o 0 si no tienen nada especial. */
     private static void anotarFicha(PatchedDataComponentMap d, long p) {
-        int f = MemoriaRust.leerInt(p + Ligados.FICHA);
-        boolean especial = !((Reference2ObjectMap<?, ?>) PARCHE.get(d)).isEmpty();
-        if (especial && f == 0) MemoriaRust.escribirInt(p + Ligados.FICHA, nuevaFicha(d));
-        if (especial && f != 0) FICHAS.set(f, d.copy());
-        if (!especial && f != 0) { liberarFicha(f); MemoriaRust.escribirInt(p + Ligados.FICHA, 0); }
+        int vieja = MemoriaRust.leerInt(p + Ligados.FICHA);
+        MemoriaRust.escribirInt(p + Ligados.FICHA, crearFicha(d));
+        liberarFicha(vieja);
     }
 
     // ---- Enlazar ----
