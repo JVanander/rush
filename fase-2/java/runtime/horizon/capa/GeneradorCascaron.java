@@ -1,0 +1,258 @@
+package horizon.capa;
+
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
+import org.objectweb.asm.tree.*;
+
+import java.util.*;
+import java.util.function.Function;
+
+/**
+ * Convierte las clases de entidades de Minecraft en "cascarones": el mismo
+ * bytecode, pero con los campos de la tabla guardados en la memoria de Rust.
+ *
+ * Lo nuevo respecto a la fase 1:
+ *  - Campos heredados. javac escribe "Zombie.hurtTime" aunque el campo sea de
+ *    LivingEntity, así que hay que subir por las clases padre para saber de
+ *    quién es de verdad.
+ *  - Una sola posición por objeto. La guarda la clase raíz (Entity) y la usan
+ *    todas sus hijas.
+ *  - El constructor original sí corre (ver POS_BORRADOR).
+ *  - Datos sincronizados, como la vida (ver DatosSincronizados).
+ */
+public final class GeneradorCascaron {
+
+    /** Un campo normal de Java que vive en Rust. */
+    public record Campo(String clase, String nombre, String desc, long offset) { }
+
+    /** Un dato sincronizado: 'llave' es el campo estático con su EntityDataAccessor. */
+    public record Sincronizado(String clase, String llave, char tipo, long offset) { }
+
+    public static final String CAMPO_POS = "horizon$pos";
+    public static final String CAMPO_TIPO = "horizon$tipo";
+
+    /**
+     * Mientras corre el constructor de una entidad, sus campos se escriben en
+     * el primer struct del bloque, que no pertenece a nadie. Al terminar, Puente
+     * apunta el proxy al struct verdadero. Así el constructor de Mojang prepara
+     * sus objetos de Java sin pisar los datos de Rust.
+     */
+    public static final long POS_BORRADOR = 0;
+
+    private static final String CELDA = "net/minecraft/network/syncher/SynchedEntityData$DataItem";
+    private static final String MEMORIA = "horizon/capa/MemoriaRust";
+    private static final String DATOS = "horizon/capa/DatosSincronizados";
+
+    private final String raiz;
+    private final Map<String, Map<String, Campo>> tabla = new HashMap<>();
+    private final Set<String> nombres = new HashSet<>();
+    public final List<Sincronizado> sincronizados = new ArrayList<>();
+
+    private final Function<String, byte[]> bytesDe;
+    private final Map<String, Optional<Campo>> resueltos = new HashMap<>();
+
+    /**
+     * Lee la tabla que manda Rust, una línea por dato:
+     *   raiz|net/minecraft/world/entity/Entity
+     *   campo|net/minecraft/world/entity/LivingEntity|hurtTime|I|4
+     *   sinc|net/minecraft/world/entity/LivingEntity|DATA_HEALTH_ID|F|0
+     */
+    public GeneradorCascaron(String tablaTexto, Function<String, byte[]> bytesDe) {
+        this.bytesDe = bytesDe;
+        String r = null;
+        for (String linea : tablaTexto.split("\n")) {
+            String[] p = linea.strip().split("\\|");
+            switch (p[0]) {
+                case "" -> { }
+                case "raiz" -> r = p[1];
+                case "campo" -> {
+                    tabla.computeIfAbsent(p[1], k -> new HashMap<>())
+                            .put(p[2], new Campo(p[1], p[2], p[3], Long.parseLong(p[4])));
+                    nombres.add(p[2]);
+                }
+                case "sinc" -> sincronizados.add(
+                        new Sincronizado(p[1], p[2], p[3].charAt(0), Long.parseLong(p[4])));
+                default -> throw new IllegalArgumentException("línea desconocida en la tabla: " + linea);
+            }
+        }
+        this.raiz = Objects.requireNonNull(r, "la tabla no dice cuál es la clase raíz");
+    }
+
+    public byte[] transformar(byte[] bytes) {
+        ClassReader lector = new ClassReader(bytes);
+        String clase = lector.getClassName();
+        boolean esRaiz = clase.equals(raiz);
+        boolean esCelda = clase.equals(CELDA);
+        Map<String, Campo> propios = tabla.getOrDefault(clase, Map.of());
+        // Casi ninguna clase toca estos campos: se descarta sin analizarla entera.
+        if (!esRaiz && !esCelda && propios.isEmpty() && !mencionaCampos(lector)) return bytes;
+
+        ClassNode cn = new ClassNode();
+        lector.accept(cn, 0);
+        revisarTabla(cn, propios);
+        boolean cambio = reescribirAccesos(cn);
+        if (esRaiz) { prepararRaiz(cn); cambio = true; }
+        if (esCelda) { enlazarCelda(cn); cambio = true; }
+        if (!propios.isEmpty()) { moverCampos(cn, propios); cambio = true; }
+        if (!cambio) return bytes;
+
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        cn.accept(cw);
+        return cw.toByteArray();
+    }
+
+    /** Revisa solo la lista de constantes de la clase, que es muy rápido. */
+    private boolean mencionaCampos(ClassReader r) {
+        char[] buf = new char[r.getMaxStringLength()];
+        for (int i = 1; i < r.getItemCount(); i++) {
+            int pos = r.getItem(i);
+            if (pos == 0 || r.readByte(pos - 1) != 9) continue; // 9 = Fieldref
+            int nombreYTipo = r.getItem(r.readUnsignedShort(pos + 2));
+            if (nombres.contains(r.readUTF8(nombreYTipo, buf))) return true;
+        }
+        return false;
+    }
+
+    /** Si Mojang renombra un campo o le cambia el tipo, fallar aquí y no en silencio. */
+    private void revisarTabla(ClassNode cn, Map<String, Campo> propios) {
+        for (Campo c : propios.values()) {
+            boolean esta = cn.fields.stream().anyMatch(f -> f.name.equals(c.nombre()) && f.desc.equals(c.desc())
+                    && (f.access & Opcodes.ACC_STATIC) == 0);
+            if (!esta) throw new IllegalStateException(
+                    "la tabla pide " + cn.name + "." + c.nombre() + ":" + c.desc() + " y esa clase no lo tiene");
+        }
+    }
+
+    /** ¿De qué campo de la tabla habla "dueño.nombre"? Sube por las clases padre. */
+    private Optional<Campo> resolver(String dueno, String nombre, String desc) {
+        String clave = dueno + "." + nombre + ":" + desc;
+        Optional<Campo> r = resueltos.get(clave);
+        if (r != null) return r;
+        r = Optional.empty();
+        for (String c = dueno; c != null; ) {
+            Campo campo = tabla.getOrDefault(c, Map.of()).get(nombre);
+            if (campo != null) { r = campo.desc().equals(desc) ? Optional.of(campo) : r; break; }
+            byte[] b = bytesDe.apply(c);
+            if (b == null) break; // salió de Minecraft (Object, una librería...)
+            ClassNode padre = new ClassNode();
+            ClassReader lector = new ClassReader(b);
+            lector.accept(padre, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            // Una clase hija puede tener otro campo con el mismo nombre: es ese, no el heredado.
+            if (padre.fields.stream().anyMatch(f -> f.name.equals(nombre) && f.desc.equals(desc))) break;
+            c = padre.superName;
+        }
+        resueltos.put(clave, r);
+        return r;
+    }
+
+    private boolean reescribirAccesos(ClassNode cn) {
+        boolean cambio = false;
+        for (MethodNode m : cn.methods) {
+            for (AbstractInsnNode insn : m.instructions.toArray()) {
+                if (!(insn instanceof FieldInsnNode f)) continue;
+                boolean leer = f.getOpcode() == Opcodes.GETFIELD;
+                if (!leer && f.getOpcode() != Opcodes.PUTFIELD) continue;
+                if (!nombres.contains(f.name)) continue;
+                Campo c = resolver(f.owner, f.name, f.desc).orElse(null);
+                if (c == null) continue;
+                m.instructions.set(insn, new MethodInsnNode(Opcodes.INVOKESTATIC, c.clase(),
+                        (leer ? "horizon$leer$" : "horizon$escribir$") + c.nombre(),
+                        leer ? "(L" + c.clase() + ";)" + c.desc() : "(L" + c.clase() + ";" + c.desc() + ")V", false));
+                cambio = true;
+            }
+        }
+        return cambio;
+    }
+
+    /** La clase raíz guarda la posición. Empieza en 0, que es POS_BORRADOR. */
+    private void prepararRaiz(ClassNode cn) {
+        cn.fields.add(new FieldNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_SYNTHETIC, CAMPO_POS, "J", null, null));
+    }
+
+    /** Quita los campos de Java y agrega un par de métodos (leer, escribir) por cada uno. */
+    private void moverCampos(ClassNode cn, Map<String, Campo> propios) {
+        cn.fields.removeIf(f -> propios.containsKey(f.name));
+        for (Campo c : propios.values()) {
+            Type tipo = Type.getType(c.desc());
+            String sufijo = switch (tipo.getSort()) {
+                case Type.INT -> "Int";
+                case Type.FLOAT -> "Float";
+                case Type.DOUBLE -> "Double";
+                default -> throw new IllegalArgumentException("tipo sin soporte: " + c);
+            };
+            int acceso = Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC;
+
+            MethodNode leer = new MethodNode(acceso, "horizon$leer$" + c.nombre(),
+                    "(L" + cn.name + ";)" + c.desc(), null, null);
+            posicion(leer.instructions, c.offset());
+            leer.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, MEMORIA, "leer" + sufijo, "(J)" + c.desc(), false));
+            leer.instructions.add(new InsnNode(tipo.getOpcode(Opcodes.IRETURN)));
+            cn.methods.add(leer);
+
+            MethodNode escribir = new MethodNode(acceso, "horizon$escribir$" + c.nombre(),
+                    "(L" + cn.name + ";" + c.desc() + ")V", null, null);
+            posicion(escribir.instructions, c.offset());
+            escribir.instructions.add(new VarInsnNode(tipo.getOpcode(Opcodes.ILOAD), 1));
+            escribir.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, MEMORIA, "escribir" + sufijo, "(J" + c.desc() + ")V", false));
+            escribir.instructions.add(new InsnNode(Opcodes.RETURN));
+            cn.methods.add(escribir);
+        }
+    }
+
+    /** Deja en la pila: obj.horizon$pos + offset */
+    private void posicion(InsnList il, long offset) {
+        il.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        il.add(new FieldInsnNode(Opcodes.GETFIELD, raiz, CAMPO_POS, "J"));
+        il.add(new LdcInsnNode(offset));
+        il.add(new InsnNode(Opcodes.LADD));
+    }
+
+    /** Hace que DataItem.value pase por DatosSincronizados. */
+    private void enlazarCelda(ClassNode cn) {
+        String obj = "Ljava/lang/Object;";
+        int tocados = 0;
+        for (MethodNode m : cn.methods) {
+            for (AbstractInsnNode insn : m.instructions.toArray()) {
+                if (!(insn instanceof FieldInsnNode f) || !f.owner.equals(CELDA) || !f.name.equals("value")) continue;
+                boolean leer = f.getOpcode() == Opcodes.GETFIELD;
+                m.instructions.set(insn, new MethodInsnNode(Opcodes.INVOKESTATIC, CELDA,
+                        leer ? "horizon$leerValor" : "horizon$escribirValor",
+                        leer ? "(L" + CELDA + ";)" + obj : "(L" + CELDA + ";" + obj + ")V", false));
+                tocados++;
+            }
+        }
+        if (tocados == 0) throw new IllegalStateException("DataItem ya no usa el campo 'value'");
+
+        cn.fields.add(new FieldNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_SYNTHETIC, CAMPO_POS, "J", null, null));
+        cn.fields.add(new FieldNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_SYNTHETIC, CAMPO_TIPO, "I", null, null));
+        int acceso = Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC;
+
+        MethodNode leer = new MethodNode(acceso, "horizon$leerValor", "(L" + CELDA + ";)" + obj, null, null);
+        InsnList il = leer.instructions;
+        il.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        il.add(new FieldInsnNode(Opcodes.GETFIELD, CELDA, "value", obj));
+        enlace(il);
+        il.add(new MethodInsnNode(Opcodes.INVOKESTATIC, DATOS, "leer", "(" + obj + "JI)" + obj, false));
+        il.add(new InsnNode(Opcodes.ARETURN));
+        cn.methods.add(leer);
+
+        MethodNode escribir = new MethodNode(acceso, "horizon$escribirValor", "(L" + CELDA + ";" + obj + ")V", null, null);
+        il = escribir.instructions;
+        il.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        il.add(new VarInsnNode(Opcodes.ALOAD, 1));
+        enlace(il);
+        il.add(new MethodInsnNode(Opcodes.INVOKESTATIC, DATOS, "escribir", "(" + obj + "JI)" + obj, false));
+        il.add(new FieldInsnNode(Opcodes.PUTFIELD, CELDA, "value", obj));
+        il.add(new InsnNode(Opcodes.RETURN));
+        cn.methods.add(escribir);
+    }
+
+    private static void enlace(InsnList il) {
+        il.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        il.add(new FieldInsnNode(Opcodes.GETFIELD, CELDA, CAMPO_POS, "J"));
+        il.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        il.add(new FieldInsnNode(Opcodes.GETFIELD, CELDA, CAMPO_TIPO, "I"));
+    }
+}

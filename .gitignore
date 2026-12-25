@@ -12,6 +12,9 @@ build/
 *.zip
 /local/
 
+# Registros que escribe Minecraft al correr las pruebas
+logs/
+
 # Editor y sistema
 .idea/
 .vscode/
