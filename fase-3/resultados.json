@@ -10,7 +10,8 @@
     "medidos": 126,
     "sinMixins": 35,
     "soloCliente": 17,
-    "tocanLaLogica": 74
+    "tocanLaLogica": 74,
+    "necesitanObjetos": 68
    },
    "selectores": {
     "total": 3531,
@@ -197,16 +198,32 @@
      5
     ],
     [
-     "FallingBlockEntity.tick",
-     5
-    ],
-    [
      "LocateCommand.locateStructure",
      5
     ],
     [
      "LivingEntity.travel",
      5
+    ],
+    [
+     "FallingBlockEntity.tick",
+     5
+    ],
+    [
+     "PlayerAdvancements.award",
+     4
+    ],
+    [
+     "ServerLevel.tick",
+     4
+    ],
+    [
+     "PlayerList.placeNewPlayer",
+     4
+    ],
+    [
+     "Entity.load",
+     4
     ],
     [
      "LivingEntity.hurt",
@@ -217,23 +234,7 @@
      4
     ],
     [
-     "JukeboxBlockEntity.setTheItem",
-     4
-    ],
-    [
-     "ChunkGenerator.tryGenerateStructure",
-     4
-    ],
-    [
-     "Explosion.finalizeExplosion",
-     4
-    ],
-    [
-     "Entity.load",
-     4
-    ],
-    [
-     "PlayerList.placeNewPlayer",
+     "CreativeModeTab.buildContents",
      4
     ]
    ],
@@ -241,6 +242,10 @@
     [
      "Level.isClientSide",
      36
+    ],
+    [
+     "Vec3.x",
+     24
     ],
     [
      "Vec3.y",
@@ -251,27 +256,23 @@
      24
     ],
     [
-     "Vec3.x",
-     24
-    ],
-    [
      "Level.random",
      19
-    ],
-    [
-     "Entity.tickCount",
-     18
     ],
     [
      "Entity.random",
      18
     ],
     [
-     "Player.foodData",
-     14
+     "Entity.tickCount",
+     18
     ],
     [
      "Entity.xo",
+     14
+    ],
+    [
+     "Entity.yo",
      14
     ],
     [
@@ -279,7 +280,7 @@
      14
     ],
     [
-     "Entity.yo",
+     "Player.foodData",
      14
     ],
     [
@@ -298,7 +299,8 @@
     "medidos": 329,
     "sinMixins": 133,
     "soloCliente": 39,
-    "tocanLaLogica": 157
+    "tocanLaLogica": 157,
+    "necesitanObjetos": 136
    },
    "selectores": {
     "total": 4318,
@@ -319,8 +321,8 @@
     "pedidosPorMixins": 556,
     "conCodigoNormal": 1991,
     "porTipo": {
-     "objeto": 805,
      "numero": 671,
+     "objeto": 805,
      "valor": 57
     },
     "clases": 342
@@ -485,23 +487,7 @@
      7
     ],
     [
-     "Player.attack",
-     6
-    ],
-    [
      "ServerLevel.tickChunk",
-     6
-    ],
-    [
-     "Entity.saveWithoutId",
-     6
-    ],
-    [
-     "RecipeManager.apply",
-     6
-    ],
-    [
-     "ItemStack.getTooltipLines",
      6
     ],
     [
@@ -509,19 +495,35 @@
      6
     ],
     [
-     "ServerPlayer.tick",
-     5
+     "Entity.saveWithoutId",
+     6
     ],
     [
-     "PistonBaseBlock.moveBlocks",
-     5
+     "Player.attack",
+     6
+    ],
+    [
+     "ItemStack.getTooltipLines",
+     6
+    ],
+    [
+     "RecipeManager.apply",
+     6
     ],
     [
      "ServerEntity.sendPairingData",
      5
     ],
     [
-     "ChunkSerializer.read",
+     "ServerPlayer.tick",
+     5
+    ],
+    [
+     "LivingEntity.addAdditionalSaveData",
+     5
+    ],
+    [
+     "LivingEntity.canFreeze",
      5
     ]
    ],
@@ -531,11 +533,11 @@
      65
     ],
     [
-     "Vec3.z",
+     "Vec3.x",
      46
     ],
     [
-     "Vec3.x",
+     "Vec3.z",
      46
     ],
     [
@@ -571,7 +573,7 @@
      20
     ],
     [
-     "Player.containerMenu",
+     "Entity.xo",
      19
     ]
    ]
@@ -586,7 +588,8 @@
     "medidos": 120,
     "sinMixins": 23,
     "soloCliente": 23,
-    "tocanLaLogica": 74
+    "tocanLaLogica": 74,
+    "necesitanObjetos": 66
    },
    "selectores": {
     "total": 4230,
@@ -607,8 +610,8 @@
     "pedidosPorMixins": 407,
     "conCodigoNormal": 1595,
     "porTipo": {
-     "objeto": 809,
      "numero": 543,
+     "objeto": 809,
      "valor": 60
     },
     "clases": 293
@@ -781,35 +784,35 @@
      8
     ],
     [
-     "ServerEntity.addPairing",
-     7
-    ],
-    [
      "MinecraftServer.stopServer",
      7
     ],
     [
-     "ServerLevel.tick",
-     6
+     "ServerEntity.addPairing",
+     7
     ],
     [
      "Main.main",
      6
     ],
     [
-     "PackRepository.rebuildSelected",
-     5
-    ],
-    [
-     "PlayerList.respawn",
-     5
-    ],
-    [
-     "LivingEntity.tick",
-     5
+     "ServerLevel.tick",
+     6
     ],
     [
      "MinecraftServer.createLevels",
+     5
+    ],
+    [
+     "MinecraftServer.runServer",
+     5
+    ],
+    [
+     "MinecraftServer.tickServer",
+     5
+    ],
+    [
+     "PackRepository.rebuildSelected",
      5
     ]
    ],
@@ -823,11 +826,11 @@
      30
     ],
     [
-     "Vec3.z",
+     "Vec3.x",
      29
     ],
     [
-     "Vec3.x",
+     "Vec3.z",
      29
     ],
     [
@@ -835,12 +838,16 @@
      24
     ],
     [
+     "ServerPlayer.connection",
+     22
+    ],
+    [
      "Inventory.selected",
      22
     ],
     [
-     "ServerPlayer.connection",
-     22
+     "Entity.tickCount",
+     18
     ],
     [
      "Player.containerMenu",
@@ -851,15 +858,11 @@
      18
     ],
     [
-     "Entity.tickCount",
-     18
-    ],
-    [
      "Entity.uuid",
      17
     ],
     [
-     "Entity.firstTick",
+     "Entity.entityData",
      16
     ]
    ]
@@ -874,7 +877,8 @@
     "medidos": 9,
     "sinMixins": 2,
     "soloCliente": 1,
-    "tocanLaLogica": 6
+    "tocanLaLogica": 6,
+    "necesitanObjetos": 6
    },
    "selectores": {
     "total": 1759,
@@ -896,8 +900,8 @@
     "conCodigoNormal": 865,
     "porTipo": {
      "numero": 209,
-     "valor": 40,
-     "objeto": 591
+     "objeto": 591,
+     "valor": 40
     },
     "clases": 175
    },
@@ -1033,15 +1037,19 @@
      4
     ],
     [
-     "ItemStack.getTooltipLines",
+     "GameTestServer.create",
      2
     ],
     [
-     "ServerConfigurationPacketListenerImpl.startConfiguration",
+     "Language.loadDefault",
      2
     ],
     [
-     "PersistentEntitySectionManager.addEntity",
+     "Language.parseTranslations",
+     2
+    ],
+    [
+     "MinecraftServer.configurePackRepository",
      2
     ],
     [
@@ -1049,27 +1057,23 @@
      2
     ],
     [
+     "MinecraftServer.reloadResources",
+     2
+    ],
+    [
+     "MinecraftServer.runServer",
+     2
+    ],
+    [
      "MinecraftServer.saveAllChunks",
      2
     ],
     [
+     "MinecraftServer.stopServer",
+     2
+    ],
+    [
      "ReloadableServerResources.lambda$loadResources$2",
-     2
-    ],
-    [
-     "EntityType.create",
-     2
-    ],
-    [
-     "ReloadableServerResources.updateComponentsAndStaticRegistryTags",
-     2
-    ],
-    [
-     "ChunkHolder.updateFutures",
-     2
-    ],
-    [
-     "SynchronizeRegistriesTask.handleResponse",
      2
     ]
    ],
@@ -1079,11 +1083,11 @@
      5
     ],
     [
-     "PlayerList.players",
+     "PlayerList.playersByUUID",
      5
     ],
     [
-     "PlayerList.playersByUUID",
+     "PlayerList.players",
      5
     ],
     [
@@ -1091,7 +1095,11 @@
      5
     ],
     [
-     "MinecraftServer.status",
+     "MinecraftServer.aggregatedTickTimesNanos",
+     4
+    ],
+    [
+     "MinecraftServer.emptyTicks",
      4
     ],
     [
@@ -1099,7 +1107,7 @@
      4
     ],
     [
-     "MinecraftServer.tickCount",
+     "MinecraftServer.playerList",
      4
     ],
     [
@@ -1107,19 +1115,15 @@
      4
     ],
     [
+     "MinecraftServer.status",
+     4
+    ],
+    [
+     "MinecraftServer.tickCount",
+     4
+    ],
+    [
      "MinecraftServer.tickRateManager",
-     4
-    ],
-    [
-     "MinecraftServer.ticksUntilAutosave",
-     4
-    ],
-    [
-     "LevelChunk.level",
-     4
-    ],
-    [
-     "MinecraftServer.playerList",
      4
     ]
    ]

@@ -1,5 +1,9 @@
 # Resultados medidos (fase 1)
 
+Aquí medimos cuánto tarda cada paso entre Rust y Java. Es importante porque un juego repite esos pasos miles de veces por segundo.
+
+**Para tener una referencia:** Minecraft se actualiza 20 veces por segundo, así que cada actualización (*tick*) dispone de 50 milisegundos, es decir, 50 millones de nanosegundos (ns). Un paso de 50 ns repetido 1000 veces gasta el 0,1 % de ese tiempo.
+
 ## Lo más importante, en dos gráficas
 
 <picture>
@@ -24,6 +28,8 @@ Las dos usan los datos de la [segunda máquina](#segunda-máquina-ryzen-7-4700u-
 
 ## Cruces entre Rust y Java
 
+Un *cruce* es cuando un lenguaje llama a código del otro. Java ofrece dos formas de hacerlo: **JNI**, la clásica, y **Panama**, la nueva. "Lo que decía el documento" se refiere al [plan original](../docs/planes/01-capa-de-traduccion-jvm.md), que usaba estimaciones.
+
 | Medición | Resultado | Lo que decía el documento |
 |---|---|---|
 | Java → Rust, Panama (downcall) | 6.6 a 8.4 ns | 8 a 10 ns ✔ |
@@ -34,6 +40,8 @@ Las dos usan los datos de la [segunda máquina](#segunda-máquina-ryzen-7-4700u-
 | Java → Java, método vacío (referencia) | 0.24 ns | |
 
 ## Leer campos
+
+Un *campo* es un dato de un objeto, como el combustible de un horno. Hay dos formas de que Java lea uno que está en Rust: ir directo a la memoria, o llamar a una función de Rust que se lo entregue.
 
 | Medición | Resultado | Lo que decía el documento |
 |---|---|---|
@@ -55,6 +63,8 @@ El documento estimaba 2 ms con llamadas (correcto) y 0.2 ms con memoria comparti
 
 ## Tick con gancho
 
+Cuánto tarda en actualizarse un horno, según quién lo hace y cómo se le llama. "En lote" es hacer una sola llamada para todos los hornos.
+
 | Medición | Por horno |
 |---|---|
 | `tick()` en Rust, sin gancho | 0.5 a 0.6 ns |
@@ -65,6 +75,8 @@ El documento estimaba 2 ms con llamadas (correcto) y 0.2 ms con memoria comparti
 Con 1 000 hornos con gancho y una llamada por horno, el costo es unos 0.05 ms por tick (0.1 % del presupuesto). Con 100 000 entidades con gancho serían unos 5 ms (11 %). En lote baja unas 10 veces.
 
 ## Costos de arranque
+
+Estos se pagan una sola vez, al abrir el juego. No afectan la velocidad mientras se juega.
 
 | Medición | Resultado |
 |---|---|

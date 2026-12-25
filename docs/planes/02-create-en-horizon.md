@@ -2,6 +2,8 @@
 
 25 dic 2026
 
+> **Nota:** este plan propone otro camino, reescribir el mod Create en Rust, y no es el que sigue este repositorio. Mira [cómo se relacionan los tres planes](README.md).
+
 ## Resumen
 
 La mejor manera es reescribir las reglas de Create en Rust como un mod nativo de Horizon, y no empezar de cero: ya existe [Create for Horizon](https://github.com/leanwrldd/Create-Horizon), un port en Rust con licencia MIT que declara los 243 bloques e ítems de Create y va por la beta `v0.1.0-beta7` (24 de diciembre de 2026). Lo más eficiente para ti es aprender sobre ese código y contribuir o hacer un fork, empezando por el núcleo cinético.

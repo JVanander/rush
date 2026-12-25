@@ -55,6 +55,11 @@ def corto(x):
     return c.rsplit("/", 1)[1].replace("$", ".") + "." + m
 
 
+def mas_usados(cuenta):
+    """De más a menos usado; los empates, por nombre, para que el archivo no cambie en cada corrida."""
+    return sorted(cuenta.items(), key=lambda t: (-t[1], t[0]))
+
+
 def crecimiento(mods, claves, puntos=12, vueltas=200):
     """Cuántos elementos distintos hacen falta con 1, 2, 3... mods, en promedio de órdenes al azar."""
     azar = random.Random(1)
@@ -92,7 +97,7 @@ for ruta in sorted((AQUI / "build/datos").glob("*.json"), key=lambda p: int(p.st
 
     # ¿Cuántos mods quedan cubiertos enteros si solo se conectan los N campos más usados?
     con_mixin = [m for m in mods if m["ganchos"] or m["camposMixin"]]
-    orden = [c for c, _ in sorted(uso_campos.items(), key=lambda t: (-t[1], t[0]))]
+    orden = [c for c, _ in mas_usados(uso_campos)]
     cobertura = []
     for n in (0, 50, 100, 200, 400, 800, 1200, 1600, 2000, 3000):
         if n > len(orden) and n > 0 and cobertura and cobertura[-1][0] == len(orden):
@@ -111,6 +116,7 @@ for ruta in sorted((AQUI / "build/datos").glob("*.json"), key=lambda p: int(p.st
             "sinMixins": sum(m["mixins"] == 0 for m in mods),
             "soloCliente": sum(m["mixins"] > 0 and not m["ganchos"] and not m["camposMixin"] for m in mods),
             "tocanLaLogica": len(con_mixin),
+            "necesitanObjetos": sum(any(tipo(x) != "numero" for x in m["camposMixin"] | m["camposCuerpo"]) for m in con_mixin),
         },
         "selectores": {"total": sum(m["selectores"] for m in todos), "sinResolver": sum(m["sinResolver"] for m in todos)},
         "minecraft": {"metodos": len(mc_metodos), "campos": len(mc_campos)},
@@ -119,14 +125,14 @@ for ruta in sorted((AQUI / "build/datos").glob("*.json"), key=lambda p: int(p.st
                     "deUnSoloMod": sum(v == 1 for v in uso_ganchos.values())},
         "campos": {"tabla": len(tabla), "pedidosPorMixins": len(union(mods, "camposMixin")),
                    "conCodigoNormal": len(tabla_y_codigo),
-                   "porTipo": dict(Counter(tipo(x) for x in tabla)), "clases": len({x.split("|")[0] for x in tabla})},
+                   "porTipo": dict(sorted(Counter(tipo(x) for x in tabla).items())), "clases": len({x.split("|")[0] for x in tabla})},
         "llamadasDeVuelta": len(llamadas),
         "llamadasDeVueltaConCodigo": len(llamadas | union(mods, "llamadasCodigo")),
         "siTodoCorreEnJava": {"metodos": len(comunes(d["alcanceMetodos"]) & mc_metodos), "campos": len(comunes(d["alcanceCampos"]))},
         "crecimiento": {"ganchos": curva_g, "campos": curva_c},
         "cobertura": cobertura,
-        "topGanchos": [[corto(x), n] for x, n in uso_ganchos.most_common(400) if "<" not in x][:12],
-        "topCampos": [[corto(x), n] for x, n in uso_campos.most_common(12)],
+        "topGanchos": [[corto(x), n] for x, n in mas_usados(uso_ganchos) if "<" not in x][:12],
+        "topCampos": [[corto(x), n] for x, n in mas_usados(uso_campos)[:12]],
     }
     por_pack[d["pack"]] = (ganchos, tabla, mc_campos)
     salida.append(r)

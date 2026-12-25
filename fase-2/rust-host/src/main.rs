@@ -153,7 +153,7 @@ fn main() -> Result<()> {
         ensure!(e.fall_distance > 0.0, "entidad {i}: fallDistance no cambió");
     }
     ok(if o.con_mods { "Rust ve en su memoria la vida que cambió el Mixin" } else { "sin mods, la vida no cambia" });
-    ok("hurtTime, tickCount y fallDistance los cambia el código de Mojang y Rust los ve (dos son heredados de Entity)");
+    ok("Rust ve hurtTime y fallDistance, que cambia el código de Mojang, y tickCount, que suma el mundo de prueba");
     let altura_ahora = altura(&mut env, &prueba, &primero)?;
     ensure!(altura_ahora < altura_antes, "la entidad no cayó");
     ok(&format!("el tick() real corrió: la entidad cayó de y={altura_antes:.1} a y={altura_ahora:.1}"));

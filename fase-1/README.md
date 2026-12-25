@@ -1,19 +1,40 @@
-# Capa de mods de Java para Horizon: prueba de concepto (fase 1)
+# Fase 1: unir Rust y Java con un horno de imitación
 
-Este proyecto prueba la idea central del documento "Capa de traducción para mods de Java en Horizon": que un programa de Rust (como Horizon) puede correr Mixins de mods de Java sobre estado que es dueño Rust, pagando el costo de Java solo en los métodos que algún mod parchea.
+**La pregunta:** ¿puede un programa de Rust ejecutar un mod de Java sobre datos que guarda Rust, sin volverse lento?
 
-No usa Minecraft ni Horizon. En su lugar hay una clase "vanilla" de imitación (un horno) y su gemelo en Rust. Así se prueba el mecanismo sin tocar código de Mojang.
+**La respuesta:** sí. El mod funcionó, Rust vio los cambios en su propia memoria, y medimos cuánto cuesta cada paso.
 
-## Qué demuestra
+Si es lo primero que lees del proyecto, empieza por [Cómo funciona](../docs/como-funciona.md). Las palabras técnicas están en el [glosario](../docs/glosario.md).
 
-1. **Rust arranca la JVM dentro de su propio proceso** (HotSpot, con el crate `jni`).
-2. **Mixin de verdad, sin Fabric:** el Mixin de SpongePowered (la versión que publica Fabric) corre con un servicio propio de unas 100 líneas. Funcionan `@Inject` en `HEAD`, `@Redirect` en medio del método, `@Shadow`, `@Unique` y una interfaz inyectada.
-3. **El cascarón:** al cargar la clase vanilla, Java aplica primero el Mixin y después reescribe cada lectura y escritura de campo para que vaya a la memoria de Rust. El objeto de Java es un proxy que solo guarda la dirección de su struct en Rust.
-4. **La tabla de ganchos:** Java compara cada método antes y después del Mixin y le dice a Rust cuáles cambiaron. Rust corre su propio `tick()` si nadie lo parcheó, y llama al `tick()` de Java si alguien lo hizo.
-5. **Rust ve los cambios del Mixin en su propia memoria**, sin copiar nada de vuelta.
-6. **Mediciones** del costo de cada cruce entre Rust y Java (resultados en `RESULTADOS.md`).
+## Por qué un horno de imitación
+
+Antes de tocar el código de Minecraft, que es enorme, convenía probar el mecanismo con algo pequeño que pudiéramos controlar. Escribimos un horno parecido al del juego, con cuatro datos: combustible, progreso, tiempo por objeto y objetos terminados. En cada tick gasta combustible y avanza la cocción.
+
+El horno está escrito **dos veces**: en Java, haciendo el papel de Minecraft, y en Rust, haciendo el papel de Horizon. Así se puede comprobar que las dos versiones dan lo mismo.
+
+No hay nada de Minecraft ni de Horizon en esta carpeta.
+
+## Qué hace el mod de prueba
+
+Está en [`FurnaceTurboMixin.java`](java/mod-turbo/mod/turbo/mixin/FurnaceTurboMixin.java), escrito igual que un mod de Fabric. Cambia tres cosas, y cada una prueba algo distinto:
+
+| Cambio | Qué prueba |
+|---|---|
+| El horno avanza 4 pasos por tick en vez de 1 | Que un mod puede cambiar algo **en medio** de un método |
+| Si se queda sin combustible, le regala más | Que un mod puede leer y escribir un dato que está en Rust |
+| Lleva su propia cuenta de ticks | Que un mod puede agregar datos nuevos, que se quedan en Java |
+
+## Qué se demostró
+
+1. **Rust puede arrancar Java por dentro.** Los dos corren en el mismo programa, no en dos que se hablan entre sí.
+2. **Mixin funciona sin Fabric.** Mixin necesita que alguien le sirva las clases del juego. Normalmente lo hace Fabric; aquí lo hace un servicio nuestro de unas 100 líneas.
+3. **Los datos pueden vivir en Rust.** Al cargar el horno de Java, cada lectura y escritura de sus datos se redirige a la memoria de Rust.
+4. **Rust sabe qué cambió el mod.** Se compara cada método antes y después. Si nadie cambió `tick()`, Rust usa su propia versión; si alguien lo hizo, llama a la de Java.
+5. **No hay que copiar nada de vuelta.** Cuando Java termina, los valores nuevos ya están en la memoria de Rust.
 
 ## Requisitos
+
+No necesitas Minecraft para esta fase.
 
 - JDK 21 o más nuevo (con JDK 21 la API de memoria de Panama es "preview"; `build.sh` lo detecta y pone las banderas que hacen falta).
 - Maven (solo para descargar Mixin y ASM). No hace falta si los jars ya están en `java/lib`; el launcher de Horizon los trae en `~/.local/share/horizon-launcher/minecraft/libraries` (sponge-mixin, asm, guava, failureaccess y gson).
@@ -49,7 +70,13 @@ Después de 400 ticks:
 OK: Rust ve en su propia memoria los cambios que hizo el Mixin.
 ```
 
-El mod hace que el horno cocine 4 veces más rápido y le regala combustible cuando se apaga, por eso cocina 8 ítems en vez de 0 o 1.
+### Cómo leer esa salida
+
+- **`tabla de ganchos: {"tick()V"}`**: el mod cambió un solo método, `tick()`. (La `V` indica que no devuelve nada.)
+- **`lit`**: combustible que queda. **`prog`**: cuánto lleva cocinado el objeto actual, de 200. **`cocinados`**: objetos terminados.
+- **Rust puro, 1428**: lo que cocinan los 1000 hornos en 400 ticks sin mod. Muchos se quedan sin combustible.
+- **Con la capa, 8000**: lo mismo con el mod. Con combustible infinito y 4 pasos por tick, cada horno termina 8 objetos (400 × 4 ÷ 200).
+- **`turboTicks = 400`**: el dato que agregó el mod. Contó los 400 ticks, y vive en Java.
 
 ## Cómo está armado
 
@@ -75,6 +102,8 @@ fase-1/
 ```
 
 ## El recorrido de un tick con gancho
+
+Esta sección y las siguientes son para quien quiera leer el código.
 
 1. `estado.rs` define `HornoEstado` con `#[repr(C)]`, así su forma en memoria es fija: `litTime` en el byte 0, `cookingProgress` en el 4, y así. Rust genera la **tabla de campos** con `offset_of!` y se la pasa a Java.
 2. `Puente.iniciar` crea el `CargadorCascaron` y arranca Mixin con `turbo.mixins.json`.
@@ -104,6 +133,8 @@ Vas a ver el `tick()` original con las llamadas `handler$...turbo$refuel` y `red
 - Comenta una línea de `tabla_campos()`: la clase falla con `NoSuchFieldError` o queda con un campo que ya no está sincronizado con Rust. Ese es justo el riesgo de mantener la tabla.
 
 ## Límites de esta prueba
+
+Los dos primeros se resolvieron en la [fase 2](../fase-2/README.md), que también le puso límites a la memoria.
 
 - **El constructor:** el cascarón agrega un constructor `(long dir)` que solo llama al constructor vacío del padre. Sirve porque aquí el padre es `Object`. Con `LivingEntity` el padre es `Entity`, que pide argumentos y hace trabajo al construirse.
 - **Un solo nivel de clases:** solo se reconocen campos accedidos con su dueño exacto. Los campos heredados (`Entity` → `LivingEntity` → `Mob`) necesitan que la tabla entienda la jerarquía.

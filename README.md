@@ -1,96 +1,157 @@
 # rush
 
-**Mods de Java para Minecraft, corriendo sobre un juego escrito en Rust.**
+**Un experimento para que los mods de Java de Minecraft funcionen en un Minecraft escrito en Rust.**
 
-[Horizon](https://github.com/horizon-rust/horizon) es una reimplementación de Minecraft Java Edition en Rust. Los mods de siempre (Fabric, Quilt, NeoForge) están hechos para el Minecraft de Java, así que ahí no funcionan. `rush` investiga cómo hacer que funcionen, sin reescribirlos uno por uno.
+> **Estado:** investigación. Las piezas básicas ya funcionan con clases reales de Minecraft 26.3, pero **todavía no puedes jugar con mods usando esto**: aún no está conectado a Horizon. Es un proyecto independiente, no oficial de Horizon ni de Mojang.
 
-> **Estado: experimento.** El mecanismo ya funciona con clases reales de Minecraft 26.3, pero **todavía no está conectado a Horizon** y no sirve para jugar con mods. Es un proyecto independiente, no oficial de Horizon ni de Mojang.
+**En esta página:** [el problema](#el-problema) · [la idea](#la-idea) · [qué está probado](#qué-está-probado) · [qué falta](#qué-falta) · [pruébalo](#pruébalo) · [preguntas](#preguntas-frecuentes) · [carpetas](#qué-hay-en-cada-carpeta)
 
-## Lo que ya funciona
+## El problema
 
-Un mod de prueba le quita vida a una entidad real de Minecraft, y Rust ve el cambio en su propia memoria, sin copiar nada:
+Minecraft Java Edition está escrito en Java, y sus mods también. [Horizon](https://github.com/horizon-rust/horizon) es otro proyecto que vuelve a escribir ese juego desde cero en **Rust**, un lenguaje distinto y más cercano a la máquina.
+
+Eso deja fuera a los mods, por dos razones:
+
+1. **Horizon no ejecuta Java.** Un mod es un archivo `.jar` lleno de código Java.
+2. **Los mods modifican el juego por dentro.** No solo agregan cosas: cambian partes del código de Minecraft. Un mod puede decir, por ejemplo, "cada vez que una criatura se actualice, quítale medio punto de vida". Para eso necesita que exista el código original de esa criatura, y en Horizon ese código es otro.
+
+Lo segundo es lo difícil. Poner Java dentro de Horizon no basta si el mod no encuentra lo que quiere modificar.
+
+## La idea
+
+Usar las dos cosas a la vez: **Rust guarda los datos del juego, y Java ejecuta solo las partes que algún mod cambió.**
+
+Sigamos el ejemplo del mod que quita vida:
+
+1. Tomamos el código original de las criaturas del Minecraft **que ya tienes instalado**.
+2. Le aplicamos el mod, con la misma herramienta que usa Fabric (se llama *Mixin*).
+3. Cambiamos un detalle: donde ese código leía la vida de la memoria de Java, ahora la lee de la memoria de Rust.
+4. Al jugar, cuando toca actualizar una criatura, se ejecuta esa versión de Java. El mod resta la vida, y como el dato está en Rust, **Rust ve el cambio al instante**.
+
+El mod no nota la diferencia: cree que está en el Minecraft de siempre. Y lo que ningún mod toca puede seguir corriendo en Rust.
+
+```mermaid
+flowchart TB
+  T{"Toca actualizar algo del juego.<br/>¿Algún mod cambió esa parte?"}
+  T -- "No" --> N["Corre la versión de Rust"]
+  T -- "Sí" --> C["Corre la versión de Java:<br/>código de Minecraft + el mod"]
+  N --> M[("Datos del juego<br/>en memoria de Rust")]
+  C --> M
+```
+
+La explicación completa, paso a paso y con ese mismo ejemplo, está en **[Cómo funciona](docs/como-funciona.md)**. También hay un [glosario](docs/glosario.md).
+
+## Qué está probado
+
+El trabajo avanza por fases. Cada una responde una pregunta con una prueba que puedes repetir.
+
+### ✅ Fase 1: ¿pueden Rust y Java trabajar juntos sin ser lentos?
+
+**Sí.** Un programa de Rust arrancó Java por dentro y le aplicó un mod a un horno de imitación (escrito por nosotros, sin nada de Minecraft). El mod hacía que cocinara cuatro veces más rápido, y Rust vio los resultados en su propia memoria.
+
+También medimos el costo. Pasar de Rust a Java tarda menos de 0,1 millonésimas de segundo. Es poco, pero se acumula, así que conviene cruzar una vez para muchos objetos y no una vez por cada uno.
+
+→ [Detalles de la fase 1](fase-1/README.md) · [Mediciones](fase-1/RESULTADOS.md)
+
+### ✅ Fase 2: ¿funciona con el Minecraft de verdad?
+
+**Sí, en pequeño.** Repetimos la prueba con `LivingEntity`, la clase de Minecraft 26.3 de la que salen todas las criaturas y los jugadores. Un mod de prueba quita medio punto de vida en cada actualización:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/graficas/fase-2-vida-oscuro.svg">
   <img alt="Gráfica: con el mod, la vida baja de 6 a 2 en 8 ticks; sin el mod se queda en 6" src="docs/graficas/fase-2-vida-claro.svg">
 </picture>
 
-Y ya sabemos qué tan grande es el trabajo, porque medimos 546 mods distintos de cuatro packs reales:
+*Cómo leerla: un "tick" es una actualización del juego; hay 20 por segundo. La línea azul es la vida que Rust ve en su memoria con el mod puesto. La gris es la misma prueba sin el mod.*
+
+Funciona con cinco datos por criatura (vida, tiempo de daño, tiempo de muerte, edad y distancia de caída), en un mundo vacío.
+
+→ [Detalles de la fase 2](fase-2/README.md)
+
+### ✅ Fase 3: ¿cuánto trabajo haría falta para mods reales?
+
+**Una cantidad manejable, pero con un problema importante por resolver.** Escribimos una herramienta que lee mods y anota qué partes de Minecraft tocan. La usamos con cuatro packs, que suman 546 mods distintos.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/graficas/fase-3-crecimiento-oscuro.svg">
-  <img alt="Gráfica: los campos de Minecraft que usan los mods crecen cada vez más despacio al agregar mods" src="docs/graficas/fase-3-crecimiento-claro.svg">
+  <img alt="Gráfica: los datos de Minecraft que usan los mods crecen cada vez más despacio al agregar mods" src="docs/graficas/fase-3-crecimiento-claro.svg">
 </picture>
 
-## La idea
+*Cómo leerla: un "campo" es un dato de Minecraft, como la vida o el inventario. Cada línea es un pack. La línea se va aplanando porque los mods nuevos suelen usar datos que otro mod ya usaba.*
 
-```mermaid
-flowchart TB
-  subgraph R["Rust"]
-    T{"¿Algún mod<br/>cambió este método?"}
-    N["Código rápido<br/>de Rust"]
-    M[("Datos del juego<br/>vida, ticks, caída")]
-  end
-  subgraph J["Java, dentro del mismo programa"]
-    C["Método de Minecraft<br/>+ cambios del mod"]
-  end
-  T -- "no" --> N
-  T -- "sí" --> C
-  N <--> M
-  C <-- "misma memoria" --> M
-```
+- **La buena noticia:** un pack grande necesita unos 1500 datos de Minecraft, no los 9000 o 10 000 que existen.
+- **El problema:** más de la mitad son cosas complejas, como inventarios y listas. Hoy solo sabemos compartir números.
 
-- **Los datos viven en Rust.** Java los lee y escribe directamente, como si fueran suyos.
-- **Java solo corre donde hace falta.** Si ningún mod toca un método, corre la versión de Rust.
-- **Los mods no se enteran.** Se aplican con Mixin, igual que en Fabric, sobre las clases del Minecraft que ya tienes instalado.
+→ [Detalles de la fase 3](fase-3/README.md)
 
-La explicación completa, con más diagramas y un glosario, está en **[Cómo funciona](docs/como-funciona.md)**.
+## Qué falta
 
-## Camino
+| Falta | Por qué importa |
+|---|---|
+| **Compartir objetos complejos** (inventarios, listas) | Los necesitan unos 9 de cada 10 mods que cambian la lógica del juego. Es el siguiente paso propuesto |
+| **Decidir qué ejecuta cada lado** | El código que un mod cambia llama a miles de otras partes del juego. Hay que elegir cuáles corren en Rust y cuáles en Java |
+| **Conectarlo a Horizon** | Hasta ahora usamos un programa de prueba propio que hace el papel de Horizon |
+| **Correr un mod real completo** | Los dos mods usados hasta ahora los escribimos nosotros para probar |
+| **Pantallas y gráficos** | Todavía no se ha empezado |
 
-| Fase | Pregunta que responde | Resultado |
-|---|---|---|
-| ✅ [Fase 1](fase-1/README.md) | ¿Puede Rust correr un Mixin de Java a buen costo? | Sí. [Mediciones](fase-1/RESULTADOS.md) |
-| ✅ [Fase 2](fase-2/README.md) | ¿Funciona con las clases reales de Minecraft? | Sí, con una entidad y cinco datos |
-| ✅ [Fase 3](fase-3/README.md) | ¿Cuánto de Minecraft tocan los mods de packs reales? | Una parte manejable, pero falta resolver cómo compartir objetos |
-| ⏳ Fase 4 (propuesta) | ¿Se pueden compartir objetos, como inventarios y listas, y no solo números? | Pendiente |
-| Después | ¿Encaja con la forma en que Horizon guarda sus datos? | Pendiente |
+Los mods de rendimiento, como Sodium o Lithium, quedan fuera a propósito: reemplazan el motor del juego, y Horizon ya tiene el suyo.
 
 ## Pruébalo
 
-Necesitas Linux, JDK 25 o más nuevo, Rust, y Minecraft 26.3 con una instancia de Fabric ya instalada.
+La fase 2 es la más interesante de ver. Necesitas:
+
+- Linux
+- [JDK](https://adoptium.net/) 25 o más nuevo (las herramientas para compilar Java)
+- [Rust](https://rustup.rs/)
+- Minecraft 26.3 con Fabric, ya instalado desde un launcher
 
 ```bash
 cd fase-2
-bash build.sh
-bash run.sh
+bash build.sh   # compila todo, la primera vez tarda más
+bash run.sh     # corre la prueba, unos 10 segundos
 ```
 
-El script busca Minecraft en la carpeta de Horizon Launcher. Si lo tienes en otra parte, mira la [guía de la fase 2](fase-2/README.md#cómo-correrlo). La fase 1 no necesita Minecraft.
+El script usa tu copia de Minecraft y no la modifica. La busca en la carpeta de Horizon Launcher; si la tienes en otro lugar, mira [cómo indicárselo](fase-2/README.md#cómo-correrlo).
+
+¿No tienes Minecraft instalado? La [fase 1](fase-1/README.md#cómo-compilarlo-y-correrlo) no lo necesita.
+
+## Preguntas frecuentes
+
+**¿Puedo usar esto para jugar?**
+No todavía. Es una prueba de que la idea funciona, no un producto.
+
+**¿Por qué no traducir los mods a Rust?**
+Se puede, y hay [un plan para eso](docs/planes/03-portador-universal.md). Pero hay que traducir cada mod por separado y volver a hacerlo cuando cambia. Aquí probamos si se pueden usar tal como vienen.
+
+**¿Meter Java no le quita a Horizon la ventaja de velocidad?**
+En parte, solo en lo que los mods cambian. En los packs medidos, eso es del 2 al 4 % de los métodos de la lógica del juego. Cuánto código más termina corriendo en Java es una de las preguntas abiertas.
+
+**¿Qué porcentaje de mods funcionaría?**
+No lo sabemos. Los porcentajes del plan son estimaciones, y la fase 3 midió el tamaño del trabajo, no la compatibilidad.
+
+**¿Esto distribuye código de Minecraft?**
+No. Todo se genera en tu computadora con tu copia, y nada de eso se sube aquí.
 
 ## Qué hay en cada carpeta
 
-| Carpeta | Contenido |
+| Carpeta | Qué encontrarás |
 |---|---|
-| [`fase-1/`](fase-1/) | Primera prueba, con un horno de imitación |
-| [`fase-2/`](fase-2/) | Prueba con `LivingEntity` de Minecraft 26.3 |
-| [`fase-3/`](fase-3/) | La herramienta que mide qué tocan los mods, y sus resultados |
-| [`docs/como-funciona.md`](docs/como-funciona.md) | La explicación con diagramas |
-| [`docs/planes/`](docs/planes/) | Los planes originales y sus dudas |
+| [`docs/como-funciona.md`](docs/como-funciona.md) | La explicación paso a paso. **Empieza aquí** si quieres entender la idea |
+| [`docs/glosario.md`](docs/glosario.md) | Qué significa cada palabra técnica |
+| [`docs/planes/`](docs/planes/README.md) | Los tres planes de los que nació el proyecto, y qué ha cambiado desde entonces |
 | [`docs/graficas/`](docs/graficas/) | Las gráficas y el script que las dibuja |
+| [`fase-1/`](fase-1/README.md) | El horno de imitación y las mediciones |
+| [`fase-2/`](fase-2/README.md) | La prueba con una entidad real de Minecraft |
+| [`fase-3/`](fase-3/README.md) | La herramienta que mide mods, y sus resultados |
 
-## Los planes
-
-- [Capa de traducción (JVM)](docs/planes/01-capa-de-traduccion-jvm.md): **el plan principal**, el que sigue este repositorio.
-- [Create en Horizon](docs/planes/02-create-en-horizon.md): portar el mod Create a Rust.
-- [Portador universal](docs/planes/03-portador-universal.md): traducir mods a Rust, sin Java.
-
-Los planes no coinciden en todo: los dos últimos ven poco viable usar Java dentro de Horizon. Las fases 1 a 3 existen para comprobarlo con pruebas. Muchos números de los planes son estimaciones; los medidos están en las carpetas de cada fase.
+Dentro de cada fase, `rust-host/` es el lado de Rust y `java/` el lado de Java. La fase 3 solo tiene Java y un script de Python.
 
 ## Contribuir
 
-Las ideas, errores y resultados en otras computadoras son bienvenidos en los *issues*. Una regla no se negocia: **nunca subas jars de Minecraft o de mods, código descompilado ni clases transformadas.** Todo eso se genera en tu computadora, y `.gitignore` ya lo excluye.
+Ayuda mucho abrir un *issue* para contar un error, algo que no se entienda en estas páginas, o tus resultados en otra computadora u otro pack de mods.
+
+Una regla no se negocia: **nunca subas archivos de Minecraft o de mods**, ni su código descompilado o modificado. El `.gitignore` ya excluye lo que generan los scripts.
 
 ## Licencia
 
-[MIT](LICENSE). Minecraft es de Mojang y este repositorio no incluye nada suyo. Mixin (MIT) y ASM (BSD) se usan como librerías y tampoco van incluidas.
+El código de este repositorio es [MIT](LICENSE): puedes usarlo, cambiarlo y compartirlo si conservas el aviso. Minecraft es de Mojang. Las librerías que usamos, Mixin (MIT) y ASM (BSD), no van incluidas.

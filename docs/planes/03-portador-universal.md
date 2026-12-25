@@ -2,6 +2,8 @@
 
 *Documentación del proyecto · versión 0.1 (borrador de diseño) · 20 de noviembre de 2026*
 
+> **Nota:** este plan propone otro camino, traducir mods de Java a Rust, y no es el que sigue este repositorio. Mira [cómo se relacionan los tres planes](README.md).
+
 **Cómo leer este documento.** Cada afirmación va marcada con su origen: **\[Fuente\]** es un dato tomado de documentación o repositorios públicos de Horizon (lista completa en la sección 21); **\[Propuesta\]** es un diseño nuevo de este proyecto que todavía no existe. La documentación de Horizon cambia muy rápido, así que antes de implementar cualquier cosa hay que releer la fuente original.
 
 ## 1. Resumen ejecutivo

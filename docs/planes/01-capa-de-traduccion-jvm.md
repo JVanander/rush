@@ -2,6 +2,8 @@
 
 25 dic 2026
 
+> **Nota:** este es el plan original, escrito antes de programar. Algunas cosas resultaron distintas; están en [qué ha cambiado desde el plan 1](README.md#qué-ha-cambiado-desde-el-plan-1). Si buscas una explicación más sencilla, lee [Cómo funciona](../como-funciona.md).
+
 ## Resumen
 
 Se puede llegar a una capa que corra la mayoría de los mods de código, pero no todos, y solo si Horizon deja que una JVM real corra junto al juego. La idea que lo hace posible es un **cascarón vanilla**: se genera en tu computadora, a partir de tu propio jar de Minecraft, una copia de las clases de Java del juego. Los Mixins de los mods se aplican sobre ese cascarón como siempre. Horizon solo pasa por Java en los métodos exactos que algún mod parchea, y todo lo demás sigue en Rust.
