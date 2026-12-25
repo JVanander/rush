@@ -11,7 +11,7 @@ La [fase 1](../fase-1/README.md) probó la idea con un horno de imitación. Esta
 5. Rust mira su propia memoria: la vida bajó de 6 a 2. Nadie copió nada.
 
 ```mermaid
-flowchart LR
+flowchart TD
   A["Rust crea<br/>100 entidades"] --> B["Java carga<br/>Minecraft y el mod"] --> C["Cada objeto de Java<br/>se conecta a sus datos"] --> D["8 ticks<br/>completos"] --> E["Rust revisa<br/>su memoria"]
 ```
 

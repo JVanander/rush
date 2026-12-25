@@ -18,7 +18,7 @@ Un mod de prueba le quita vida a una entidad real de Minecraft, y Rust ve el cam
 ## La idea
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph R["Rust"]
     T{"¿Algún mod<br/>cambió este método?"}
     N["Código rápido<br/>de Rust"]
@@ -41,16 +41,12 @@ La explicación completa, con más diagramas y un glosario, está en **[Cómo fu
 
 ## Camino
 
-```mermaid
-flowchart LR
-  A["✅ Fase 1<br/>Unir Rust y Java<br/>con un horno simulado"] --> B["✅ Fase 2<br/>Una entidad real<br/>de Minecraft"] --> C["⏳ Fase 3<br/>Medir qué usan<br/>los mods de verdad"] --> D["Después<br/>Conectarlo<br/>a Horizon"]
-```
-
 | Fase | Pregunta que responde | Resultado |
 |---|---|---|
-| [Fase 1](fase-1/README.md) | ¿Puede Rust correr un Mixin de Java a buen costo? | Sí. [Mediciones](fase-1/RESULTADOS.md) |
-| [Fase 2](fase-2/README.md) | ¿Funciona con las clases reales de Minecraft? | Sí, con una entidad y cinco datos |
-| Fase 3 | ¿Cuántos métodos y campos tocan los mods de un pack grande como ATM10? | Pendiente. Decide si la idea escala |
+| ✅ [Fase 1](fase-1/README.md) | ¿Puede Rust correr un Mixin de Java a buen costo? | Sí. [Mediciones](fase-1/RESULTADOS.md) |
+| ✅ [Fase 2](fase-2/README.md) | ¿Funciona con las clases reales de Minecraft? | Sí, con una entidad y cinco datos |
+| ⏳ Fase 3 | ¿Cuántos métodos y campos tocan los mods de un pack grande como ATM10? | Pendiente. Decide si la idea escala |
+| Después | ¿Encaja con la forma en que Horizon guarda sus datos? | Pendiente |
 
 ## Pruébalo
 
