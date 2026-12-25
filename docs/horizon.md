@@ -62,7 +62,15 @@ La [fase 8](../fase-8/README.md) probó ese desvío en el Horizon verdadero y fu
 - Corre un pack de 81 archivos, con pantallas, multijugador y generación del mundo.
 - Ese pack gasta unos 4 GB. En una máquina de 2 núcleos y sin tarjeta gráfica tardó unos 3 minutos en arrancar, y cada tick pasó de los 50 milisegundos disponibles.
 
-**Su situación:** el equipo de Horizon [no lo incorporó](https://github.com/horizon-rust/horizon/issues/10216) y pidió llevarlo a otra copia del proyecto. Su último cambio es del 10 de noviembre de 2026 y está hecho para Minecraft 26.3, mientras que Horizon ya va por la 26.4.1.
+**Su situación, al 25 de diciembre de 2026:** el original parece detenido.
+
+- El equipo de Horizon [no lo incorporó](https://github.com/horizon-rust/horizon/pull/10216) y pidió llevarlo a otra copia del proyecto, que después [quedó solo para corregir errores](https://github.com/arismoko/horizon).
+- Su último cambio público es del 10 de noviembre. Está hecho para Minecraft 26.3, y Horizon ya va por la 26.4.1.
+- Está metido dentro de una copia completa de Horizon. Según su documentación, cambia unos 140 archivos de ese código, así que ponerlo al día no es sencillo.
+
+**Hay una versión derivada que sigue activa:** [Skyline](https://github.com/Antsahw/Skyline), con cambios del 22 de diciembre. Se dedica sobre todo a sumar mods de versiones antiguas de Minecraft, sobre un Horizon 26.3. Tiene el mismo hueco con las criaturas: esos archivos son idénticos a los del original. Sus documentos se contradicen sobre la licencia (uno dice LGPL-3.0 y otro MIT), así que no tomaríamos código de ahí sin aclararlo.
+
+**La licencia del original es MIT, igual que la nuestra.** Podemos reutilizar partes si conservamos su aviso de autoría. Horizon, en cambio, pasó después a la LGPL-3.0.
 
 ### En qué se diferencia del nuestro
 
@@ -78,6 +86,8 @@ Eso funciona muy bien para mods que **agregan** cosas. El caso difícil son los 
 | Se puede usar hoy para jugar | 🟡 Beta | ❌ No |
 
 Su documentación lo dice así: *"A mod's Mixin into it does nothing unless Horizon fires it"* (un Mixin a código que ejecuta Rust no hace nada, salvo que Horizon lo dispare o desvíe esa acción).
+
+Leímos su código y coincide. De cada criatura de Horizon cercana a un jugador guarda una copia en Java, pero sin inteligencia y sin ejecutar su turno. Además, al arrancar anota qué métodos cambia cada mod y dónde corren: los de las criaturas quedan marcados, salvo unas pocas acciones, como "no se aplica".
 
 Ese hueco es lo que rush investiga: **ejecutar el método original de Minecraft, con los cambios del mod, sobre datos que son de Rust**.
 
