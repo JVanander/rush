@@ -12,8 +12,12 @@ fi
 PREVIEW=""
 [ "$VER" = "21" ] && PREVIEW="--enable-preview"
 
-echo "==> Descargando librerías de Java (Mixin, ASM) a java/lib"
-mvn -q -f java/pom-deps.xml dependency:copy-dependencies -DoutputDirectory="$PWD/java/lib"
+if compgen -G "java/lib/sponge-mixin-*.jar" > /dev/null; then
+  echo "==> Uso las librerías de Java que ya están en java/lib"
+else
+  echo "==> Descargando librerías de Java (Mixin, ASM) a java/lib"
+  mvn -q -f java/pom-deps.xml dependency:copy-dependencies -DoutputDirectory="$PWD/java/lib"
+fi
 
 rm -rf build
 mkdir -p build/clases/vanilla build/clases/runtime build/clases/mod

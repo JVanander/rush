@@ -65,3 +65,21 @@ Con un solo Mixin. Un pack real con cientos de Mixins va a tardar segundos al ca
 - **La llamada de Rust a Java es el cruce caro.** Cuesta unos 50 ns, unas 100 veces el `tick()` de Rust de un horno. El documento la daba como "50 a 200 ns sin verificar"; quedó en la parte baja del rango, pero comparada con código Rust sigue siendo grande.
 - **Los ganchos deberían llamarse en lote.** En vez de una llamada a Java por entidad, una llamada por método con gancho y por tick, pasando la lista de entidades. Eso baja el costo unas 10 veces. Hay un detalle: cambia el orden en que se tickean las entidades respecto a vanilla si se mezclan tipos con y sin gancho.
 - **La memoria compartida funciona mejor de lo estimado** y es lo que hace viable que un método con gancho toque muchos campos.
+
+## Segunda máquina: Ryzen 7 4700U (25 dic 2026)
+
+Laptop con Linux, OpenJDK 25.0.5.1, Mixin 0.17.5, ASM 9.10.1 y Rust 1.99.1. Es **una sola corrida**, así que sirve como orden de magnitud. Las tres pruebas funcionales (con mod, sin mods y `--forzar-java`) pasaron.
+
+| Medición | Nube (arriba) | Esta máquina |
+|---|---|---|
+| Rust → Java, Panama (upcall stub) | 27 a 53 ns | 24 ns |
+| Rust → Java, JNI directo | 40 a 50 ns | 73 ns |
+| Rust → Java, JNI con el crate `jni` | 62 a 67 ns | 94 ns |
+| Java → Rust, Panama / JNI | 6.6 a 8.7 ns | 7.3 / 7.2 ns |
+| Leer un campo de Rust por memoria compartida | 0.4 a 0.6 ns | 0.66 ns |
+| Método de 200 campos, memoria compartida | 16 a 43 ns | 127 ns |
+| Método de 200 campos, una llamada por campo | 1.6 a 2.1 µs | 1.5 µs |
+| `tick()` con Mixin, una llamada por horno | 53 a 55 ns | 93 ns |
+| `tick()` con Mixin, en lote | 5 a 9 ns | 9.5 ns |
+
+Las conclusiones se mantienen: llamar en lote sale unas 10 veces más barato, y la memoria compartida le gana a la llamada por campo (aquí unas 12 veces). Aquí el upcall de Panama costó un tercio que el JNI directo; hay que repetirlo antes de elegir uno.

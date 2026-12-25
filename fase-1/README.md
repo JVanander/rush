@@ -16,7 +16,7 @@ No usa Minecraft ni Horizon. En su lugar hay una clase "vanilla" de imitación (
 ## Requisitos
 
 - JDK 21 o más nuevo (con JDK 21 la API de memoria de Panama es "preview"; `build.sh` lo detecta y pone las banderas que hacen falta).
-- Maven (solo para descargar Mixin y ASM).
+- Maven (solo para descargar Mixin y ASM). No hace falta si los jars ya están en `java/lib`; el launcher de Horizon los trae en `~/.local/share/horizon-launcher/minecraft/libraries` (sponge-mixin, asm, guava, failureaccess y gson).
 - Rust estable con `cargo`.
 - Probado en Linux x86_64. En macOS debería funcionar igual. En Windows hace falta WSL, o adaptar los scripts (el separador del classpath en `javac` es `;` en vez de `:`).
 

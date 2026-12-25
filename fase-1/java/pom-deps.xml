@@ -8,14 +8,14 @@
   <packaging>pom</packaging>
   <dependencies>
     <!-- Mixin de SpongePowered, en la versión que publica Fabric (es la que usan los mods de Fabric) -->
-    <dependency><groupId>net.fabricmc</groupId><artifactId>sponge-mixin</artifactId><version>0.15.4+mixin.0.8.7</version></dependency>
+    <dependency><groupId>net.fabricmc</groupId><artifactId>sponge-mixin</artifactId><version>0.17.5+mixin.0.8.7</version></dependency>
     <!-- ASM: la librería para leer y reescribir bytecode de Java -->
-    <dependency><groupId>org.ow2.asm</groupId><artifactId>asm</artifactId><version>9.7.1</version></dependency>
-    <dependency><groupId>org.ow2.asm</groupId><artifactId>asm-tree</artifactId><version>9.7.1</version></dependency>
-    <dependency><groupId>org.ow2.asm</groupId><artifactId>asm-commons</artifactId><version>9.7.1</version></dependency>
-    <dependency><groupId>org.ow2.asm</groupId><artifactId>asm-util</artifactId><version>9.7.1</version></dependency>
-    <dependency><groupId>org.ow2.asm</groupId><artifactId>asm-analysis</artifactId><version>9.7.1</version></dependency>
-    <dependency><groupId>com.google.guava</groupId><artifactId>guava</artifactId><version>21.0</version></dependency>
-    <dependency><groupId>com.google.code.gson</groupId><artifactId>gson</artifactId><version>2.10.1</version></dependency>
+    <dependency><groupId>org.ow2.asm</groupId><artifactId>asm</artifactId><version>9.10.1</version></dependency>
+    <dependency><groupId>org.ow2.asm</groupId><artifactId>asm-tree</artifactId><version>9.10.1</version></dependency>
+    <dependency><groupId>org.ow2.asm</groupId><artifactId>asm-commons</artifactId><version>9.10.1</version></dependency>
+    <dependency><groupId>org.ow2.asm</groupId><artifactId>asm-util</artifactId><version>9.10.1</version></dependency>
+    <dependency><groupId>org.ow2.asm</groupId><artifactId>asm-analysis</artifactId><version>9.10.1</version></dependency>
+    <dependency><groupId>com.google.guava</groupId><artifactId>guava</artifactId><version>33.6.0-jre</version></dependency>
+    <dependency><groupId>com.google.code.gson</groupId><artifactId>gson</artifactId><version>2.14.0</version></dependency>
   </dependencies>
 </project>

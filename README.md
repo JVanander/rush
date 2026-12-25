@@ -2,7 +2,7 @@
 
 Proyecto para correr mods de Java (Fabric, Quilt, NeoForge) sobre [Horizon](https://github.com/horizon-rust/horizon), la reimplementación de Minecraft Java Edition en Rust.
 
-**Estado (25 dic 2026):** solo hay planes; todavía no hay código.
+**Estado (25 dic 2026):** la [fase 1](fase-1/README.md) funciona, con [mediciones](fase-1/RESULTADOS.md) en dos máquinas. Usa una clase de imitación; todavía no toca Minecraft ni Horizon.
 
 ## La idea
 
@@ -27,8 +27,8 @@ Los archivos son copias exportadas el 25 de diciembre de 2026. Si se edita un Do
 
 Del plan principal, sección "Fases para construirlo":
 
-- [ ] **Fase 1, puente mínimo:** arrancar HotSpot desde Rust, llamar en las dos direcciones y medir los tiempos.
-- [ ] **Fase 2, un campo en sombra:** conectar `LivingEntity.health` a un struct de Rust y aplicar un Mixin de prueba en `tick()`.
+- [x] **Fase 1, puente mínimo:** arrancar HotSpot desde Rust, llamar en las dos direcciones y medir los tiempos. Incluye además un Mixin real y campos en memoria de Rust, sobre un horno simulado.
+- [ ] **Fase 2, un campo en sombra:** conectar `LivingEntity.health` a un struct de Rust y aplicar un Mixin de prueba en `tick()`. Falta pasar del horno simulado a la clase real: constructor de `Entity` y campos heredados.
 - [ ] **Fase 3, medir la cobertura real:** listar los métodos y campos vanilla que tocan los Mixins de un pack como ATM10. Decide si la idea escala.
 
 ## Reglas

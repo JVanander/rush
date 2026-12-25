@@ -52,6 +52,10 @@ public class ServicioMixinHorizon extends MixinServiceAbstract
     @Override public ITransformerProvider getTransformerProvider() { return null; }
     @Override public IClassTracker getClassTracker() { return null; }
     @Override public IMixinAuditTrail getAuditTrail() { return null; }
+    // Nuevos desde Mixin 0.17: qué funciones se permiten y qué consejo dar en los
+    // errores de compatibilidad. ALLOW_ALL es lo mismo que contesta Fabric Loader.
+    @Override public IFeatureValidator getFeatureValidator() { return IFeatureValidator.ALLOW_ALL; }
+    @Override public IAdviceProvider getAdviceProvider() { return IAdviceProvider.GENERIC; }
 
     @Override
     public Collection<String> getPlatformAgents() {
@@ -65,7 +69,7 @@ public class ServicioMixinHorizon extends MixinServiceAbstract
 
     @Override
     public MixinEnvironment.CompatibilityLevel getMaxCompatibilityLevel() {
-        return MixinEnvironment.CompatibilityLevel.JAVA_22;
+        return MixinEnvironment.CompatibilityLevel.JAVA_25;
     }
 
     @Override
