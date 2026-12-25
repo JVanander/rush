@@ -1,0 +1,17 @@
+# Compilación
+target/
+build/
+.gradle/
+*.class
+
+# Nunca subir: juego, mods y derivados
+*.jar
+*.mrpack
+*.hmod
+*.hnmod
+/local/
+
+# Editor y sistema
+.idea/
+.vscode/
+.directory
