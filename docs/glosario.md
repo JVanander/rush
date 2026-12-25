@@ -70,5 +70,8 @@ Las palabras técnicas que aparecen en este repositorio, explicadas para alguien
 | **Anfitrión** | El programa que arranca Horizon con nuestro puente dentro |
 | **Turno** | La actualización de una criatura dentro de un tick. Rust decide quién tiene turno en Java |
 | **Anotar** | Guardar un cambio que pidió Java para aplicarlo al terminar el tick. Mientras tanto, Rust ya contesta como si estuviera hecho |
+| **Mod nativo** | Un mod de Horizon escrito en Rust. Puede meterse en funciones del juego, y se compila para una versión exacta |
+| **Enlace** | La parte de nuestro mod nativo que conoce los tipos internos de Horizon y los traduce a datos sencillos |
+| **Aviso** | Lo que hace Horizon justo antes de mover una criatura, para que un mod pueda hacerlo en su lugar |
 | **Árbitro** | Un Minecraft sin nada nuestro que repite una prueba y compara cada número |
 | **Semilla** | El número con el que empieza una prueba al azar. Con la misma semilla se repite igual |

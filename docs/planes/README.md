@@ -28,4 +28,5 @@ El plan 1 responde que no hace falta escribirlas, porque se pueden sacar del Min
 | Después de medir, correr un mod real de Fabric | Resolvimos antes cómo compartir inventarios ([fase 4](../../fase-4/README.md)), porque unos 9 de cada 10 mods que cambian la lógica del juego necesitan objetos |
 | Rust y Java comparten la misma memoria | Funciona en nuestras pruebas, pero no con la forma en que Horizon guarda sus datos ([detalle](../horizon.md)). Prestar copias sí funciona ([fase 5](../../fase-5/README.md)) |
 | La capa se haría para una versión de Minecraft | Pasar de la 26.3 a la 26.4.1 costó cambiar un constructor ([fase 8](../../fase-8/README.md#lo-que-aprendimos)) |
+| Habría que modificar Horizon para conectar Java | No hace falta: basta un mod nativo ([fase 9](../../fase-9/README.md)) |
 | Horizon es MIT y reproduce Minecraft 26.3 (plan 2) | Ahora es LGPL-3.0 y va por la 26.4.1 |

@@ -1,5 +1,7 @@
 package horizon.juego;
 
+import net.minecraft.world.level.Level;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.FullChunkStatus;
@@ -43,7 +45,7 @@ public final class ChunksPropios extends ServerChunkCache {
     private final Secciones secciones;
     private final PalettedContainerFactory fabrica;
     private final ThreadedLevelLightEngine luz;
-    private final Thread hilo = Thread.currentThread();
+    private Thread hilo = Thread.currentThread();
     private final Long2ObjectOpenHashMap<LevelChunk> todos = new Long2ObjectOpenHashMap<>();
     private LevelChunk ultimo; // casi siempre se pregunta varias veces por el mismo
 
@@ -53,6 +55,15 @@ public final class ChunksPropios extends ServerChunkCache {
         this.secciones = secciones;
         this.fabrica = PalettedContainerFactory.create(nivel.registryAccess());
         this.luz = new LuzFija(this, chunkMap);
+    }
+
+    /** Desde ahora los turnos los hace el hilo que llama. Sirve para armar el mundo en otro hilo mientras carga el juego. */
+    public void adoptar() {
+        hilo = Thread.currentThread();
+        Interno.poner(ServerChunkCache.class, "mainThread", this, hilo);
+        Interno.poner(Level.class, "thread", nivel, hilo);
+        Interno.poner(MinecraftServer.class, "serverThread", nivel.getServer(), hilo);
+        hilo.setContextClassLoader(ChunksPropios.class.getClassLoader());
     }
 
     private LevelChunk chunk(int x, int z) {

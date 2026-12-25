@@ -2,6 +2,7 @@ package horizon.prueba;
 
 import horizon.capa.MemoriaRust;
 import horizon.capa.Nacimientos;
+import horizon.juego.ChunksPropios;
 import horizon.juego.CriaturasRust;
 import horizon.juego.NivelServidor;
 import horizon.juego.SeccionRust;
@@ -20,6 +21,12 @@ public final class ServidorRust {
     static NivelServidor nivel;
 
     public static void crear() throws Exception { nivel = Escena.crear(SeccionRust::new); }
+
+    /** El hilo que llama hará los turnos (fase 9). */
+    public static void adoptar() {
+        ((ChunksPropios) nivel.getChunkSource()).adoptar();
+        Azar.activar();
+    }
 
     /** Todos los tipos de criatura, en el orden de Minecraft. */
     public static String tipos() {

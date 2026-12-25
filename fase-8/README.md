@@ -37,7 +37,7 @@ flowchart TD
 
 **El gancho son diez líneas.** Horizon tiene una función que hace el turno de una criatura. Al principio le agregamos una pregunta: "¿alguien quiere hacerlo por ti?". Si nadie responde, todo sigue igual. Es el único cambio en su código.
 
-Horizon permite que un mod nativo haga eso mismo [sin tocar su código](https://github.com/horizon-rust/horizon/blob/7e84340fbd62e40d68b1c541e8a94ff15d5a1719/docs/modding/src/concepts/native-route/2-mixins.md). Es el siguiente paso natural, y **todavía no lo hemos probado**.
+Horizon permite que un mod nativo haga eso mismo [sin tocar su código](https://github.com/horizon-rust/horizon/blob/7e84340fbd62e40d68b1c541e8a94ff15d5a1719/docs/modding/src/concepts/native-route/2-mixins.md). Lo probamos después, en la [fase 9](../fase-9/README.md), y funciona.
 
 **Lo demás ya estaba hecho.** El lado de Java es el de la fase 7. Lo nuevo es un traductor entre los tipos de Horizon y nuestro mostrador, en [`capa.rs`](anfitrion/src/capa.rs).
 
@@ -90,7 +90,7 @@ Son mediciones con 50 vacas a la velocidad normal del juego, en un Ryzen 7 4700U
 
 **La vaca se quedaba quieta, y no era un error.** En Minecraft, un animal deja de pasear si no tiene un jugador cerca. En Horizon había uno, pero Java no lo sabía. La comparación no podía avisarnos, porque en el Minecraft puro tampoco había nadie: lo notamos mirando la tabla. Ahora Horizon le avisa.
 
-**Arrancar Java congela la partida** entre 10 y 20 segundos. Aquí ocurre con la primera vaca. En serio, habría que hacerlo mientras carga el juego.
+**Arrancar Java congela la partida** entre 10 y 20 segundos. Aquí ocurre con la primera vaca. La [fase 9](../fase-9/README.md) lo resolvió: lo hace mientras carga el juego.
 
 ## Cómo correrlo
 

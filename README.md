@@ -2,7 +2,7 @@
 
 **Un experimento para que los mods de Java de Minecraft funcionen en un Minecraft escrito en Rust.**
 
-> **Estado:** investigación. Un mod de prueba ya cambia el comportamiento de una vaca dentro del Horizon verdadero, pero **todavía no puedes jugar con mods usando esto**: solo funciona con vacas. Es un proyecto independiente, no oficial de Horizon ni de Mojang.
+> **Estado:** investigación. Un mod de prueba ya cambia el comportamiento de una vaca dentro del Horizon verdadero, pero **todavía no puedes jugar con mods usando esto**: solo funciona con vacas. Ya no hace falta modificar Horizon. Es un proyecto independiente, no oficial de Horizon ni de Mojang.
 
 **En esta página:** [el problema](#el-problema) · [la idea](#la-idea) · [qué está probado](#qué-está-probado) · [qué falta](#qué-falta) · [pruébalo](#pruébalo) · [preguntas](#preguntas-frecuentes) · [carpetas](#qué-hay-en-cada-carpeta)
 
@@ -160,6 +160,22 @@ Sus movimientos son idénticos a los de Minecraft 26.4.1 puro. Con Java ya calie
 
 → [Detalles de la fase 8](fase-8/README.md)
 
+### ✅ Fase 9: ¿se puede sin modificar Horizon?
+
+**Sí.** La misma vaca funciona ahora en el Horizon oficial, y nuestra capa va como un mod más. Horizon avisa antes de mover cada vaca, y el mod responde "de esta me encargo yo":
+
+```mermaid
+flowchart LR
+  H["Horizon oficial<br/>avisa: toca esta vaca"] --> M["Nuestro mod nativo"]
+  M --> J["Java: código de Minecraft<br/>+ el mod de Java"]
+  J --> M
+  M --> H
+```
+
+Los movimientos siguen siendo idénticos a los de Minecraft puro. Además, Java arranca mientras carga el juego y ya no congela la partida. Lo que hay que mejorar es el aviso: con cientos de vacas cuesta más que Java.
+
+→ [Detalles de la fase 9](fase-9/README.md)
+
 ## Qué falta
 
 | Falta | Por qué importa |
@@ -168,7 +184,7 @@ Sus movimientos son idénticos a los de Minecraft 26.4.1 puro. Con Java ya calie
 | **Jugadores** | Los animales y monstruos ya funcionan, pero en las pruebas no hay nadie a quien perseguir. Un jugador necesita además una conexión de red |
 | **Responder las demás preguntas** | Rust ya contesta por bloques y criaturas cercanas. Faltan la luz, el clima y muchas otras |
 | **Más que vacas en Horizon** | Las 92 especies ya funcionan en nuestro programa de prueba. Falta conectarlas al juego una por una, y que se entienda con los golpes, los sonidos y los jugadores |
-| **Instalarlo como un mod** | Hoy hay que agregar diez líneas al código de Horizon. Sus [mods nativos](docs/horizon.md#cómo-conectarlo-sin-modificar-horizon) deberían permitir lo mismo sin tocarlo |
+| **Instalarlo con un clic** | Ya es un mod nativo, pero hoy se compila con un script y encuentra Java con ajustes escritos a mano |
 | **Correr un mod real completo** | Los mods que ejecutamos hasta ahora los escribimos nosotros para probar |
 | **Pantallas y gráficos** | Todavía no se ha empezado |
 
@@ -230,7 +246,8 @@ No. Todo se genera en tu computadora con tu copia, y nada de eso se sube aquí.
 | [`fase-6/`](fase-6/README.md) | Java le pregunta a Rust por bloques y criaturas a mitad del tick |
 | [`fase-7/`](fase-7/README.md) | Animales y monstruos que piensan, con sus datos en Rust |
 | [`fase-8/`](fase-8/README.md) | Una vaca del Horizon verdadero, movida por Java |
-| [`capa/`](capa/) | El código de Java que comparten las fases 2 y 4 a 8 |
+| [`fase-9/`](fase-9/README.md) | Lo mismo como mod nativo, en el Horizon oficial |
+| [`capa/`](capa/) | El código de Java que comparten las fases 2 y 4 a 9 |
 
 Dentro de cada fase, `rust-host/` es el lado de Rust y `java/` el lado de Java. La fase 3 solo tiene Java y un script de Python.
 

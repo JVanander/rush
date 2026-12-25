@@ -5,10 +5,10 @@ Hasta la [fase 4](../fase-4/README.md), un programa nuestro hizo el papel de Hor
 **La respuesta corta:**
 
 1. **Compartir la memoria directamente, como en nuestras pruebas, no funciona.** Horizon guarda sus datos de una forma que Java no puede leer.
-2. **Hay una alternativa razonable:** prestarle a Java una copia de los datos mientras corre el código del mod. Funcionó primero en [una prueba nuestra](../fase-5/README.md) y después, con una vaca, [dentro de Horizon](../fase-8/README.md).
+2. **Hay una alternativa razonable:** prestarle a Java una copia de los datos mientras corre el código del mod. Funcionó primero en [una prueba nuestra](../fase-5/README.md) y después, con una vaca, [dentro de Horizon](../fase-8/README.md), incluso [sin modificarlo](../fase-9/README.md).
 3. **Ya existe otro puente de Java para Horizon**, y está mucho más avanzado que este proyecto. Le falta justo la parte que nosotros investigamos.
 
-Esta página salió de leer código y documentación. Después, en la fase 8, ejecutamos Horizon; el otro puente no lo hemos ejecutado. Las palabras técnicas están en el [glosario](glosario.md).
+Esta página salió de leer código y documentación. Después, en las fases 8 y 9, ejecutamos Horizon; el otro puente no lo hemos ejecutado. Las palabras técnicas están en el [glosario](glosario.md).
 
 ## Cómo guarda Horizon sus datos
 
@@ -48,9 +48,12 @@ Lo que había que averiguar, y lo que falta:
 
 ### Cómo conectarlo sin modificar Horizon
 
-Horizon tiene sus propios Mixins, [escritos en Rust](https://github.com/horizon-rust/horizon/blob/7e84340fbd62e40d68b1c541e8a94ff15d5a1719/docs/modding/src/concepts/native-route/2-mixins.md). Un mod nativo puede poner código al principio de una función del juego y cancelarla. En teoría bastaría para desviar el tick de una criatura hacia Java, sin mantener una copia propia de Horizon.
+Horizon tiene sus propios Mixins, [escritos en Rust](https://github.com/horizon-rust/horizon/blob/7e84340fbd62e40d68b1c541e8a94ff15d5a1719/docs/modding/src/concepts/native-route/2-mixins.md). Un mod nativo puede poner código al principio de una función del juego y cancelarla. Así se puede desviar el turno de una criatura hacia Java, sin mantener una copia propia de Horizon.
 
-La [fase 8](../fase-8/README.md) probó ese desvío en el Horizon verdadero y funciona, pero poniendo el código a mano. Falta hacerlo como mod nativo.
+**Ya lo probamos.** La [fase 8](../fase-8/README.md) puso el desvío a mano, y la [fase 9](../fase-9/README.md) lo hizo con un mod nativo sobre el Horizon oficial. Encontramos dos límites:
+
+- **No todas las funciones se dejan cambiar.** La que mueve a cada criatura no está en la lista, y el bucle que la llama tampoco se puede. Lo que sí funciona es el aviso que Horizon da antes de cada turno, que un mod puede cancelar.
+- **Avisar por cada criatura cuesta caro.** Después de cada aviso, Horizon rehace su lista de criaturas, así que el costo crece rápido cuando hay muchas.
 
 ## Ya existe un puente de Java
 

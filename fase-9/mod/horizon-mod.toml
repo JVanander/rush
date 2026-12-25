@@ -1,0 +1,37 @@
+id = "rush"
+name = "rush"
+version = "0.1.0"
+description = "Mods de Java que cambian criaturas de Horizon (por ahora, vacas)"
+authors = []
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+
+# Un mod nativo se compila para una versión exacta de Horizon.
+[native]
+game = "26.4.1"
+horizon = "0342a42bd8279d6d5ba4b06ef6f3271b797f5667"
+mixins = "4b21053b491513f3991272cca1898e39889de06c"
+
+# Horizon avisa antes del turno de cada vaca (lo pide src/lib.rs). Aquí ese aviso
+# recibe además el juego entero, que es lo que hace falta para hacer el turno.
+[[native.mixin]]
+id = "turno"
+target = "horizon_client::game::native_hooks::base::Game::native_entity_tick_pre"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/turno.rs"
+bindings = [
+  { name = "juego", ty = "&mut Game<'_>", value = "&mut *self" },
+  { name = "dimension", ty = "&str", value = "dimension" },
+  { name = "id", ty = "u32", value = "entity" },
+  { name = "tipo", ty = "&str", value = "kind" },
+  { name = "cancelado", ty = "&mut bool", value = "&mut *canceled" },
+]
+
+# Nuestro código que necesita ver los tipos internos del juego.
+[[native.module]]
+id = "enlace"
+file = "crates/horizon-client/src/game/native_hooks/base.rs"
+name = "rush_enlace"
+source = "src/enlace.rs"
