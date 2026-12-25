@@ -106,7 +106,7 @@ Para buscar errores, comparamos un inventario normal con uno en Rust durante 200
 |---|---|
 | **Compartir los demás objetos** (mapas, listas que crecen) | Unos 9 de cada 10 mods que cambian la lógica del juego necesitan algún objeto. Solo están resueltos los inventarios |
 | **Decidir qué ejecuta cada lado** | El código que un mod cambia llama a miles de otras partes del juego. Hay que elegir cuáles corren en Rust y cuáles en Java |
-| **Conectarlo a Horizon** | Hasta ahora usamos un programa de prueba propio que hace el papel de Horizon |
+| **Conectarlo a Horizon** | Hasta ahora un programa nuestro hace su papel. Leímos el código de Horizon y [no se puede compartir la memoria tal como lo hacemos](docs/horizon.md): habría que prestar copias. Es el siguiente paso propuesto |
 | **Correr un mod real completo** | Los mods que ejecutamos hasta ahora los escribimos nosotros para probar |
 | **Pantallas y gráficos** | Todavía no se ha empezado |
 
@@ -136,6 +136,9 @@ El script usa tu copia de Minecraft y no la modifica. La busca en la carpeta de 
 **¿Puedo usar esto para jugar?**
 No todavía. Es una prueba de que la idea funciona, no un producto.
 
+**¿No existe ya algo así?**
+Sí: [horizon-java-bridge](https://github.com/iaxivers/horizon-java-bridge) está mucho más avanzado y corre mods de Fabric en Horizon, en beta. Sirve sobre todo para mods que agregan cosas. rush investiga lo que le falta: los mods que cambian el comportamiento de lo que ya existe, como el tick de una criatura. [Aquí los comparamos](docs/horizon.md#ya-existe-un-puente-de-java).
+
 **¿Por qué no traducir los mods a Rust?**
 Se puede, y hay [un plan para eso](docs/planes/03-portador-universal.md). Pero hay que traducir cada mod por separado y volver a hacerlo cuando cambia. Aquí probamos si se pueden usar tal como vienen.
 
@@ -154,6 +157,7 @@ No. Todo se genera en tu computadora con tu copia, y nada de eso se sube aquí.
 |---|---|
 | [`docs/como-funciona.md`](docs/como-funciona.md) | La explicación paso a paso. **Empieza aquí** si quieres entender la idea |
 | [`docs/glosario.md`](docs/glosario.md) | Qué significa cada palabra técnica |
+| [`docs/horizon.md`](docs/horizon.md) | Si nuestro diseño encaja en Horizon, y el otro puente que ya existe |
 | [`docs/planes/`](docs/planes/README.md) | Los tres planes de los que nació el proyecto, y qué ha cambiado desde entonces |
 | [`docs/graficas/`](docs/graficas/) | Las gráficas y el script que las dibuja |
 | [`fase-1/`](fase-1/README.md) | El horno de imitación y las mediciones |
