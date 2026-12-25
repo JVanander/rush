@@ -1,37 +1,91 @@
-# rush: capa de compatibilidad de mods de Java para Horizon
+# rush
 
-Proyecto para correr mods de Java (Fabric, Quilt, NeoForge) sobre [Horizon](https://github.com/horizon-rust/horizon), la reimplementación de Minecraft Java Edition en Rust.
+**Mods de Java para Minecraft, corriendo sobre un juego escrito en Rust.**
 
-**Estado (25 dic 2026):** la [fase 2](fase-2/README.md) funciona: un Mixin cambia la vida de una entidad **real** de Minecraft 26.3 y Rust lo ve en su propia memoria. Todavía no está conectado a Horizon.
+[Horizon](https://github.com/horizon-rust/horizon) es una reimplementación de Minecraft Java Edition en Rust. Los mods de siempre (Fabric, Quilt, NeoForge) están hechos para el Minecraft de Java, así que ahí no funcionan. `rush` investiga cómo hacer que funcionen, sin reescribirlos uno por uno.
+
+> **Estado: experimento.** El mecanismo ya funciona con clases reales de Minecraft 26.3, pero **todavía no está conectado a Horizon** y no sirve para jugar con mods. Es un proyecto independiente, no oficial de Horizon ni de Mojang.
+
+## Lo que ya funciona
+
+Un mod de prueba le quita vida a una entidad real de Minecraft, y Rust ve el cambio en su propia memoria, sin copiar nada:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/graficas/fase-2-vida-oscuro.svg">
+  <img alt="Gráfica: con el mod, la vida baja de 6 a 2 en 8 ticks; sin el mod se queda en 6" src="docs/graficas/fase-2-vida-claro.svg">
+</picture>
 
 ## La idea
 
-Una JVM real (HotSpot) corre dentro del proceso de Horizon, con un *cascarón vanilla* generado en la computadora del usuario a partir de su propio jar. Los Mixins se aplican sobre ese cascarón. Rust solo pasa por Java en los métodos que algún mod parchea.
+```mermaid
+flowchart LR
+  subgraph R["Rust"]
+    T{"¿Algún mod<br/>cambió este método?"}
+    N["Código rápido<br/>de Rust"]
+    M[("Datos del juego<br/>vida, ticks, caída")]
+  end
+  subgraph J["Java, dentro del mismo programa"]
+    C["Método de Minecraft<br/>+ cambios del mod"]
+  end
+  T -- "no" --> N
+  T -- "sí" --> C
+  N <--> M
+  C <-- "misma memoria" --> M
+```
 
-## Planes
+- **Los datos viven en Rust.** Java los lee y escribe directamente, como si fueran suyos.
+- **Java solo corre donde hace falta.** Si ningún mod toca un método, corre la versión de Rust.
+- **Los mods no se enteran.** Se aplican con Mixin, igual que en Fabric, sobre las clases del Minecraft que ya tienes instalado.
 
-| Documento | Qué cubre | Original |
-| --- | --- | --- |
-| [Capa de traducción (JVM)](docs/planes/01-capa-de-traduccion-jvm.md) | **Plan principal**: arquitectura, Mixins, rendimiento, fases y riesgos | [Doc](https://claude.ai/artifact/XAUnXq1ajjCwiZXc2uGiDA) |
-| [Create en Horizon](docs/planes/02-create-en-horizon.md) | Portar Create como mod nativo en Rust | [Doc](https://claude.ai/artifact/5XTF1JDMRPWpjRNvsBcgyt) |
-| [Portador universal](docs/planes/03-portador-universal.md) | Plan de noviembre: traducir mods a Rust, sin JVM | [Doc](https://claude.ai/artifact/LuhQAG62UTCddGSsQY4MvN) |
+La explicación completa, con más diagramas y un glosario, está en **[Cómo funciona](docs/como-funciona.md)**.
 
-Los archivos son copias exportadas el 25 de diciembre de 2026. Si se edita un Doc original, la copia no se actualiza sola.
+## Camino
 
-### Los planes no coinciden en todo
+```mermaid
+flowchart LR
+  A["✅ Fase 1<br/>Unir Rust y Java<br/>con un horno simulado"] --> B["✅ Fase 2<br/>Una entidad real<br/>de Minecraft"] --> C["⏳ Fase 3<br/>Medir qué usan<br/>los mods de verdad"] --> D["Después<br/>Conectarlo<br/>a Horizon"]
+```
 
-- El plan principal embebe una JVM. El portador universal (sección 4.3) descarta ejecutar jars, y el de Create califica la capa con JVM de viabilidad "muy baja".
-- El plan principal responde a esa objeción con el cascarón vanilla: usar las clases reales de Minecraft en vez de reimplementarlas. Las fases 1 a 3 sirven para comprobar si eso se sostiene.
+| Fase | Pregunta que responde | Resultado |
+|---|---|---|
+| [Fase 1](fase-1/README.md) | ¿Puede Rust correr un Mixin de Java a buen costo? | Sí. [Mediciones](fase-1/RESULTADOS.md) |
+| [Fase 2](fase-2/README.md) | ¿Funciona con las clases reales de Minecraft? | Sí, con una entidad y cinco datos |
+| Fase 3 | ¿Cuántos métodos y campos tocan los mods de un pack grande como ATM10? | Pendiente. Decide si la idea escala |
 
-## Próximos pasos
+## Pruébalo
 
-Del plan principal, sección "Fases para construirlo":
+Necesitas Linux, JDK 25 o más nuevo, Rust, y Minecraft 26.3 con una instancia de Fabric ya instalada.
 
-- [x] **Fase 1, puente mínimo:** arrancar HotSpot desde Rust, llamar en las dos direcciones y medir los tiempos. Incluye además un Mixin real y campos en memoria de Rust, sobre un horno simulado.
-- [x] **Fase 2, un campo en sombra:** la vida de `LivingEntity` y cuatro campos más viven en Rust; un Mixin de prueba en `tick()` cambia la vida.
-- [ ] **Fase 3, medir la cobertura real:** listar los métodos y campos vanilla que tocan los Mixins de un pack como ATM10. Decide si la idea escala.
+```bash
+cd fase-2
+bash build.sh
+bash run.sh
+```
 
-## Reglas
+El script busca Minecraft en la carpeta de Horizon Launcher. Si lo tienes en otra parte, mira la [guía de la fase 2](fase-2/README.md#cómo-correrlo). La fase 1 no necesita Minecraft.
 
-- Nunca subir jars de Minecraft o de mods, clases descompiladas ni jars transformados. Todo eso se genera en local.
-- Los porcentajes de cobertura y varios tiempos de los planes son estimaciones hasta que las fases 1 y 3 den mediciones.
+## Qué hay en cada carpeta
+
+| Carpeta | Contenido |
+|---|---|
+| [`fase-1/`](fase-1/) | Primera prueba, con un horno de imitación |
+| [`fase-2/`](fase-2/) | Prueba con `LivingEntity` de Minecraft 26.3 |
+| [`docs/como-funciona.md`](docs/como-funciona.md) | La explicación con diagramas |
+| [`docs/planes/`](docs/planes/) | Los planes originales y sus dudas |
+| [`docs/graficas/`](docs/graficas/) | Las gráficas y el script que las dibuja |
+
+## Los planes
+
+- [Capa de traducción (JVM)](docs/planes/01-capa-de-traduccion-jvm.md): **el plan principal**, el que sigue este repositorio.
+- [Create en Horizon](docs/planes/02-create-en-horizon.md): portar el mod Create a Rust.
+- [Portador universal](docs/planes/03-portador-universal.md): traducir mods a Rust, sin Java.
+
+Los planes no coinciden en todo: los dos últimos ven poco viable usar Java dentro de Horizon. Las fases 1 a 3 existen para comprobarlo con pruebas. Muchos números de los planes son estimaciones; los medidos están en las carpetas de cada fase.
+
+## Contribuir
+
+Las ideas, errores y resultados en otras computadoras son bienvenidos en los *issues*. Una regla no se negocia: **nunca subas jars de Minecraft o de mods, código descompilado ni clases transformadas.** Todo eso se genera en tu computadora, y `.gitignore` ya lo excluye.
+
+## Licencia
+
+[MIT](LICENSE). Minecraft es de Mojang y este repositorio no incluye nada suyo. Mixin (MIT) y ASM (BSD) se usan como librerías y tampoco van incluidas.

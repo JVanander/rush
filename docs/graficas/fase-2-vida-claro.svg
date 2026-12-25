@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 326" width="720" height="326" role="img" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+<title>El mod quita medio punto de vida por tick, y Rust lo ve</title>
+<rect width="720" height="326" rx="8" fill="#ffffff"/>
+<text x="24.0" y="34.0" fill="#191919" font-size="16" text-anchor="start" font-weight="600">El mod quita medio punto de vida por tick, y Rust lo ve</text>
+<text x="24.0" y="56.0" fill="#666666" font-size="13" text-anchor="start" font-weight="400">Vida de la entidad #0, leída en la memoria de Rust</text>
+<line x1="56" x2="596" y1="270.0" y2="270.0" stroke="#c2c2c2"/>
+<text x="46.0" y="274.0" fill="#666666" font-size="12" text-anchor="end" font-weight="400">0</text>
+<line x1="56" x2="596" y1="218.6" y2="218.6" stroke="#e7e7e7"/>
+<text x="46.0" y="222.6" fill="#666666" font-size="12" text-anchor="end" font-weight="400">2</text>
+<line x1="56" x2="596" y1="167.1" y2="167.1" stroke="#e7e7e7"/>
+<text x="46.0" y="171.1" fill="#666666" font-size="12" text-anchor="end" font-weight="400">4</text>
+<line x1="56" x2="596" y1="115.7" y2="115.7" stroke="#e7e7e7"/>
+<text x="46.0" y="119.7" fill="#666666" font-size="12" text-anchor="end" font-weight="400">6</text>
+<text x="56.0" y="290.0" fill="#666666" font-size="12" text-anchor="middle" font-weight="400">0</text>
+<text x="123.5" y="290.0" fill="#666666" font-size="12" text-anchor="middle" font-weight="400">1</text>
+<text x="191.0" y="290.0" fill="#666666" font-size="12" text-anchor="middle" font-weight="400">2</text>
+<text x="258.5" y="290.0" fill="#666666" font-size="12" text-anchor="middle" font-weight="400">3</text>
+<text x="326.0" y="290.0" fill="#666666" font-size="12" text-anchor="middle" font-weight="400">4</text>
+<text x="393.5" y="290.0" fill="#666666" font-size="12" text-anchor="middle" font-weight="400">5</text>
+<text x="461.0" y="290.0" fill="#666666" font-size="12" text-anchor="middle" font-weight="400">6</text>
+<text x="528.5" y="290.0" fill="#666666" font-size="12" text-anchor="middle" font-weight="400">7</text>
+<text x="596.0" y="290.0" fill="#666666" font-size="12" text-anchor="middle" font-weight="400">8</text>
+<text x="326.0" y="312.0" fill="#666666" font-size="12" text-anchor="middle" font-weight="400">Ticks</text>
+<polyline points="56.0,115.7 123.5,115.7 191.0,115.7 258.5,115.7 326.0,115.7 393.5,115.7 461.0,115.7 528.5,115.7 596.0,115.7" fill="none" stroke="#a3a3a3" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="596.0" cy="115.7" r="5" fill="#a3a3a3" stroke="#ffffff" stroke-width="2"/>
+<text x="608.0" y="119.7" fill="#191919" font-size="13" text-anchor="start" font-weight="600">Sin el mod: 6</text>
+<polyline points="56.0,115.7 123.5,128.6 191.0,141.4 258.5,154.3 326.0,167.1 393.5,180.0 461.0,192.9 528.5,205.7 596.0,218.6" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="596.0" cy="218.6" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="608.0" y="222.6" fill="#191919" font-size="13" text-anchor="start" font-weight="600">Con el mod: 2</text>
+</svg>

@@ -129,9 +129,11 @@ fn main() -> Result<()> {
 
     // ---- 5. Correr el tick() completo de Mojang ----
     let t = Instant::now();
+    let mut historia = vec![mundo.leer(0).vida]; // para la gráfica del README
     for _ in 0..TICKS {
         let r = env.call_static_method(&prueba, "tick", "([Ljava/lang/Object;)V", &[JValue::Object(&entidades)]);
         jvm::revisar(&mut env, r)?;
+        historia.push(mundo.leer(0).vida);
     }
     println!("Después de {TICKS} ticks ({:.1} ms):", ms(t));
     println!("  nº    | vida al inicio | vida ahora, leída en Rust | hurtTime | tickCount | fallDistance");
@@ -139,7 +141,7 @@ fn main() -> Result<()> {
         let e = mundo.leer(i);
         println!("  #{i:<4} | {:<14} | {:<25} | {:<8} | {:<9} | {}", vida_inicial(i), e.vida, e.hurt_time, e.tick_count, e.fall_distance);
     }
-    println!();
+    println!("  vida de #0 en cada tick: {historia:?}\n");
 
     // ---- 6. Comprobaciones ----
     let perdida = if o.con_mods { DESGASTE * TICKS as f32 } else { 0.0 };

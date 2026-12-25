@@ -10,6 +10,13 @@ La [fase 1](../fase-1/README.md) probó la idea con un horno de imitación. Esta
 4. Corre 8 veces el `tick()` completo de Mojang. El mod le quita medio punto de vida cada vez.
 5. Rust mira su propia memoria: la vida bajó de 6 a 2. Nadie copió nada.
 
+```mermaid
+flowchart LR
+  A["Rust crea<br/>100 entidades"] --> B["Java carga<br/>Minecraft y el mod"] --> C["Cada objeto de Java<br/>se conecta a sus datos"] --> D["8 ticks<br/>completos"] --> E["Rust revisa<br/>su memoria"]
+```
+
+¿Palabras nuevas? Hay una explicación desde cero en [Cómo funciona](../docs/como-funciona.md).
+
 ## Cómo correrlo
 
 Necesitas Linux, JDK 25 o más nuevo, Rust, y Minecraft 26.3 con una instancia de Fabric instalada (de ahí salen Mixin y ASM). No se descarga nada de Minecraft: se usa tu copia.
@@ -31,6 +38,11 @@ Usa el mismo `MINECRAFT_DIR` también con `run.sh`.
 
 ## Resultado
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/graficas/fase-2-vida-oscuro.svg">
+  <img alt="Gráfica: con el mod, la vida baja de 6 a 2 en 8 ticks; sin el mod se queda en 6" src="../docs/graficas/fase-2-vida-claro.svg">
+</picture>
+
 ```
   nº    | vida al inicio | vida ahora, leída en Rust | hurtTime | tickCount
   #0    | 6              | 2                         | 2        | 8
@@ -48,7 +60,14 @@ Usa el mismo `MINECRAFT_DIR` también con `run.sh`.
 | Minecraft mandaría a los clientes el valor que está en Rust | ✔ |
 | `fallDistance` igual a Minecraft puro (2.109552502632141) | ✔ |
 
-**Costo:** `getHealth()` tarda unos 11 a 14 ns con la vida en Rust, contra unos 3 ns en Minecraft puro (Ryzen 7 4700U, pocas corridas: tómalo como orden de magnitud).
+### Cuánto cuesta
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/graficas/fase-2-costo-oscuro.svg">
+  <img alt="Gráfica: getHealth() tarda 3,2 ns en Minecraft puro y 10,4 ns con la vida en Rust" src="../docs/graficas/fase-2-costo-claro.svg">
+</picture>
+
+`getHealth()` tardó de 9,8 a 10,5 ns con la vida en Rust (seis corridas) y de 3,1 a 3,4 ns en Minecraft puro (tres corridas), en un Ryzen 7 4700U con OpenJDK 25. Es orden de magnitud, no un banco de pruebas formal.
 
 ## Lo que aprendimos
 

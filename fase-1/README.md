@@ -54,7 +54,7 @@ El mod hace que el horno cocine 4 veces más rápido y le regala combustible cua
 ## Cómo está armado
 
 ```
-capa-java-horizon/
+fase-1/
 ├── build.sh, run.sh                 compilar y correr
 ├── RESULTADOS.md                    las mediciones y qué significan
 ├── rust-host/                       EL LADO RUST (hace de Horizon)

@@ -1,5 +1,19 @@
 # Resultados medidos (fase 1)
 
+## Lo más importante, en dos gráficas
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/graficas/fase-1-lote-oscuro.svg">
+  <img alt="Gráfica: 93 ns con una llamada por horno, 9,5 ns con una llamada para todos" src="../docs/graficas/fase-1-lote-claro.svg">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/graficas/fase-1-memoria-oscuro.svg">
+  <img alt="Gráfica: 1469 ns con una llamada por campo, 127 ns con memoria compartida" src="../docs/graficas/fase-1-memoria-claro.svg">
+</picture>
+
+Las dos usan los datos de la [segunda máquina](#segunda-máquina-ryzen-7-4700u-25-dic-2026). El detalle completo sigue abajo.
+
 ## Cómo se midió
 
 - **Máquina:** una computadora virtual en la nube, 4 núcleos Intel Xeon a 2.1 GHz, Linux x86_64. Una PC de escritorio moderna probablemente dé números más bajos.
