@@ -31,6 +31,8 @@ public final class MemoriaRust {
     public static int leerInt(long pos) { return MUNDO.get(ValueLayout.JAVA_INT, pos); }
     public static void escribirInt(long pos, int v) { MUNDO.set(ValueLayout.JAVA_INT, pos, v); }
 
+    public static void escribirLong(long pos, long v) { MUNDO.set(ValueLayout.JAVA_LONG, pos, v); }
+
     public static float leerFloat(long pos) { return MUNDO.get(ValueLayout.JAVA_FLOAT, pos); }
     public static void escribirFloat(long pos, float v) { MUNDO.set(ValueLayout.JAVA_FLOAT, pos, v); }
 

@@ -1,0 +1,13 @@
+[package]
+name = "capa-servidor"
+version = "0.1.0"
+edition = "2021"
+description = "Fase 7: animales y monstruos de verdad con sus datos en Rust"
+
+[dependencies]
+# JNI desde Rust. "invocation" permite ARRANCAR una JVM dentro del programa de Rust.
+jni = { version = "0.21", features = ["invocation"] }
+anyhow = "1"
+
+[profile.release]
+debug = 1   # símbolos para poder perfilar

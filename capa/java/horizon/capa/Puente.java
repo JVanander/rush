@@ -70,9 +70,24 @@ public final class Puente {
      */
     public static void enlazar(Object entidad, long pos) throws Exception {
         if (pos == GeneradorCascaron.POS_BORRADOR) throw new IllegalArgumentException("esa posición es el borrador");
-        Class<?> raiz = Class.forName("net.minecraft.world.entity.Entity", true, cargador);
-        raiz.getField(GeneradorCascaron.CAMPO_POS).setLong(entidad, pos);
+        raiz().getField(GeneradorCascaron.CAMPO_POS).setLong(entidad, pos);
+        enlazarCeldas(entidad, pos, false);
+    }
 
+    /**
+     * Lo mismo para una criatura que creó Java y ya tiene su lugar (ver Nacimientos):
+     * aquí manda el valor que le puso Java, y pasa a Rust.
+     */
+    public static void conectar(Object entidad) throws Exception {
+        enlazarCeldas(entidad, raiz().getField(GeneradorCascaron.CAMPO_POS).getLong(entidad), true);
+    }
+
+    static Class<?> raiz() throws ClassNotFoundException {
+        return Class.forName("net.minecraft.world.entity.Entity", true, cargador);
+    }
+
+    private static void enlazarCeldas(Object entidad, long pos, boolean copiar) throws Exception {
+        Class<?> raiz = raiz();
         Object datos = privado(raiz, "entityData").get(entidad);
         Object[] celdas = (Object[]) privado(datos.getClass(), "itemsById").get(datos);
         for (var s : cargador.cascaron.sincronizados) {
@@ -81,9 +96,11 @@ public final class Puente {
             Object llave = privado(dueno, s.llave()).get(null);
             int id = (int) llave.getClass().getMethod("id").invoke(llave);
             Object celda = celdas[id];
+            if (celda.getClass().getField(GeneradorCascaron.CAMPO_POS).getLong(celda) != 0) continue; // ya estaba
+            Field valor = privado(celda.getClass(), "value");
+            if (copiar) DatosSincronizados.escribir(valor.get(celda), pos + s.offset(), s.tipo());
             celda.getClass().getField(GeneradorCascaron.CAMPO_TIPO).setInt(celda, s.tipo());
             celda.getClass().getField(GeneradorCascaron.CAMPO_POS).setLong(celda, pos + s.offset());
-            Field valor = privado(celda.getClass(), "value");
             valor.set(celda, null); // el valor de Java ya no cuenta; que se note si alguien lo lee
         }
     }

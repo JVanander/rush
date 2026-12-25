@@ -113,8 +113,8 @@ Otras opciones de `run.sh`: `--sin-mods`, `--ticks N` y `--semilla N`.
 
 ## Lo que todavía no cubre
 
-- **Criaturas con inteligencia.** Las de la prueba caen, chocan, nadan y se empujan, pero no piensan. Los animales y monstruos de verdad exigen la clase de servidor completa de Minecraft (`ServerLevel`), que además se encarga del daño. Es lo más grande que falta.
-- **Recordar una criatura de un tick a otro.** Si un mod guarda "mi objetivo es esa" y la usa después sin preguntar, leerá los datos de la última vez que se prestó.
+- **Criaturas con inteligencia.** Las de la prueba caen, chocan, nadan y se empujan, pero no piensan. Lo resuelve la [fase 7](../fase-7/README.md).
+- **Recordar una criatura de un tick a otro.** Si un mod guarda "mi objetivo es esa" y la usa después sin preguntar, leerá los datos de la última vez que se prestó. También se resuelve en la fase 7.
 - **Otras preguntas:** la luz, el clima, los cofres, los jugadores o la hora. Cada una necesita su respuesta.
 - **Bloques con datos dentro**, como un cofre o un horno, colocados desde un mod.
 - **Mods que leen los bloques por otro camino.** Si alguno abre la sección por dentro en vez de preguntarle, el programa se detiene con un error claro.
@@ -125,7 +125,8 @@ Otras opciones de `run.sh`: `--sin-mods`, `--ticks N` y `--semilla N`.
 | Archivo | Papel |
 |---|---|
 | `rust-host/src/bloques.rs` | Los bloques de Rust y los cambios anotados |
-| `rust-host/src/criaturas.rs` | Las criaturas, lo que se presta de cada una y dónde buscarlas |
+| `rust-host/src/criaturas.rs` | Las criaturas y lo que se presta de cada una |
+| `rust-host/src/zonas.rs` | Dónde buscarlas |
 | `rust-host/src/mundo.rs` | Las respuestas de Rust. **Es la pieza principal de esta fase** |
 | `rust-host/src/main.rs` | El ejemplo, la prueba al azar y las mediciones |
 | `../capa/java/.../PreguntasRust.java` | Las preguntas, vistas desde Java |

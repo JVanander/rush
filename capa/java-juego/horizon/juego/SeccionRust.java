@@ -43,6 +43,8 @@ public final class SeccionRust extends LevelChunkSection {
         for (int i = 0; i < numeros.length; i++) deRust[numeros[i]] = Block.stateById(i);
     }
 
+    public static BlockState deRust(int numero) { return deRust[numero]; }
+
     @Override public BlockState getBlockState(int i, int j, int k) { return deRust[PreguntasRust.bloque(x + i, y + j, z + k)]; }
     @Override public FluidState getFluidState(int i, int j, int k) { return getBlockState(i, j, k).getFluidState(); }
 

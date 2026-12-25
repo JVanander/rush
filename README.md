@@ -130,14 +130,29 @@ Para comprobarlo, otro proceso con **Minecraft puro** repite la misma partida y 
 
 → [Detalles de la fase 6](fase-6/README.md)
 
+### ✅ Fase 7: ¿pueden pensar los animales y monstruos?
+
+**Sí, los de verdad.** Un zombi con sus datos en Rust persigue a un aldeano, arde al sol y suelta cosas al morir. Todo eso es código original de Minecraft. Nuestro mod de prueba hace que las vacas les tengan miedo a los zombis, y se nota:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/graficas/fase-7-vaca-oscuro.svg">
+  <img alt="Gráfica: con el mod, la vaca se aleja hasta 18,9 bloques del zombi en 6 segundos; sin el mod, hasta 12,9" src="docs/graficas/fase-7-vaca-claro.svg">
+</picture>
+
+*Cómo leerla: es la distancia entre la vaca y el zombi. Veinte ticks son un segundo. Sin el mod también crece, porque el zombi se va detrás del aldeano.*
+
+Probamos las 92 especies con vida que tiene el juego, además del jugador, y todas se comportaron igual que en Minecraft puro. Todavía no hay jugadores en la prueba, y la luz es siempre la de pleno día.
+
+→ [Detalles de la fase 7](fase-7/README.md)
+
 ## Qué falta
 
 | Falta | Por qué importa |
 |---|---|
 | **Compartir los demás objetos** (mapas, listas que crecen) | Unos 9 de cada 10 mods que cambian la lógica del juego necesitan algún objeto. Solo están resueltos los inventarios |
-| **Criaturas con inteligencia** | Las de las pruebas se mueven y chocan, pero no piensan. Los animales y monstruos necesitan la parte de servidor de Minecraft, que todavía no conectamos |
-| **Responder las demás preguntas** | Rust ya contesta por bloques y criaturas cercanas. Faltan la luz, el clima, los jugadores y muchas otras |
-| **Conectarlo a Horizon** | Hasta ahora un programa nuestro hace su papel. [Leímos el código de Horizon](docs/horizon.md) y las fases 5 y 6 imitan su forma de guardar los datos, pero falta probarlo dentro del juego |
+| **Jugadores** | Los animales y monstruos ya funcionan, pero en las pruebas no hay nadie a quien perseguir. Un jugador necesita además una conexión de red |
+| **Responder las demás preguntas** | Rust ya contesta por bloques y criaturas cercanas. Faltan la luz, el clima y muchas otras |
+| **Conectarlo a Horizon** | Hasta ahora un programa nuestro hace su papel. [Leímos el código de Horizon](docs/horizon.md) y las fases 5, 6 y 7 imitan su forma de guardar los datos, pero falta probarlo dentro del juego |
 | **Correr un mod real completo** | Los mods que ejecutamos hasta ahora los escribimos nosotros para probar |
 | **Pantallas y gráficos** | Todavía no se ha empezado |
 
@@ -145,7 +160,7 @@ Los mods de rendimiento, como Sodium o Lithium, quedan fuera a propósito: reemp
 
 ## Pruébalo
 
-La fase 6 es la más completa. Necesitas:
+La fase 7 es la más completa. Necesitas:
 
 - Linux
 - [JDK](https://adoptium.net/) 25 o más nuevo (las herramientas para compilar Java)
@@ -153,9 +168,9 @@ La fase 6 es la más completa. Necesitas:
 - Minecraft 26.3 con Fabric, ya instalado desde un launcher
 
 ```bash
-cd fase-6
+cd fase-7
 bash build.sh   # compila todo, la primera vez tarda más
-bash run.sh     # corre la prueba, menos de medio minuto
+bash run.sh     # corre la prueba, alrededor de medio minuto
 ```
 
 El script usa tu copia de Minecraft y no la modifica. La busca en la carpeta de Horizon Launcher; si la tienes en otro lugar, mira [cómo indicárselo](fase-2/README.md#cómo-correrlo).
@@ -197,7 +212,8 @@ No. Todo se genera en tu computadora con tu copia, y nada de eso se sube aquí.
 | [`fase-4/`](fase-4/README.md) | Los inventarios guardados en Rust |
 | [`fase-5/`](fase-5/README.md) | Los datos guardados como en Horizon y prestados a Java |
 | [`fase-6/`](fase-6/README.md) | Java le pregunta a Rust por bloques y criaturas a mitad del tick |
-| [`capa/`](capa/) | El código de Java que comparten las fases 2, 4, 5 y 6 |
+| [`fase-7/`](fase-7/README.md) | Animales y monstruos que piensan, con sus datos en Rust |
+| [`capa/`](capa/) | El código de Java que comparten las fases 2, 4, 5, 6 y 7 |
 
 Dentro de cada fase, `rust-host/` es el lado de Rust y `java/` el lado de Java. La fase 3 solo tiene Java y un script de Python.
 

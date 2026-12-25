@@ -21,6 +21,11 @@ public final class PreguntasRust {
         public static void poner(long bloque, long ponerBloque, long cercanas, long porId, long seMovio) {
             funciones = new long[]{bloque, ponerBloque, cercanas, porId, seMovio};
         }
+
+        /** Con las dos que hacen falta si Java también crea y quita criaturas. */
+        public static void poner(long bloque, long ponerBloque, long cercanas, long porId, long seMovio, long nacio, long murio) {
+            funciones = new long[]{bloque, ponerBloque, cercanas, porId, seMovio, nacio, murio};
+        }
     }
 
     // "critical" abarata el cruce. Solo sirve para funciones muy cortas que nunca llaman a Java.
@@ -57,5 +62,21 @@ public final class PreguntasRust {
     /** Avisa que una criatura pasó a otra zona del mundo, para que Rust sepa dónde buscarla. */
     public static void seMovio(int lugar) {
         try { SE_MOVIO.invokeExact(lugar); } catch (Throwable t) { throw new IllegalStateException(t); }
+    }
+
+    /** Aparte, porque no todos los programas las tienen. */
+    private static final class Avisos {
+        static final MethodHandle NACIO = funcion(5, FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT));
+        static final MethodHandle MURIO = funcion(6, FunctionDescriptor.ofVoid(JAVA_INT));
+    }
+
+    /** Java agregó una criatura al mundo. Sus datos ya están en ese lugar. */
+    public static void nacio(int lugar, int id, int tipo) {
+        try { Avisos.NACIO.invokeExact(lugar, id, tipo); } catch (Throwable t) { throw new IllegalStateException(t); }
+    }
+
+    /** Java quitó una criatura del mundo. */
+    public static void murio(int lugar) {
+        try { Avisos.MURIO.invokeExact(lugar); } catch (Throwable t) { throw new IllegalStateException(t); }
     }
 }

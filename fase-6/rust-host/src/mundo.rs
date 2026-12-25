@@ -1,7 +1,8 @@
 //! El mundo de Rust, y las respuestas a lo que Java pregunta a mitad del tick.
 
 use crate::bloques::Bloques;
-use crate::criaturas::{se_tocan, Criatura, Prestada, Zonas, TAMANO, V3};
+use crate::criaturas::{Criatura, Prestada, TAMANO, V3};
+use crate::zonas::{se_tocan, Zonas};
 use std::alloc::{alloc_zeroed, dealloc, Layout};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicPtr, Ordering};

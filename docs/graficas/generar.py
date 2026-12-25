@@ -19,6 +19,10 @@ TEMAS = {
 VIDA_CON_MOD = [6.0, 5.5, 5.0, 4.5, 4.0, 3.5, 3.0, 2.5, 2.0]
 VIDA_SIN_MOD = [6.0] * 9
 
+# fase-7: el ejemplo de  bash run.sh  y  bash run.sh --sin-mods, columna "distancia a la vaca"
+VACA_CON_MOD = [4.0, 5.0, 6.9, 12.1, 16.4, 18.5, 18.9]
+VACA_SIN_MOD = [4.0, 4.0, 5.9, 7.8, 9.9, 12.1, 12.9]
+
 # fase-3: lo escribe fase-3/medir.sh
 FASE3 = {p["pack"]: p for p in json.loads((AQUI / "../../fase-3/resultados.json").read_text())["packs"]}
 C = FASE3["Create+"]
@@ -42,6 +46,9 @@ BARRAS = [
     ("fase-6-costo", "Con el mundo en Rust, una criatura tarda más o menos lo mismo",
      "Microsegundos por criatura en cada tick. Punto medio de cinco corridas, que varían más que esta diferencia.",
      [("Minecraft puro", 14.3, "14,3 µs", False), ("Con el mundo en Rust", 14.1, "14,1 µs", True)]),
+    ("fase-7-costo", "Pensar cuesta más o menos lo mismo con los datos en Rust o en Java",
+     "Microsegundos por criatura en cada tick. Punto medio de cinco corridas, que varían más que esta diferencia.",
+     [("Minecraft puro", 24.6, "24,6 µs", False), ("Con datos en Rust", 23.5, "23,5 µs", True)]),
     ("fase-1-lote", "Llamar a Java una sola vez para todos es unas 10 veces más barato",
      "Nanosegundos por horno, tick() con un Mixin. Una corrida; menos es mejor.",
      [("Una llamada por horno", 92.8, "93 ns", False), ("Una llamada para todos", 9.46, "9,5 ns", True)]),
@@ -147,8 +154,15 @@ def cobertura(t):
                   [(f"{total} mods", "azul", C["cobertura"], 0)], 1500, 80, 250, 20, t)
 
 
+def vaca(t):
+    puntos = lambda v: [(20 * i, d) for i, d in enumerate(v)]
+    return lineas("Con el mod, la vaca sale corriendo", "Bloques entre la vaca y el zombi, leídos en la memoria de Rust", "Ticks",
+                  [("Sin el mod: 12,9", "gris", puntos(VACA_SIN_MOD), 0), ("Con el mod: 18,9", "azul", puntos(VACA_CON_MOD), 0)], 120, 20, 20, 5, t)
+
+
 for tema, t in TEMAS.items():
     (AQUI / f"fase-2-vida-{tema}.svg").write_text(vida(t), encoding="utf-8")
+    (AQUI / f"fase-7-vaca-{tema}.svg").write_text(vaca(t), encoding="utf-8")
     (AQUI / f"fase-3-crecimiento-{tema}.svg").write_text(crecimiento(t), encoding="utf-8")
     (AQUI / f"fase-3-cobertura-{tema}.svg").write_text(cobertura(t), encoding="utf-8")
     for archivo, titulo, sub, datos in BARRAS:

@@ -11,6 +11,8 @@ Las palabras técnicas que aparecen en este repositorio, explicadas para alguien
 | **`LivingEntity`** | La parte del código de Minecraft que comparten todas las entidades con vida |
 | **Block entity** | Un bloque que guarda datos y se actualiza solo, como un horno o un cofre |
 | **Sección** | Una caja de 16×16×16 bloques. Minecraft guarda el mundo en cajas de este tamaño |
+| **Servidor** | La mitad de Minecraft que decide lo que pasa en el mundo. También existe cuando juegas solo: corre por dentro |
+| **`ServerLevel`** | El mundo visto por el servidor. Los animales y monstruos solo piensan ahí |
 | **Lógica del juego** | Las reglas: daño, movimiento, recetas, generación del mundo. Lo contrario es lo que solo dibuja o muestra pantallas |
 | **Vanilla** | Minecraft tal como lo publica Mojang, sin mods |
 | **Pack** o *modpack* | Un conjunto de mods preparado para jugarse junto. ATM10 (All the Mods 10) es uno muy grande |
@@ -35,6 +37,7 @@ Las palabras técnicas que aparecen en este repositorio, explicadas para alguien
 | **Objeto** | Una cosa concreta hecha con esa plantilla: *este* zombi |
 | **Campo** | Un dato dentro de un objeto, como su edad |
 | **Método** | Una acción que un objeto sabe hacer, como `tick()` (actualizarse) |
+| **Recolector de basura** | La parte de Java que libera la memoria de los objetos que ya nadie usa |
 | **Heredar** | Una clase puede partir de otra. `Zombie` hereda de `LivingEntity`, que hereda de `Entity`, así que un zombi tiene los datos de las tres |
 | **Constructor** | El código que prepara un objeto cuando se crea |
 | **JVM** | El programa que ejecuta Java. HotSpot es la JVM más usada, y la que usamos |
@@ -63,6 +66,8 @@ Las palabras técnicas que aparecen en este repositorio, explicadas para alguien
 | **Prestar** | Copiar los datos de Rust a un lugar que Java puede leer, dejar que corra el mod y recoger los cambios |
 | **Mostrador** | El lugar de la memoria donde Rust deja esas copias. Nada vive ahí de forma permanente |
 | **Prestar al vuelo** | Prestar una criatura en el momento en que Java la encuentra, aunque no tuviera turno |
+| **Lugar** | El espacio del mostrador que ocupa una criatura desde que nace hasta que Java la olvida |
+| **Turno** | La actualización de una criatura dentro de un tick. Rust decide quién tiene turno en Java |
 | **Anotar** | Guardar un cambio que pidió Java para aplicarlo al terminar el tick. Mientras tanto, Rust ya contesta como si estuviera hecho |
 | **Árbitro** | Un Minecraft sin nada nuestro que repite una prueba y compara cada número |
 | **Semilla** | El número con el que empieza una prueba al azar. Con la misma semilla se repite igual |

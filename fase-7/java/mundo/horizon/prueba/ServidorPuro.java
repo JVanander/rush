@@ -1,0 +1,152 @@
+package horizon.prueba;
+
+import horizon.juego.NivelServidor;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.AgeableMob;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+
+import java.io.BufferedReader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.StringTokenizer;
+
+/**
+ * El árbitro: repite en Minecraft puro todo lo que pasó en la corrida con Rust,
+ * y comprueba que cada número sea idéntico. Los bloques están en las secciones de
+ * Mojang y las criaturas las guarda el gestor de Mojang.
+ *
+ * Corre en su propio proceso (ver Arbitro), sin Rust.
+ */
+public final class ServidorPuro {
+    private ServidorPuro() { }
+
+    static NivelServidor nivel;
+
+    static void crear() throws Exception { nivel = Escena.crear((f, x, y, z) -> new LevelChunkSection(f)); }
+
+    static BlockState ponerBloque(BlockPos p, BlockState b) {
+        return nivel.getChunkAt(p).getSection(nivel.getSectionIndex(p.getY())).setBlockState(p.getX() & 15, p.getY() & 15, p.getZ() & 15, b, false);
+    }
+
+    /** El terreno de Rust ya estaba puesto cuando Java lo vio por primera vez. */
+    static void terrenoListo(Iterable<BlockPos> puestos) {
+        for (BlockPos p : puestos) {
+            var c = nivel.getChunkAt(p);
+            for (var t : c.getHeightmaps()) t.getValue().update(p.getX() & 15, p.getY(), p.getZ() & 15, nivel.getBlockState(p));
+        }
+    }
+
+    private record Cambio(BlockPos p, BlockState b) { }
+
+    /** Cambiar un bloque sin efectos sobre los vecinos, como lo hace Rust. */
+    private static final int CALLADO = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
+
+    private static double[] costos; // lo que tardó cada turno, en nanosegundos, si se está midiendo
+
+    /** Repite el guion sin comparar nada y dice cuánto tarda el turno de una criatura. */
+    public static void medir(String archivo) throws Exception {
+        costos = new double[0];
+        repetir(archivo);
+        double[] v = Arrays.copyOfRange(costos, costos.length / 2, costos.length); // antes, Java todavía se está optimizando
+        Arrays.sort(v);
+        System.out.printf(java.util.Locale.ROOT, "medición: turno en Minecraft puro %.1f%n", v[v.length / 2] / 1000);
+    }
+
+    public static void repetir(String archivo) throws Exception {
+        crear();
+        long tick = 0, comparados = 0;
+        List<BlockPos> terreno = new ArrayList<>();
+        Cambio cambio = null;
+        try (BufferedReader r = Files.newBufferedReader(Path.of(archivo))) {
+            for (String linea; (linea = r.readLine()) != null; ) {
+                StringTokenizer t = new StringTokenizer(linea);
+                switch (t.nextToken()) {
+                    case "bloque" -> {
+                        BlockPos p = lugar(t);
+                        BlockState b = Block.stateById(entero(t));
+                        if (terreno != null) { ponerBloque(p, b); terreno.add(p); } else cambio = new Cambio(p, b);
+                    }
+                    case "listo" -> { terrenoListo(terreno); terreno = null; }
+                    case "nace" -> Escena.nacer(nivel, t.nextToken(), entero(t), decimal(t), decimal(t), decimal(t));
+                    case "quita" -> nivel.getEntity(entero(t)).discard();
+                    case "muda" -> nivel.getEntity(entero(t)).setPos(decimal(t), decimal(t), decimal(t));
+                    case "empuja" -> nivel.getEntity(entero(t)).setDeltaMovement(decimal(t), decimal(t), decimal(t));
+                    case "vida" -> ((LivingEntity) nivel.getEntity(entero(t))).setHealth((float) decimal(t));
+                    case "tick" -> {
+                        int turnos = t.countTokens();
+                        long antes = System.nanoTime();
+                        nivel.empezarTick(++tick);
+                        // Con el código de Mojang, para que también compruebe nuestro NivelServidor.cambioBloque.
+                        if (cambio != null) nivel.setBlock(cambio.p, cambio.b, CALLADO);
+                        cambio = null;
+                        List<Entity> todas = new ArrayList<>();
+                        while (t.hasMoreTokens()) todas.add(nivel.getEntity(entero(t)));
+                        for (Entity e : todas) Escena.turno(nivel, e, tick);
+                        if (costos != null) {
+                            costos = Arrays.copyOf(costos, costos.length + 1);
+                            costos[costos.length - 1] = (double) (System.nanoTime() - antes) / turnos;
+                        }
+                    }
+                    case "criaturas" -> {
+                        List<Integer> debe = new ArrayList<>(), hay = new ArrayList<>();
+                        nivel.getAllEntities().forEach(e -> debe.add(e.getId()));
+                        while (t.hasMoreTokens()) hay.add(entero(t));
+                        if (!debe.equals(hay)) throw new IllegalStateException("tick " + tick + ": no son las mismas criaturas\n  Minecraft: " + nombres(debe) + "\n  con Rust:  " + nombres(hay));
+                    }
+                    case "criatura" -> {
+                        Entity e = nivel.getEntity(entero(t));
+                        double[] debe = datos(e), hay = new double[debe.length];
+                        for (int i = 0; i < hay.length; i++) hay[i] = decimal(t);
+                        // Bit a bit: ni siquiera se perdona la última cifra.
+                        if (!Arrays.equals(debe, hay)) throw new IllegalStateException("tick " + tick + ", " + e
+                                + "\n  Minecraft: " + Arrays.toString(debe) + "\n  con Rust:  " + Arrays.toString(hay));
+                        comparados += hay.length;
+                    }
+                    case "hay" -> {
+                        BlockPos p = lugar(t);
+                        BlockState debe = nivel.getBlockState(p), hay = Block.stateById(entero(t));
+                        if (debe != hay) throw new IllegalStateException("tick " + tick + ", " + p + ": Minecraft tiene " + debe + " y Rust " + hay);
+                        comparados++;
+                    }
+                    case "alturas" -> {
+                        int x = entero(t), z = entero(t);
+                        for (int debe : nivel.alturas(x, z)) {
+                            int hay = entero(t);
+                            if (debe != hay) throw new IllegalStateException("la altura del terreno en " + x + ", " + z + " es " + debe + " y con Rust quedó en " + hay);
+                            comparados++;
+                        }
+                    }
+                    default -> throw new IllegalArgumentException(linea);
+                }
+            }
+        }
+        if (costos == null) System.out.println("ARBITRO " + tick + " ticks, " + comparados + " números iguales a los de Minecraft puro");
+    }
+
+    private static String nombres(List<Integer> ids) {
+        StringBuilder s = new StringBuilder();
+        for (int i : ids) s.append(i).append(nivel.getEntity(i) == null ? "(no existe)" : "").append(' ');
+        return s.toString();
+    }
+
+    /** En el mismo orden en que los escribe Rust. */
+    static double[] datos(Entity e) {
+        var p = e.position(); var v = e.getDeltaMovement(); var c = e.getBoundingBox();
+        LivingEntity l = e instanceof LivingEntity x ? x : null;
+        return new double[]{l == null ? 0 : l.getHealth(), l == null ? 0 : l.hurtTime, l == null ? 0 : l.deathTime, e.tickCount, e.fallDistance, e.onGround() ? 1 : 0,
+                e.getRemainingFireTicks(), e.getYRot(), e.getXRot(), l == null ? 0 : l.yHeadRot, l == null ? 0 : l.yBodyRot,
+                e instanceof AgeableMob a ? a.getAge() : 0,
+                p.x, p.y, p.z, v.x, v.y, v.z, c.minX, c.minY, c.minZ, c.maxX, c.maxY, c.maxZ};
+    }
+
+    private static BlockPos lugar(StringTokenizer t) { return new BlockPos(entero(t), entero(t), entero(t)); }
+    private static int entero(StringTokenizer t) { return Integer.parseInt(t.nextToken()); }
+    private static double decimal(StringTokenizer t) { return Double.longBitsToDouble(Long.parseUnsignedLong(t.nextToken(), 16)); }
+}

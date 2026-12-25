@@ -33,16 +33,19 @@ public final class CriaturasRust implements LevelEntityGetter<Entity> {
         this.destino = destino;
     }
 
-    public void poner(int lugar, Entity e) {
+    public void poner(int lugar, Entity e) { poner(lugar, e, () -> { }, r -> { }); }
+
+    /** 'alCambiarZona' corre cuando pasa a otra zona del mundo, y 'alIrse' si Java la quita. */
+    public void poner(int lugar, Entity e, Runnable alCambiarZona, Consumer<Entity.RemovalReason> alIrse) {
         porLugar[lugar] = e;
         if (e == null) return;
         e.setLevelCallback(new EntityInLevelCallback() {
-            private long zona = Long.MIN_VALUE;
+            private long zona = SectionPos.asLong(e.blockPosition());
             @Override public void onMove() {
                 long ahora = SectionPos.asLong(e.blockPosition());
-                if (ahora != zona) { zona = ahora; PreguntasRust.seMovio(lugar); }
+                if (ahora != zona) { zona = ahora; PreguntasRust.seMovio(lugar); alCambiarZona.run(); }
             }
-            @Override public void onRemove(Entity.RemovalReason r) { }
+            @Override public void onRemove(Entity.RemovalReason r) { alIrse.accept(r); }
         });
     }
 

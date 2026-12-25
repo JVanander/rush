@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 166" width="720" height="166" role="img" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+<title>Pensar cuesta más o menos lo mismo con los datos en Rust o en Java</title>
+<rect width="720" height="166" rx="8" fill="#191919"/>
+<text x="24.0" y="34.0" fill="#efefef" font-size="16" text-anchor="start" font-weight="600">Pensar cuesta más o menos lo mismo con los datos en Rust o en Java</text>
+<text x="24.0" y="56.0" fill="#9c9c9c" font-size="13" text-anchor="start" font-weight="400">Microsegundos por criatura en cada tick. Punto medio de cinco corridas, que varían más que esta diferencia.</text>
+<text x="188.0" y="100.0" fill="#efefef" font-size="13" text-anchor="end" font-weight="400">Minecraft puro</text>
+<path d="M200 84h416.0a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-416.0z" fill="#7a7a7a"/>
+<text x="628.0" y="100.0" fill="#efefef" font-size="13" text-anchor="start" font-weight="600">24,6 µs</text>
+<text x="188.0" y="136.0" fill="#efefef" font-size="13" text-anchor="end" font-weight="400">Con datos en Rust</text>
+<path d="M200 120h397.2a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-397.2z" fill="#338ced"/>
+<text x="609.2" y="136.0" fill="#efefef" font-size="13" text-anchor="start" font-weight="600">23,5 µs</text>
+<line x1="200" x2="200" y1="76" y2="150" stroke="#474747"/>
+</svg>

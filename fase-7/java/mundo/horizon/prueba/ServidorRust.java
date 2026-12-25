@@ -1,0 +1,79 @@
+package horizon.prueba;
+
+import horizon.capa.MemoriaRust;
+import horizon.capa.Nacimientos;
+import horizon.juego.CriaturasRust;
+import horizon.juego.NivelServidor;
+import horizon.juego.SeccionRust;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
+
+/** El servidor de la prueba, visto desde Rust: los bloques y las criaturas son suyos. */
+public final class ServidorRust {
+    private ServidorRust() { }
+
+    private static CriaturasRust criaturas;
+    static NivelServidor nivel;
+
+    public static void crear() throws Exception { nivel = Escena.crear(SeccionRust::new); }
+
+    /** Todos los tipos de criatura, en el orden de Minecraft. */
+    public static String tipos() {
+        StringBuilder sb = new StringBuilder();
+        for (var t : BuiltInRegistries.ENTITY_TYPE) sb.append(BuiltInRegistries.ENTITY_TYPE.getKey(t)).append('\n');
+        return sb.toString();
+    }
+
+    /** Las especies que tienen vida: animales, monstruos, aldeanos... */
+    public static String especies() {
+        StringBuilder sb = new StringBuilder();
+        for (EntityType<?> t : BuiltInRegistries.ENTITY_TYPE) if (DefaultAttributes.hasSupplier(t) && t != EntityTypes.PLAYER) sb.append(BuiltInRegistries.ENTITY_TYPE.getKey(t)).append('\n');
+        return sb.toString();
+    }
+
+    public static void conectar(int lugares, long posRespuestas, long primera, long tamano, int mudada, int destino) throws Exception {
+        Nacimientos.preparar(lugares, primera, tamano);
+        criaturas = new CriaturasRust(lugares, posRespuestas, primera, tamano, mudada, destino);
+        nivel.criaturasDeRust(criaturas);
+    }
+
+    public static void nacer(String tipo, int semilla, double x, double y, double z) { Escena.nacer(nivel, tipo, semilla, x, y, z); }
+
+    /**
+     * Un tick. Rust dejó tres listas de números, una después de otra: las
+     * criaturas que movió, los bloques que cambió y las criaturas con turno.
+     */
+    public static void tick(long lista, int movidas, int bloques, int turnos, long hora) {
+        nivel.empezarTick(hora);
+        long p = lista;
+        for (int i = 0; i < movidas; i++, p += 4) criaturas.recibir(MemoriaRust.leerInt(p));
+        for (int i = 0; i < bloques; i++, p += 20) {
+            BlockPos b = new BlockPos(MemoriaRust.leerInt(p), MemoriaRust.leerInt(p + 4), MemoriaRust.leerInt(p + 8));
+            nivel.cambioBloque(b, SeccionRust.deRust(MemoriaRust.leerInt(p + 12)), SeccionRust.deRust(MemoriaRust.leerInt(p + 16)));
+        }
+        // Se buscan todas antes de empezar: si una muere, su lugar en la lista ya no diría quién era.
+        Entity[] todas = new Entity[turnos];
+        for (int i = 0; i < turnos; i++, p += 4) todas[i] = criaturas.recibir(MemoriaRust.leerInt(p));
+        for (Entity e : todas) Escena.turno(nivel, e, hora);
+    }
+
+    /** Rust la quita del mundo. */
+    public static void quitar(int id) { nivel.getEntity(id).discard(); }
+
+    /** Lo que Java recuerda del terreno, con el formato del guion. */
+    public static String alturas(int lado) {
+        StringBuilder sb = new StringBuilder();
+        for (int x = -lado; x <= lado; x++) for (int z = -lado; z <= lado; z++) {
+            sb.append("alturas ").append(x).append(' ').append(z);
+            for (int a : nivel.alturas(x, z)) sb.append(' ').append(a);
+            sb.append('\n');
+        }
+        return sb.toString();
+    }
+
+    public static int ocupados() { return Nacimientos.ocupados(); }
+}

@@ -12,6 +12,7 @@ mod criaturas;
 #[path = "../../../fase-2/rust-host/src/jvm.rs"]
 mod jvm;
 mod mundo;
+mod zonas;
 
 use anyhow::{bail, ensure, Context, Result};
 use criaturas::{tabla_campos, Criatura, DESTINO, MUDADA, TAMANO, V3};

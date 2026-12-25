@@ -50,6 +50,7 @@ public final class GeneradorCascaron {
     private static final String LIGADOS = "horizon/capa/Ligados";
 
     private final String raiz;
+    private boolean cuna; // cada criatura recibe su propio lugar al nacer (ver Nacimientos)
     private final Map<String, Map<String, Campo>> tabla = new HashMap<>();
     private final Set<String> nombres = new HashSet<>();
     public final List<Sincronizado> sincronizados = new ArrayList<>();
@@ -69,6 +70,7 @@ public final class GeneradorCascaron {
      *   ligado|net/minecraft/world/item/ItemStack|count
      *   aviso|net/minecraft/core/component/PatchedDataComponentMap|set,remove
      *   lista|net/minecraft/core/NonNullList
+     *   cuna
      */
     public GeneradorCascaron(String tablaTexto, Function<String, byte[]> bytesDe) {
         this.bytesDe = bytesDe;
@@ -78,6 +80,7 @@ public final class GeneradorCascaron {
             switch (p[0]) {
                 case "" -> { }
                 case "raiz" -> r = p[1];
+                case "cuna" -> cuna = true;
                 case "campo" -> {
                     tabla.computeIfAbsent(p[1], k -> new HashMap<>())
                             .put(p[2], new Campo(p[1], p[2], p[3], Long.parseLong(p[4])));
@@ -205,9 +208,29 @@ public final class GeneradorCascaron {
         return cambio;
     }
 
-    /** La clase raíz guarda la posición. Empieza en 0, que es POS_BORRADOR. */
+    /**
+     * La clase raíz guarda la posición. Empieza en 0, que es POS_BORRADOR, salvo que
+     * la tabla pida "cuna": entonces lo primero que hace el constructor es pedir su lugar.
+     */
     private void prepararRaiz(ClassNode cn) {
         cn.fields.add(new FieldNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_SYNTHETIC, CAMPO_POS, "J", null, null));
+        if (!cuna) return;
+        int puestos = 0;
+        for (MethodNode m : cn.methods) {
+            if (!m.name.equals("<init>")) continue;
+            for (AbstractInsnNode insn : m.instructions.toArray()) {
+                if (!(insn instanceof MethodInsnNode s) || !s.name.equals("<init>") || !s.owner.equals(cn.superName)) continue;
+                InsnList il = new InsnList();
+                il.add(new VarInsnNode(Opcodes.ALOAD, 0));
+                il.add(new InsnNode(Opcodes.DUP));
+                il.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "horizon/capa/Nacimientos", "nuevo", "(Ljava/lang/Object;)J", false));
+                il.add(new FieldInsnNode(Opcodes.PUTFIELD, cn.name, CAMPO_POS, "J"));
+                m.instructions.insert(insn, il);
+                puestos++;
+                break;
+            }
+        }
+        if (puestos == 0) throw new IllegalStateException("no encontré el constructor de " + cn.name);
     }
 
     /** Quita los campos de Java y agrega un par de métodos (leer, escribir) por cada uno. */

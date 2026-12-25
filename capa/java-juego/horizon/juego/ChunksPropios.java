@@ -1,0 +1,94 @@
+package horizon.juego;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
+import net.minecraft.server.level.FullChunkStatus;
+import net.minecraft.server.level.ServerChunkCache;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ThreadedLevelLightEngine;
+import net.minecraft.util.Util;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.LightChunk;
+import net.minecraft.world.level.chunk.PalettedContainerFactory;
+import net.minecraft.world.level.chunk.UpgradeData;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.storage.LevelStorageSource;
+import net.minecraft.world.ticks.LevelChunkTicks;
+
+import java.util.EnumSet;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
+
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+
+/**
+ * Los chunks del servidor, sin disco, sin generar terreno y sin otros hilos. De
+ * dónde salen los bloques lo decide quien los crea (ver Secciones).
+ */
+public final class ChunksPropios extends ServerChunkCache {
+    /** Crea una sección a partir de las coordenadas de su primer bloque. */
+    public interface Secciones { LevelChunkSection crear(PalettedContainerFactory f, int x, int y, int z); }
+
+    static final Set<Heightmap.Types> ALTURAS = EnumSet.of(Heightmap.Types.WORLD_SURFACE, Heightmap.Types.OCEAN_FLOOR,
+            Heightmap.Types.MOTION_BLOCKING, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES);
+
+    private final ServerLevel nivel;
+    private final Secciones secciones;
+    private final PalettedContainerFactory fabrica;
+    private final ThreadedLevelLightEngine luz;
+    private final Thread hilo = Thread.currentThread();
+    private final Long2ObjectOpenHashMap<LevelChunk> todos = new Long2ObjectOpenHashMap<>();
+    private LevelChunk ultimo; // casi siempre se pregunta varias veces por el mismo
+
+    ChunksPropios(ServerLevel nivel, LevelStorageSource.LevelStorageAccess acceso, ChunkGenerator generador, Secciones secciones) {
+        super(nivel, acceso, nivel.getServer().getFixerUpper(), nivel.getStructureTemplateManager(), Util.backgroundExecutor(), generador, 2, 2, false, (p, s) -> { });
+        this.nivel = nivel;
+        this.secciones = secciones;
+        this.fabrica = PalettedContainerFactory.create(nivel.registryAccess());
+        this.luz = new LuzFija(this, chunkMap);
+    }
+
+    private LevelChunk chunk(int x, int z) {
+        if (Thread.currentThread() != hilo) throw new IllegalStateException("otro hilo pidió un chunk: " + Thread.currentThread());
+        LevelChunk c = ultimo;
+        if (c != null && c.getPos().x() == x && c.getPos().z() == z) return c;
+        long k = ChunkPos.pack(x, z);
+        c = todos.get(k);
+        if (c == null) todos.put(k, c = nuevo(x, z));
+        return ultimo = c;
+    }
+
+    private LevelChunk nuevo(int x, int z) {
+        LevelChunkSection[] s = new LevelChunkSection[nivel.getSectionsCount()];
+        for (int i = 0; i < s.length; i++) s[i] = secciones.crear(fabrica, x << 4, nivel.getMinY() + (i << 4), z << 4);
+        LevelChunk c = new LevelChunk(nivel, new ChunkPos(x, z), UpgradeData.EMPTY, new LevelChunkTicks<>(), new LevelChunkTicks<>(), 0L, s, null, null);
+        c.setLoaded(true);
+        c.setFullStatus(() -> FullChunkStatus.ENTITY_TICKING);
+        c.registerTickContainerInLevel(nivel);
+        Heightmap.primeHeightmaps(c, ALTURAS);
+        return c;
+    }
+
+    @Override public ChunkAccess getChunk(int x, int z, ChunkStatus s, boolean crear) { return chunk(x, z); }
+    @Override public LevelChunk getChunkNow(int x, int z) { return chunk(x, z); }
+    @Override public LightChunk getChunkForLighting(int x, int z) { return chunk(x, z); }
+    @Override public boolean hasChunk(int x, int z) { return true; }
+    @Override public boolean isPositionTicking(long p) { return true; }
+    @Override public ThreadedLevelLightEngine getLightEngine() { return luz == null ? super.getLightEngine() : luz; }
+    @Override public int getLoadedChunksCount() { return todos.size(); }
+
+    // Avisos para los jugadores conectados: los dará el servidor de Rust, no este.
+    @Override public void blockChanged(BlockPos p) { }
+    @Override public void onLightUpdate(LightLayer capa, SectionPos p) { }
+    @Override public void addEntity(Entity e) { }
+    @Override public void removeEntity(Entity e) { }
+    @Override public boolean hasEntityWithId(int id) { return false; }
+    @Override public void tick(BooleanSupplier hayTiempo, boolean chunks) { }
+}
