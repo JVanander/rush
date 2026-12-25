@@ -1,0 +1,1145 @@
+{
+ "packs": [
+  {
+   "pack": "Create+",
+   "mods": {
+    "analizados": 147,
+    "saltados": 2,
+    "conCodigo": 146,
+    "deRendimiento": 20,
+    "medidos": 126,
+    "sinMixins": 35,
+    "soloCliente": 17,
+    "tocanLaLogica": 74
+   },
+   "selectores": {
+    "total": 3531,
+    "sinResolver": 79
+   },
+   "minecraft": {
+    "metodos": 45038,
+    "campos": 10091
+   },
+   "ganchos": {
+    "logica": 1342,
+    "conRendimiento": 2298,
+    "cliente": 639,
+    "deUnSoloMod": 1086
+   },
+   "campos": {
+    "tabla": 1488,
+    "pedidosPorMixins": 515,
+    "conCodigoNormal": 1685,
+    "porTipo": {
+     "numero": 574,
+     "objeto": 848,
+     "valor": 66
+    },
+    "clases": 337
+   },
+   "llamadasDeVuelta": 5830,
+   "llamadasDeVueltaConCodigo": 10068,
+   "siTodoCorreEnJava": {
+    "metodos": 29002,
+    "campos": 8985
+   },
+   "crecimiento": {
+    "ganchos": [
+     [
+      0,
+      0
+     ],
+     [
+      10,
+      136
+     ],
+     [
+      21,
+      267
+     ],
+     [
+      32,
+      396
+     ],
+     [
+      42,
+      502
+     ],
+     [
+      52,
+      627
+     ],
+     [
+      63,
+      743
+     ],
+     [
+      74,
+      862
+     ],
+     [
+      84,
+      973
+     ],
+     [
+      94,
+      1068
+     ],
+     [
+      105,
+      1167
+     ],
+     [
+      116,
+      1244
+     ],
+     [
+      126,
+      1342
+     ]
+    ],
+    "campos": [
+     [
+      0,
+      0
+     ],
+     [
+      10,
+      254
+     ],
+     [
+      21,
+      470
+     ],
+     [
+      32,
+      648
+     ],
+     [
+      42,
+      779
+     ],
+     [
+      52,
+      918
+     ],
+     [
+      63,
+      1037
+     ],
+     [
+      74,
+      1143
+     ],
+     [
+      84,
+      1224
+     ],
+     [
+      94,
+      1296
+     ],
+     [
+      105,
+      1367
+     ],
+     [
+      116,
+      1424
+     ],
+     [
+      126,
+      1488
+     ]
+    ]
+   },
+   "cobertura": [
+    [
+     0,
+     3
+    ],
+    [
+     50,
+     4
+    ],
+    [
+     100,
+     4
+    ],
+    [
+     200,
+     9
+    ],
+    [
+     400,
+     16
+    ],
+    [
+     800,
+     25
+    ],
+    [
+     1200,
+     46
+    ],
+    [
+     1488,
+     74
+    ]
+   ],
+   "topGanchos": [
+    [
+     "Player.tick",
+     7
+    ],
+    [
+     "ReloadableServerResources.updateRegistryTags",
+     5
+    ],
+    [
+     "FallingBlockEntity.tick",
+     5
+    ],
+    [
+     "LocateCommand.locateStructure",
+     5
+    ],
+    [
+     "LivingEntity.travel",
+     5
+    ],
+    [
+     "LivingEntity.hurt",
+     4
+    ],
+    [
+     "BlockItem.place",
+     4
+    ],
+    [
+     "JukeboxBlockEntity.setTheItem",
+     4
+    ],
+    [
+     "ChunkGenerator.tryGenerateStructure",
+     4
+    ],
+    [
+     "Explosion.finalizeExplosion",
+     4
+    ],
+    [
+     "Entity.load",
+     4
+    ],
+    [
+     "PlayerList.placeNewPlayer",
+     4
+    ]
+   ],
+   "topCampos": [
+    [
+     "Level.isClientSide",
+     36
+    ],
+    [
+     "Vec3.y",
+     24
+    ],
+    [
+     "Vec3.z",
+     24
+    ],
+    [
+     "Vec3.x",
+     24
+    ],
+    [
+     "Level.random",
+     19
+    ],
+    [
+     "Entity.tickCount",
+     18
+    ],
+    [
+     "Entity.random",
+     18
+    ],
+    [
+     "Player.foodData",
+     14
+    ],
+    [
+     "Entity.xo",
+     14
+    ],
+    [
+     "Entity.zo",
+     14
+    ],
+    [
+     "Entity.yo",
+     14
+    ],
+    [
+     "Player.inventoryMenu",
+     13
+    ]
+   ]
+  },
+  {
+   "pack": "Society",
+   "mods": {
+    "analizados": 354,
+    "saltados": 0,
+    "conCodigo": 350,
+    "deRendimiento": 21,
+    "medidos": 329,
+    "sinMixins": 133,
+    "soloCliente": 39,
+    "tocanLaLogica": 157
+   },
+   "selectores": {
+    "total": 4318,
+    "sinResolver": 200
+   },
+   "minecraft": {
+    "metodos": 38228,
+    "campos": 8877
+   },
+   "ganchos": {
+    "logica": 1625,
+    "conRendimiento": 2127,
+    "cliente": 634,
+    "deUnSoloMod": 1340
+   },
+   "campos": {
+    "tabla": 1533,
+    "pedidosPorMixins": 556,
+    "conCodigoNormal": 1991,
+    "porTipo": {
+     "objeto": 805,
+     "numero": 671,
+     "valor": 57
+    },
+    "clases": 342
+   },
+   "llamadasDeVuelta": 5733,
+   "llamadasDeVueltaConCodigo": 11647,
+   "siTodoCorreEnJava": {
+    "metodos": 27009,
+    "campos": 8172
+   },
+   "crecimiento": {
+    "ganchos": [
+     [
+      0,
+      0
+     ],
+     [
+      27,
+      163
+     ],
+     [
+      55,
+      318
+     ],
+     [
+      82,
+      469
+     ],
+     [
+      110,
+      619
+     ],
+     [
+      137,
+      759
+     ],
+     [
+      164,
+      895
+     ],
+     [
+      192,
+      1038
+     ],
+     [
+      219,
+      1163
+     ],
+     [
+      247,
+      1284
+     ],
+     [
+      274,
+      1404
+     ],
+     [
+      302,
+      1518
+     ],
+     [
+      329,
+      1625
+     ]
+    ],
+    "campos": [
+     [
+      0,
+      0
+     ],
+     [
+      27,
+      283
+     ],
+     [
+      55,
+      494
+     ],
+     [
+      82,
+      660
+     ],
+     [
+      110,
+      802
+     ],
+     [
+      137,
+      927
+     ],
+     [
+      164,
+      1034
+     ],
+     [
+      192,
+      1140
+     ],
+     [
+      219,
+      1231
+     ],
+     [
+      247,
+      1314
+     ],
+     [
+      274,
+      1398
+     ],
+     [
+      302,
+      1467
+     ],
+     [
+      329,
+      1533
+     ]
+    ]
+   },
+   "cobertura": [
+    [
+     0,
+     14
+    ],
+    [
+     50,
+     21
+    ],
+    [
+     100,
+     21
+    ],
+    [
+     200,
+     25
+    ],
+    [
+     400,
+     38
+    ],
+    [
+     800,
+     76
+    ],
+    [
+     1200,
+     112
+    ],
+    [
+     1533,
+     157
+    ]
+   ],
+   "topGanchos": [
+    [
+     "Entity.load",
+     7
+    ],
+    [
+     "LivingEntity.travel",
+     7
+    ],
+    [
+     "Player.attack",
+     6
+    ],
+    [
+     "ServerLevel.tickChunk",
+     6
+    ],
+    [
+     "Entity.saveWithoutId",
+     6
+    ],
+    [
+     "RecipeManager.apply",
+     6
+    ],
+    [
+     "ItemStack.getTooltipLines",
+     6
+    ],
+    [
+     "Entity.move",
+     6
+    ],
+    [
+     "ServerPlayer.tick",
+     5
+    ],
+    [
+     "PistonBaseBlock.moveBlocks",
+     5
+    ],
+    [
+     "ServerEntity.sendPairingData",
+     5
+    ],
+    [
+     "ChunkSerializer.read",
+     5
+    ]
+   ],
+   "topCampos": [
+    [
+     "Level.isClientSide",
+     65
+    ],
+    [
+     "Vec3.z",
+     46
+    ],
+    [
+     "Vec3.x",
+     46
+    ],
+    [
+     "Vec3.y",
+     45
+    ],
+    [
+     "Entity.random",
+     38
+    ],
+    [
+     "Entity.tickCount",
+     36
+    ],
+    [
+     "Level.random",
+     32
+    ],
+    [
+     "ServerPlayer.connection",
+     25
+    ],
+    [
+     "Abilities.instabuild",
+     24
+    ],
+    [
+     "Entity.entityData",
+     21
+    ],
+    [
+     "Entity.fallDistance",
+     20
+    ],
+    [
+     "Player.containerMenu",
+     19
+    ]
+   ]
+  },
+  {
+   "pack": "Cobbleverse",
+   "mods": {
+    "analizados": 137,
+    "saltados": 0,
+    "conCodigo": 137,
+    "deRendimiento": 17,
+    "medidos": 120,
+    "sinMixins": 23,
+    "soloCliente": 23,
+    "tocanLaLogica": 74
+   },
+   "selectores": {
+    "total": 4230,
+    "sinResolver": 80
+   },
+   "minecraft": {
+    "metodos": 45038,
+    "campos": 10091
+   },
+   "ganchos": {
+    "logica": 875,
+    "conRendimiento": 1894,
+    "cliente": 746,
+    "deUnSoloMod": 668
+   },
+   "campos": {
+    "tabla": 1412,
+    "pedidosPorMixins": 407,
+    "conCodigoNormal": 1595,
+    "porTipo": {
+     "objeto": 809,
+     "numero": 543,
+     "valor": 60
+    },
+    "clases": 293
+   },
+   "llamadasDeVuelta": 5382,
+   "llamadasDeVueltaConCodigo": 8761,
+   "siTodoCorreEnJava": {
+    "metodos": 30622,
+    "campos": 9441
+   },
+   "crecimiento": {
+    "ganchos": [
+     [
+      0,
+      0
+     ],
+     [
+      10,
+      96
+     ],
+     [
+      20,
+      185
+     ],
+     [
+      30,
+      278
+     ],
+     [
+      40,
+      366
+     ],
+     [
+      50,
+      440
+     ],
+     [
+      60,
+      513
+     ],
+     [
+      70,
+      580
+     ],
+     [
+      80,
+      647
+     ],
+     [
+      90,
+      704
+     ],
+     [
+      100,
+      766
+     ],
+     [
+      110,
+      819
+     ],
+     [
+      120,
+      875
+     ]
+    ],
+    "campos": [
+     [
+      0,
+      0
+     ],
+     [
+      10,
+      270
+     ],
+     [
+      20,
+      467
+     ],
+     [
+      30,
+      636
+     ],
+     [
+      40,
+      781
+     ],
+     [
+      50,
+      890
+     ],
+     [
+      60,
+      991
+     ],
+     [
+      70,
+      1076
+     ],
+     [
+      80,
+      1156
+     ],
+     [
+      90,
+      1221
+     ],
+     [
+      100,
+      1292
+     ],
+     [
+      110,
+      1350
+     ],
+     [
+      120,
+      1412
+     ]
+    ]
+   },
+   "cobertura": [
+    [
+     0,
+     5
+    ],
+    [
+     50,
+     5
+    ],
+    [
+     100,
+     8
+    ],
+    [
+     200,
+     14
+    ],
+    [
+     400,
+     22
+    ],
+    [
+     800,
+     39
+    ],
+    [
+     1200,
+     58
+    ],
+    [
+     1412,
+     74
+    ]
+   ],
+   "topGanchos": [
+    [
+     "PlayerList.placeNewPlayer",
+     13
+    ],
+    [
+     "Entity.load",
+     9
+    ],
+    [
+     "Entity.saveWithoutId",
+     9
+    ],
+    [
+     "Player.tick",
+     8
+    ],
+    [
+     "ServerEntity.addPairing",
+     7
+    ],
+    [
+     "MinecraftServer.stopServer",
+     7
+    ],
+    [
+     "ServerLevel.tick",
+     6
+    ],
+    [
+     "Main.main",
+     6
+    ],
+    [
+     "PackRepository.rebuildSelected",
+     5
+    ],
+    [
+     "PlayerList.respawn",
+     5
+    ],
+    [
+     "LivingEntity.tick",
+     5
+    ],
+    [
+     "MinecraftServer.createLevels",
+     5
+    ]
+   ],
+   "topCampos": [
+    [
+     "Level.isClientSide",
+     31
+    ],
+    [
+     "Vec3.y",
+     30
+    ],
+    [
+     "Vec3.z",
+     29
+    ],
+    [
+     "Vec3.x",
+     29
+    ],
+    [
+     "Entity.random",
+     24
+    ],
+    [
+     "Inventory.selected",
+     22
+    ],
+    [
+     "ServerPlayer.connection",
+     22
+    ],
+    [
+     "Player.containerMenu",
+     18
+    ],
+    [
+     "Player.inventoryMenu",
+     18
+    ],
+    [
+     "Entity.tickCount",
+     18
+    ],
+    [
+     "Entity.uuid",
+     17
+    ],
+    [
+     "Entity.firstTick",
+     16
+    ]
+   ]
+  },
+  {
+   "pack": "Fabric 26.3",
+   "mods": {
+    "analizados": 15,
+    "saltados": 0,
+    "conCodigo": 15,
+    "deRendimiento": 6,
+    "medidos": 9,
+    "sinMixins": 2,
+    "soloCliente": 1,
+    "tocanLaLogica": 6
+   },
+   "selectores": {
+    "total": 1759,
+    "sinResolver": 5
+   },
+   "minecraft": {
+    "metodos": 56875,
+    "campos": 12750
+   },
+   "ganchos": {
+    "logica": 399,
+    "conRendimiento": 771,
+    "cliente": 264,
+    "deUnSoloMod": 333
+   },
+   "campos": {
+    "tabla": 840,
+    "pedidosPorMixins": 131,
+    "conCodigoNormal": 865,
+    "porTipo": {
+     "numero": 209,
+     "valor": 40,
+     "objeto": 591
+    },
+    "clases": 175
+   },
+   "llamadasDeVuelta": 3285,
+   "llamadasDeVueltaConCodigo": 4145,
+   "siTodoCorreEnJava": {
+    "metodos": 35116,
+    "campos": 11626
+   },
+   "crecimiento": {
+    "ganchos": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      51
+     ],
+     [
+      2,
+      104
+     ],
+     [
+      3,
+      151
+     ],
+     [
+      4,
+      204
+     ],
+     [
+      5,
+      245
+     ],
+     [
+      6,
+      279
+     ],
+     [
+      7,
+      324
+     ],
+     [
+      8,
+      362
+     ],
+     [
+      9,
+      399
+     ]
+    ],
+    "campos": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      127
+     ],
+     [
+      2,
+      256
+     ],
+     [
+      3,
+      366
+     ],
+     [
+      4,
+      482
+     ],
+     [
+      5,
+      562
+     ],
+     [
+      6,
+      628
+     ],
+     [
+      7,
+      710
+     ],
+     [
+      8,
+      779
+     ],
+     [
+      9,
+      840
+     ]
+    ]
+   },
+   "cobertura": [
+    [
+     0,
+     0
+    ],
+    [
+     50,
+     1
+    ],
+    [
+     100,
+     1
+    ],
+    [
+     200,
+     1
+    ],
+    [
+     400,
+     4
+    ],
+    [
+     800,
+     5
+    ],
+    [
+     840,
+     6
+    ]
+   ],
+   "topGanchos": [
+    [
+     "PlayerList.placeNewPlayer",
+     5
+    ],
+    [
+     "MinecraftServer.tickServer",
+     4
+    ],
+    [
+     "ItemStack.getTooltipLines",
+     2
+    ],
+    [
+     "ServerConfigurationPacketListenerImpl.startConfiguration",
+     2
+    ],
+    [
+     "PersistentEntitySectionManager.addEntity",
+     2
+    ],
+    [
+     "MinecraftServer.createLevels",
+     2
+    ],
+    [
+     "MinecraftServer.saveAllChunks",
+     2
+    ],
+    [
+     "ReloadableServerResources.lambda$loadResources$2",
+     2
+    ],
+    [
+     "EntityType.create",
+     2
+    ],
+    [
+     "ReloadableServerResources.updateComponentsAndStaticRegistryTags",
+     2
+    ],
+    [
+     "ChunkHolder.updateFutures",
+     2
+    ],
+    [
+     "SynchronizeRegistriesTask.handleResponse",
+     2
+    ]
+   ],
+   "topCampos": [
+    [
+     "ServerPlayer.connection",
+     5
+    ],
+    [
+     "PlayerList.players",
+     5
+    ],
+    [
+     "PlayerList.playersByUUID",
+     5
+    ],
+    [
+     "PlayerList.server",
+     5
+    ],
+    [
+     "MinecraftServer.status",
+     4
+    ],
+    [
+     "MinecraftServer.lastServerStatus",
+     4
+    ],
+    [
+     "MinecraftServer.tickCount",
+     4
+    ],
+    [
+     "MinecraftServer.smoothedTickTimeMillis",
+     4
+    ],
+    [
+     "MinecraftServer.tickRateManager",
+     4
+    ],
+    [
+     "MinecraftServer.ticksUntilAutosave",
+     4
+    ],
+    [
+     "LevelChunk.level",
+     4
+    ],
+    [
+     "MinecraftServer.playerList",
+     4
+    ]
+   ]
+  }
+ ],
+ "camposRepetidos": [
+  {
+   "pack": "Create+",
+   "campos": 1488,
+   "yaEnLosOtros": 1215
+  },
+  {
+   "pack": "Society",
+   "campos": 1533,
+   "yaEnLosOtros": 1047
+  },
+  {
+   "pack": "Cobbleverse",
+   "campos": 1412,
+   "yaEnLosOtros": 1077
+  }
+ ]
+}

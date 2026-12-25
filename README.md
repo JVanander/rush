@@ -15,6 +15,13 @@ Un mod de prueba le quita vida a una entidad real de Minecraft, y Rust ve el cam
   <img alt="Gráfica: con el mod, la vida baja de 6 a 2 en 8 ticks; sin el mod se queda en 6" src="docs/graficas/fase-2-vida-claro.svg">
 </picture>
 
+Y ya sabemos qué tan grande es el trabajo, porque medimos 546 mods distintos de cuatro packs reales:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/graficas/fase-3-crecimiento-oscuro.svg">
+  <img alt="Gráfica: los campos de Minecraft que usan los mods crecen cada vez más despacio al agregar mods" src="docs/graficas/fase-3-crecimiento-claro.svg">
+</picture>
+
 ## La idea
 
 ```mermaid
@@ -45,7 +52,8 @@ La explicación completa, con más diagramas y un glosario, está en **[Cómo fu
 |---|---|---|
 | ✅ [Fase 1](fase-1/README.md) | ¿Puede Rust correr un Mixin de Java a buen costo? | Sí. [Mediciones](fase-1/RESULTADOS.md) |
 | ✅ [Fase 2](fase-2/README.md) | ¿Funciona con las clases reales de Minecraft? | Sí, con una entidad y cinco datos |
-| ⏳ Fase 3 | ¿Cuántos métodos y campos tocan los mods de un pack grande como ATM10? | Pendiente. Decide si la idea escala |
+| ✅ [Fase 3](fase-3/README.md) | ¿Cuánto de Minecraft tocan los mods de packs reales? | Una parte manejable, pero falta resolver cómo compartir objetos |
+| ⏳ Fase 4 (propuesta) | ¿Se pueden compartir objetos, como inventarios y listas, y no solo números? | Pendiente |
 | Después | ¿Encaja con la forma en que Horizon guarda sus datos? | Pendiente |
 
 ## Pruébalo
@@ -66,6 +74,7 @@ El script busca Minecraft en la carpeta de Horizon Launcher. Si lo tienes en otr
 |---|---|
 | [`fase-1/`](fase-1/) | Primera prueba, con un horno de imitación |
 | [`fase-2/`](fase-2/) | Prueba con `LivingEntity` de Minecraft 26.3 |
+| [`fase-3/`](fase-3/) | La herramienta que mide qué tocan los mods, y sus resultados |
 | [`docs/como-funciona.md`](docs/como-funciona.md) | La explicación con diagramas |
 | [`docs/planes/`](docs/planes/) | Los planes originales y sus dudas |
 | [`docs/graficas/`](docs/graficas/) | Las gráficas y el script que las dibuja |

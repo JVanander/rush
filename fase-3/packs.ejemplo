@@ -1,0 +1,11 @@
+# Copia este archivo como "packs.local" y pon tus rutas. Git ignora packs.local.
+# Una línea por pack, con campos separados por "|":
+#   nombre | fabric, forge o neoforge | carpeta mods | jar de Minecraft | jar de parches | mapa de Mojang | mapa del cargador
+# Deja "-" donde no aplique. Se aceptan ~ y *.
+#
+# Minecraft 26 o más nuevo: no hacen falta mapas.
+Mi pack|fabric|~/.minecraft/mods|~/.minecraft/versions/26.3/26.3.jar|-|-|-
+# NeoForge 1.21.1: el jar "srg" que crea el instalador y el jar de parches de NeoForge.
+# Otro|neoforge|/ruta/mods|/ruta/client-1.21.1-*-srg.jar|/ruta/neoforge-21.1.233-client.jar|-|-
+# Forge 1.20.1: además, el mapa de Mojang y el "mappings-merged" de mcp_config.
+# Fabric 1.21.1: el "client-intermediary.jar" de .fabric/remappedJars, el mapa de Mojang y intermediary-1.21.1.jar.

@@ -19,3 +19,6 @@ logs/
 .idea/
 .vscode/
 .directory
+
+# Rutas de cada persona para la fase 3
+packs.local

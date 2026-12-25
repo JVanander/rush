@@ -90,7 +90,8 @@ Son mediciones de la [fase 1](../fase-1/RESULTADOS.md) en una laptop. Falta ver 
 
 ## Lo que aún no sabemos
 
-- Cuántos métodos y campos distintos tocan los mods populares. Es la pregunta de la fase 3.
+- Cómo compartir objetos (listas, inventarios) y no solo números. La [fase 3](../fase-3/README.md) midió que son más de la mitad de los campos que usan los mods.
+- Qué llamadas debe ejecutar Rust y cuáles deben quedarse en Java.
 - Cómo guarda Horizon sus entidades y si este diseño encaja ahí.
 - Cómo se comporta con varios hilos, con la inteligencia de los animales y con entidades creadas por mods.
 
