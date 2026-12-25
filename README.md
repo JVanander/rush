@@ -2,7 +2,11 @@
 
 **Un experimento para que los mods de Java de Minecraft funcionen en un Minecraft escrito en Rust.**
 
-> **Estado:** investigación. Un mod de prueba ya cambia el comportamiento de una vaca dentro del Horizon verdadero, pero **todavía no puedes jugar con mods usando esto**: solo funciona con vacas. Ya no hace falta modificar Horizon. Es un proyecto independiente, no oficial de Horizon ni de Mojang.
+> **Estado:** investigación. Un mod de prueba ya cambia cómo se comporta y cómo suena una vaca dentro del Horizon verdadero, sin modificar Horizon. Pero **todavía no puedes jugar con mods usando esto**: solo funciona con vacas. Es un proyecto independiente, no oficial de Horizon ni de Mojang.
+
+![Una vaca de Horizon frente a un jugador que lleva una amapola. El subtítulo del juego dice "Goat bleats"](fase-10/vaca.jpg)
+
+*Esto es Horizon, y la vaca la mueve Java. Un mod de prueba hace que siga las amapolas y bale como una cabra, cosas que en Minecraft no pasan. El subtítulo dice "una cabra bala".*
 
 **En esta página:** [el problema](#el-problema) · [la idea](#la-idea) · [qué está probado](#qué-está-probado) · [qué falta](#qué-falta) · [pruébalo](#pruébalo) · [preguntas](#preguntas-frecuentes) · [carpetas](#qué-hay-en-cada-carpeta)
 
@@ -176,14 +180,28 @@ Los movimientos siguen siendo idénticos a los de Minecraft puro. Además, Java 
 
 → [Detalles de la fase 9](fase-9/README.md)
 
+### ✅ Fase 10: ¿la vaca puede saber que estás ahí?
+
+**Sí.** Te sigue si llevas trigo, huye si la golpeas y se oyen sus sonidos. Es lo que se ve en la foto de arriba, con un mod que cambia lo que la atrae y cómo suena:
+
+```mermaid
+flowchart LR
+  P["Tú, en Horizon"] -- "dónde estás y qué llevas<br/>con qué la golpeaste" --> V["La vaca, en Java:<br/>código de Minecraft + el mod"]
+  V -- "se mueve y suena" --> P
+```
+
+Java ve un jugador de Minecraft de verdad, que Horizon maneja como a un títere. Repetimos diez partidas en Minecraft puro y todas salieron idénticas, sonidos incluidos.
+
+→ [Detalles de la fase 10](fase-10/README.md)
+
 ## Qué falta
 
 | Falta | Por qué importa |
 |---|---|
 | **Compartir los demás objetos** (mapas, listas que crecen) | Unos 9 de cada 10 mods que cambian la lógica del juego necesitan algún objeto. Solo están resueltos los inventarios |
-| **Jugadores** | Los animales y monstruos ya funcionan, pero en las pruebas no hay nadie a quien perseguir. Un jugador necesita además una conexión de red |
+| **Que Java pueda cambiar al jugador** | Las vacas ya lo ven, lo siguen y le huyen. Falta que un mod pueda quitarle vida o darle un ítem, y probarlo con varios jugadores |
 | **Responder las demás preguntas** | Rust ya contesta por bloques y criaturas cercanas. Faltan la luz, el clima y muchas otras |
-| **Más que vacas en Horizon** | Las 92 especies ya funcionan en nuestro programa de prueba. Falta conectarlas al juego una por una, y que se entienda con los golpes, los sonidos y los jugadores |
+| **Más que vacas en Horizon** | Las 92 especies ya funcionan en nuestro programa de prueba. Falta conectarlas al juego, empezando por las que use un mod real |
 | **Instalarlo con un clic** | Ya es un mod nativo, pero hoy se compila con un script y encuentra Java con ajustes escritos a mano |
 | **Correr un mod real completo** | Los mods que ejecutamos hasta ahora los escribimos nosotros para probar |
 | **Pantallas y gráficos** | Todavía no se ha empezado |
@@ -247,7 +265,9 @@ No. Todo se genera en tu computadora con tu copia, y nada de eso se sube aquí.
 | [`fase-7/`](fase-7/README.md) | Animales y monstruos que piensan, con sus datos en Rust |
 | [`fase-8/`](fase-8/README.md) | Una vaca del Horizon verdadero, movida por Java |
 | [`fase-9/`](fase-9/README.md) | Lo mismo como mod nativo, en el Horizon oficial |
-| [`capa/`](capa/) | El código de Java que comparten las fases 2 y 4 a 9 |
+| [`fase-10/`](fase-10/README.md) | La vaca ve al jugador, siente los golpes y suena |
+| [`mod/`](mod/) | El mod nativo para Horizon, que crece desde la fase 9. **Lo más avanzado del proyecto** |
+| [`capa/`](capa/) | El código de Java que comparten las fases 2 y 4 a 10 |
 
 Dentro de cada fase, `rust-host/` es el lado de Rust y `java/` el lado de Java. La fase 3 solo tiene Java y un script de Python.
 

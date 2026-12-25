@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "campo.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": ["VacaMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

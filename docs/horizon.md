@@ -55,6 +55,8 @@ Horizon tiene sus propios Mixins, [escritos en Rust](https://github.com/horizon-
 - **No todas las funciones se dejan cambiar.** La que mueve a cada criatura no está en la lista, y el bucle que la llama tampoco se puede. Lo que sí funciona es el aviso que Horizon da antes de cada turno, que un mod puede cancelar.
 - **Avisar por cada criatura cuesta caro.** Después de cada aviso, Horizon rehace su lista de criaturas, así que el costo crece rápido cuando hay muchas.
 
+La [fase 10](../fase-10/README.md) usó ese mismo camino para pasarle a Java el jugador y los golpes, y devolverle a Horizon los sonidos. No hizo falta cambiar ninguna otra función del juego.
+
 ## Ya existe un puente de Java
 
 [horizon-java-bridge](https://github.com/iaxivers/horizon-java-bridge) mete Java dentro de Horizon y corre mods de Fabric sin modificarlos. Es la misma idea que la nuestra, con mucho más camino hecho.

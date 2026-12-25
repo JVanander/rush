@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 372" width="720" height="372" role="img" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+<title>La vaca te sigue mientras llevas trigo, y huye si la golpeas</title>
+<rect width="720" height="372" rx="8" fill="#ffffff"/>
+<text x="24.0" y="34.0" fill="#191919" font-size="16" text-anchor="start" font-weight="600">La vaca te sigue mientras llevas trigo, y huye si la golpeas</text>
+<text x="24.0" y="56.0" fill="#666666" font-size="13" text-anchor="start" font-weight="400">Bloques entre la vaca y el jugador. Arriba, lo que hace el jugador en cada momento</text>
+<line x1="60" x2="680" y1="316.0" y2="316.0" stroke="#c2c2c2"/>
+<text x="50.0" y="320.0" fill="#666666" font-size="12" text-anchor="end" font-weight="400">0</text>
+<line x1="60" x2="680" y1="266.0" y2="266.0" stroke="#e7e7e7"/>
+<text x="50.0" y="270.0" fill="#666666" font-size="12" text-anchor="end" font-weight="400">2</text>
+<line x1="60" x2="680" y1="216.0" y2="216.0" stroke="#e7e7e7"/>
+<text x="50.0" y="220.0" fill="#666666" font-size="12" text-anchor="end" font-weight="400">4</text>
+<line x1="60" x2="680" y1="166.0" y2="166.0" stroke="#e7e7e7"/>
+<text x="50.0" y="170.0" fill="#666666" font-size="12" text-anchor="end" font-weight="400">6</text>
+<line x1="60" x2="680" y1="116.0" y2="116.0" stroke="#e7e7e7"/>
+<text x="50.0" y="120.0" fill="#666666" font-size="12" text-anchor="end" font-weight="400">8</text>
+<text x="60.0" y="336.0" fill="#666666" font-size="12" text-anchor="middle" font-weight="400">0</text>
+<text x="184.0" y="336.0" fill="#666666" font-size="12" text-anchor="middle" font-weight="400">4</text>
+<text x="308.0" y="336.0" fill="#666666" font-size="12" text-anchor="middle" font-weight="400">8</text>
+<text x="432.0" y="336.0" fill="#666666" font-size="12" text-anchor="middle" font-weight="400">12</text>
+<text x="556.0" y="336.0" fill="#666666" font-size="12" text-anchor="middle" font-weight="400">16</text>
+<text x="680.0" y="336.0" fill="#666666" font-size="12" text-anchor="middle" font-weight="400">20</text>
+<text x="370.0" y="358.0" fill="#666666" font-size="12" text-anchor="middle" font-weight="400">Segundos</text>
+<line x1="84.8" x2="84.8" y1="80" y2="316" stroke="#c2c2c2" stroke-dasharray="3 4"/>
+<text x="90.8" y="90.0" fill="#191919" font-size="12" text-anchor="start" font-weight="400">saca</text>
+<text x="90.8" y="105.0" fill="#191919" font-size="12" text-anchor="start" font-weight="400">trigo</text>
+<line x1="196.4" x2="196.4" y1="80" y2="316" stroke="#c2c2c2" stroke-dasharray="3 4"/>
+<text x="202.4" y="90.0" fill="#191919" font-size="12" text-anchor="start" font-weight="400">se</text>
+<text x="202.4" y="105.0" fill="#191919" font-size="12" text-anchor="start" font-weight="400">aleja</text>
+<line x1="399.4" x2="399.4" y1="80" y2="316" stroke="#c2c2c2" stroke-dasharray="3 4"/>
+<text x="405.4" y="90.0" fill="#191919" font-size="12" text-anchor="start" font-weight="400">guarda el</text>
+<text x="405.4" y="105.0" fill="#191919" font-size="12" text-anchor="start" font-weight="400">trigo y se va</text>
+<line x1="539.0" x2="539.0" y1="80" y2="316" stroke="#c2c2c2" stroke-dasharray="3 4"/>
+<text x="545.0" y="90.0" fill="#191919" font-size="12" text-anchor="start" font-weight="400">la</text>
+<text x="545.0" y="105.0" fill="#191919" font-size="12" text-anchor="start" font-weight="400">golpea</text>
+<polyline points="60.0,116.0 75.5,128.8 91.0,148.8 106.5,181.5 122.0,215.0 137.5,248.0 153.0,258.0 168.5,258.0 184.0,258.0 199.5,252.2 215.0,231.0 230.5,211.5 246.0,192.5 261.5,173.2 277.0,160.0 292.5,192.2 308.0,225.5 323.5,258.2 339.0,262.0 354.5,262.0 370.0,262.0 385.5,262.0 401.0,262.0 416.5,262.0 432.0,259.5 447.5,210.2 463.0,159.2 478.5,155.8 494.0,155.8 509.5,155.8 525.0,155.8 540.5,244.5 556.0,199.0 571.5,151.0 587.0,222.0 602.5,217.0 618.0,210.8 633.5,210.8 649.0,200.5 664.5,178.8" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+</svg>

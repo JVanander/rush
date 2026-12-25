@@ -33,16 +33,45 @@ pub struct Turno<'a> {
     pub tipo: &'a str,
     pub datos: Prestada,
     pub hora: i64,
-    pub jugador_cerca: bool,
+    /// Si la golpearon desde su turno anterior. El daño ya está descontado de su vida.
+    pub golpe: Option<Golpe>,
     pub mundo: &'a dyn Mundo,
     pub otras: &'a [Otra<'a>],
+    pub jugadores: &'a [Jugador],
+}
+
+pub struct Golpe {
+    /// Como `minecraft:player_attack`.
+    pub tipo: String,
+    pub quien: Option<u32>,
+    /// Lo tocó con sus manos o su arma, y no con una flecha u otra cosa que lanzó.
+    pub con_la_mano: bool,
+    pub desde: V3,
+    /// Turnos de protección que le quedan, y cuánto daño fue.
+    pub inmune: i32,
+    pub cuanto: f32,
+}
+
+#[derive(Clone)]
+pub struct Jugador {
+    pub id: u32,
+    /// Su número único, escrito como lo hace Minecraft.
+    pub quien: String,
+    pub datos: Prestada,
+    /// Lo que espera `JugadorRust.estado()`.
+    pub estado: String,
 }
 
 /// Otra criatura que está cerca.
 pub struct Otra<'a> { pub id: u32, pub tipo: &'a str, pub cria: bool, pub vida: f32, pub posicion: V3, pub velocidad: V3, pub giro: f32 }
 
-/// Cómo quedó la criatura, y a quiénes empujó.
-pub struct Hecho { pub datos: Prestada, pub empujones: Vec<(u32, V3)> }
+/// Cómo quedó la criatura, a quiénes empujó, qué sonó y si algo la hirió.
+pub struct Hecho { pub datos: Prestada, pub empujones: Vec<(u32, V3)>, pub sonidos: Vec<Sonido>, pub herida: Option<Herida> }
+
+pub struct Sonido { pub cual: String, pub categoria: usize, pub donde: V3, pub volumen: f32, pub tono: f32 }
+
+/// Un daño que recibió en su propio turno, como el de una caída.
+pub struct Herida { pub tipo: String, pub inmune: i32, pub cuanto: f32 }
 
 const LUGARES: usize = 4096;
 /// Hasta dónde se le muestran otras criaturas a la vaca. Ninguna de sus metas mira más lejos.
@@ -123,6 +152,7 @@ struct Capa {
     respuestas: Box<Respuestas>,
     hilo: Option<ThreadId>, // el que hace los turnos: Minecraft solo acepta uno
     conocidas: HashMap<u32, Conocida>,
+    estados: HashMap<u32, String>, // de cada jugador, lo último que se le dijo a Java
     guion: Option<Guion>,
     terreno: Option<Terreno>,
     turnos: u64,
@@ -194,7 +224,7 @@ impl Capa {
         let r = env.call_static_method(&c, "poner", "(JJJJJJJ)V", &funciones().map(JValue::Long));
         jvm::revisar(&mut env, r)?;
 
-        let mut capa = Capa { servidor: puente.clone(), puente, vm, respuestas, hilo: None, conocidas: HashMap::new(), guion: None, terreno: None, turnos: 0, tiempos: Vec::new() };
+        let mut capa = Capa { servidor: puente.clone(), puente, vm, respuestas, hilo: None, conocidas: HashMap::new(), estados: HashMap::new(), guion: None, terreno: None, turnos: 0, tiempos: Vec::new() };
         capa.servidor = capa.clase("horizon.prueba.ServidorRust")?;
         capa.llamar(&capa.servidor.clone(), "crear", "()V", &[])?;
         let args = [JValue::Int(LUGARES as i32), JValue::Long(Respuestas::pos_halladas() as i64), JValue::Long(Respuestas::pos(0) as i64),
@@ -247,6 +277,72 @@ impl Capa {
         let args = [JValue::Object(&t), JValue::Int(id as i32), JValue::Int(edad), JValue::Double(p[0]), JValue::Double(p[1]), JValue::Double(p[2])];
         self.llamar(&self.servidor, "llegar", "(Ljava/lang/String;IIDDD)V", &args)?;
         env.delete_local_ref(t)?;
+        self.conocer(id)
+    }
+
+    /// Crea en Java la pareja de un jugador de Horizon.
+    fn entrar(&mut self, j: &Jugador) -> Result<()> {
+        let p = j.datos.posicion;
+        if let Some(g) = &mut self.guion { writeln!(g.archivo, "entra {} {}{}", j.quien, j.id, hex(&p))?; }
+        let env = self.vm.attach_current_thread_permanently()?;
+        let t: JObject = env.new_string(&j.quien)?.into();
+        let args = [JValue::Object(&t), JValue::Int(j.id as i32), JValue::Double(p[0]), JValue::Double(p[1]), JValue::Double(p[2])];
+        self.llamar(&self.servidor, "entrar", "(Ljava/lang/String;IDDD)V", &args)?;
+        env.delete_local_ref(t)?;
+        self.conocer(j.id)
+    }
+
+    /// Cómo está parado y qué lleva. Casi nunca cambia, así que solo se dice cuando es distinto.
+    fn actualizar(&mut self, j: &Jugador) -> Result<()> {
+        if self.estados.get(&j.id) == Some(&j.estado) { return Ok(()); }
+        if let Some(g) = &mut self.guion { writeln!(g.archivo, "jugador {} {}", j.id, j.estado)?; }
+        let env = self.vm.attach_current_thread_permanently()?;
+        let t: JObject = env.new_string(&j.estado)?.into();
+        self.llamar(&self.servidor, "jugador", "(ILjava/lang/String;)V", &[JValue::Int(j.id as i32), JValue::Object(&t)])?;
+        env.delete_local_ref(t)?;
+        self.estados.insert(j.id, j.estado.clone());
+        // Al agacharse cambia de tamaño, y con él su caja.
+        let c = self.conocidas.get_mut(&j.id).unwrap();
+        c.ultima.caja = self.respuestas.ver(c.lugar).caja;
+        Ok(())
+    }
+
+    fn golpear(&mut self, id: u32, g: &Golpe) -> Result<()> {
+        // Java solo conoce a quienes están cerca.
+        let quien = g.quien.filter(|q| self.conocidas.contains_key(q)).map_or(-1, |q| q as i32);
+        if let Some(a) = &mut self.guion {
+            writeln!(a.archivo, "golpe {id} {} {quien} {}{} {}{}", g.tipo, g.con_la_mano as i32, hex(&g.desde), g.inmune, hex(&[g.cuanto as f64]))?;
+        }
+        let env = self.vm.attach_current_thread_permanently()?;
+        let t: JObject = env.new_string(&g.tipo)?.into();
+        let [x, y, z] = g.desde.map(JValue::Double);
+        let args = [JValue::Int(id as i32), JValue::Object(&t), JValue::Int(quien), JValue::Bool(g.con_la_mano as u8), x, y, z, JValue::Int(g.inmune), JValue::Double(g.cuanto as f64)];
+        self.llamar(&self.servidor, "golpe", "(ILjava/lang/String;IZDDDID)V", &args)?;
+        env.delete_local_ref(t)?;
+        Ok(())
+    }
+
+    /// Lo que salió del turno además de los números. Java lo escribe igual que el guion.
+    fn despues(&mut self, id: u32) -> Result<(Vec<Sonido>, Option<Herida>)> {
+        let mut env = self.vm.attach_current_thread_permanently()?;
+        let t = JString::from(self.llamar(&self.servidor, "despues", "(I)Ljava/lang/String;", &[JValue::Int(id as i32)])?.l()?);
+        let texto: String = env.get_string(&t)?.into();
+        env.delete_local_ref(t)?;
+        if let Some(g) = &mut self.guion { write!(g.archivo, "despues {id} {}\n{texto}", texto.lines().count())?; }
+        let (mut sonidos, mut herida) = (Vec::new(), None);
+        for linea in texto.lines() {
+            let t: Vec<&str> = linea.split(' ').collect();
+            let d = |i: usize| u64::from_str_radix(t[i], 16).map(f64::from_bits);
+            match t[0] {
+                "suena" => sonidos.push(Sonido { cual: t[1].into(), categoria: t[2].parse()?, donde: [d(3)?, d(4)?, d(5)?], volumen: d(6)? as f32, tono: d(7)? as f32 }),
+                "hiere" => herida = Some(Herida { tipo: t[1].into(), inmune: t[2].parse()?, cuanto: d(3)? as f32 }),
+                _ => bail!("Java contestó algo que no se entiende: {linea}"),
+            }
+        }
+        Ok((sonidos, herida))
+    }
+
+    fn conocer(&mut self, id: u32) -> Result<()> {
         let nacidas = std::mem::take(&mut self.respuestas.nacidas);
         let &[(lugar, quien)] = nacidas.as_slice() else { bail!("llegaron {} criaturas en vez de una", nacidas.len()) };
         if quien != id { bail!("llegó la criatura {quien} en vez de la {id}"); }
@@ -259,6 +355,7 @@ impl Capa {
         if let Some(g) = &mut self.guion { writeln!(g.archivo, "quita {id}")?; }
         self.llamar(&self.servidor, "quitar", "(I)V", &[JValue::Int(id as i32)])?;
         self.conocidas.remove(&id);
+        self.estados.remove(&id);
         Ok(())
     }
 
@@ -312,7 +409,7 @@ impl Capa {
     fn turno_(&mut self, t: &Turno) -> Result<Hecho> {
         let cambios = self.cambios(t)?;
         // Las que ya no existen en Horizon.
-        let hay: HashSet<u32> = t.otras.iter().map(|o| o.id).chain([t.id]).collect();
+        let hay: HashSet<u32> = t.otras.iter().map(|o| o.id).chain(t.jugadores.iter().map(|j| j.id)).chain([t.id]).collect();
         let mut idas: Vec<u32> = self.conocidas.keys().copied().filter(|id| !hay.contains(id)).collect();
         idas.sort_unstable();
         for id in idas { self.quitar(id)?; }
@@ -332,19 +429,25 @@ impl Capa {
             (l.vida, l.posicion, l.velocidad, l.giros[0]) = (o.vida, p, o.velocidad, o.giro);
             if self.prestar(o.id, l, false)? { movidas.push(self.conocidas[&o.id].lugar as i32); }
         }
+        for j in t.jugadores {
+            let p = j.datos.posicion;
+            if !self.conocidas.contains_key(&j.id) {
+                let lejos: f64 = (0..3).map(|i| (p[i] - aqui[i]).powi(2)).sum();
+                if lejos > VISTA * VISTA { continue; }
+                self.entrar(j)?;
+            }
+            self.actualizar(j)?;
+            if self.prestar(j.id, j.datos, false)? { movidas.push(self.conocidas[&j.id].lugar as i32); }
+        }
         if !self.conocidas.contains_key(&t.id) { self.llegar(t.id, t.tipo, t.datos.crecer, aqui)?; }
         if self.prestar(t.id, t.datos, true)? { movidas.push(self.conocidas[&t.id].lugar as i32); }
+        if let Some(g) = &t.golpe { self.golpear(t.id, g)?; }
 
         // El turno.
         let (cuantas, lugar) = (movidas.len() as i32, self.conocidas[&t.id].lugar);
         let bloques = cambios.len() as i32 / 5;
         movidas.extend(cambios);
         movidas.push(lugar as i32);
-        // En Minecraft, un animal solo pasea si tiene un jugador cerca. Los jugadores los ve Horizon.
-        if t.jugador_cerca {
-            if let Some(g) = &mut self.guion { writeln!(g.archivo, "acompaña {}", t.id)?; }
-            self.llamar(&self.servidor, "acompañar", "(I)V", &[JValue::Int(t.id as i32)])?;
-        }
         self.respuestas.numeros(Respuestas::pos_lista(), &movidas);
         if let Some(g) = &mut self.guion { writeln!(g.archivo, "hora {}\ntick {}", t.hora, t.id)?; }
         let args = [JValue::Long(Respuestas::pos_lista() as i64), JValue::Int(cuantas), JValue::Int(bloques), JValue::Int(1), JValue::Long(t.hora)];
@@ -366,8 +469,10 @@ impl Capa {
         empujadas.sort_unstable_by_key(|e| e.0);
 
         let p = self.respuestas.ver(lugar);
-        if let Some(g) = &mut self.guion { writeln!(g.archivo, "criatura {}{}", t.id, hex(&datos(&p, p.posicion)))?; g.archivo.flush()?; }
-        Ok(Hecho { datos: p, empujones: empujadas.into_iter().map(|(_, id, v)| (id, v)).collect() })
+        if let Some(g) = &mut self.guion { writeln!(g.archivo, "criatura {}{}", t.id, hex(&datos(&p, p.posicion)))?; }
+        let (sonidos, herida) = self.despues(t.id)?;
+        if let Some(g) = &mut self.guion { g.archivo.flush()?; }
+        Ok(Hecho { datos: p, sonidos, herida, empujones: empujadas.into_iter().map(|(_, id, v)| (id, v)).collect() })
     }
 
     /// Los bloques que cambió Horizon desde el turno anterior: dónde, cuál había y cuál hay.

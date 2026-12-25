@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# Lo mismo que en la fase 8, pero en el Horizon oficial, sin cambiarle nada: la capa
-# va como mod nativo. Al final el árbitro compara la vaca con Minecraft puro.
-#   --mod     con el mod de prueba (la vaca huye de los zombis) y un zombi al lado
+# Abre un mundo en Horizon con la capa puesta, y deja que Java mueva a una vaca.
+# Al final el árbitro compara todo con Minecraft puro.
+#   --jugador un jugador le muestra trigo, se aleja, lo guarda y la golpea
+#   --campo   lo mismo, con el mod de prueba de las amapolas
+#   --mod     con otro mod de prueba (la vaca huye de los zombis) y un zombi al lado
 #   --zombi   con el zombi, pero sin el mod
 #   --medir   50 vacas, y solo mira cuánto tarda el tick
 #   --rust    lo mismo, pero el turno lo hace Horizon
 #   --sin     lo mismo, con nuestro mod dormido: el costo normal de Horizon
 #   --vacas N cuántas vacas al medir (50)
-#   --ticks N cuánto dura la comparación (3000)
+#   --ticks N cuánto dura la comparación (3000; con jugador, 600)
 #   --semilla N qué mundo (8)
 # Con RUSH_JUNTAS=1 delante, todas las vacas se mueven antes que las demás criaturas.
 set -euo pipefail
@@ -15,13 +17,14 @@ cd "$(dirname "$0")"
 : "${MINECRAFT_DIR:=$PWD/../local/minecraft}"; : "${MC_VERSION:=26.4.1}"
 export MINECRAFT_DIR MC_VERSION
 source ../fase-2/rutas.sh
-MOD=""; ZOMBI=""; MEDIR=""; RUST=""; SIN=""; TICKS=3000; SEMILLA=8; VACAS=50; ESPERA=25
+MOD=""; ZOMBI=""; JUGADOR=""; CAMPO=""; COMIDA=wheat; MEDIR=""; RUST=""; SIN=""; TICKS=""; SEMILLA=8; VACAS=50; ESPERA=25
 while [ $# -gt 0 ]; do
   case "$1" in
-    --mod) MOD=1; ZOMBI=1 ;; --zombi) ZOMBI=1 ;; --medir) MEDIR=1 ;; --rust) RUST=1; MEDIR=1 ;; --sin) SIN=1; RUST=1; MEDIR=1 ;; --ticks) TICKS=$2; shift ;; --vacas) VACAS=$2; shift ;; --semilla) SEMILLA=$2; shift ;;
+    --mod) MOD=1; ZOMBI=1 ;; --zombi) ZOMBI=1 ;; --jugador) JUGADOR=1 ;; --campo) JUGADOR=1; CAMPO=1; COMIDA=poppy ;; --medir) MEDIR=1 ;; --rust) RUST=1; MEDIR=1 ;; --sin) SIN=1; RUST=1; MEDIR=1 ;; --ticks) TICKS=$2; shift ;; --vacas) VACAS=$2; shift ;; --semilla) SEMILLA=$2; shift ;;
     *) echo "opción desconocida: $1"; exit 1 ;;
   esac; shift
 done
+: "${TICKS:=${JUGADOR:+600}}"; : "${TICKS:=3000}"
 export JAVA_HOME="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")}"
 H=$PWD/../local/horizon
 CTL=$H/target/fast/horizon-ctl
@@ -29,7 +32,7 @@ JUEGO_DIR=$(readlink -f build/juego) || { echo "Primero corre build.sh"; exit 1;
 RECURSOS=$H/.local/horizon-client/$MC_VERSION
 T=$(mktemp -d)      # todo lo que escriba el juego queda aquí y se borra al salir
 mkdir -p build
-CASO=${ZOMBI:+-zombi}${MOD:+-mod}${MEDIR:+-medir}${RUST:+-rust}-$SEMILLA
+CASO=${ZOMBI:+-zombi}${JUGADOR:+-jugador}${CAMPO:+-campo}${MOD:+-mod}${MEDIR:+-medir}${RUST:+-rust}-$SEMILLA
 SALIDA=$PWD/build/salida$CASO.txt; GUION=$T/guion.txt
 ctl() { "$CTL" --socket "$T/s.sock" "$@"; }
 cerrar() { ctl quit >/dev/null 2>&1 || true; [ -z "${JUEGO:-}" ] || wait "$JUEGO" 2>/dev/null || true; rm -rf "$T"; }
@@ -45,6 +48,7 @@ if [ -z "$RUST" ]; then
   export RUSH_MINECRAFT=$MC_JAR RUSH_ESPERA=$T/ya
   [ -n "$MEDIR" ] || export RUSH_GUION=$GUION
   [ -z "$MOD" ] || export RUSH_MOD="$RUSH_BUILD/mod-granja.jar;granja.mixins.json"
+  [ -z "$CAMPO" ] || export RUSH_MOD="$PWD/build/mod-campo.jar;campo.mixins.json"
 fi
 LD_LIBRARY_PATH="$JAVA_HOME/lib/server" "$JUEGO_DIR/horizon-client" --headless --control-socket "$T/s.sock" --resources "$RECURSOS" --game-dir "$T/juego" > "$SALIDA" 2>&1 &
 JUEGO=$!
@@ -57,7 +61,14 @@ ctl command "time set midnight" >/dev/null
 # Java arranca en segundo plano. Hasta que esté listo, las vacas las mueve Horizon.
 [ -n "$RUST" ] || for _ in $(seq 200); do grep -aqE 'Java (está listo|no arrancó)' "$SALIDA" && break; sleep 0.3; done
 [ -z "$ZOMBI" ] || ctl summon zombie >/dev/null
-touch "$T/ya"; ctl summon cow >/dev/null
+DONDE=""
+if [ -n "$JUGADOR" ]; then # una plataforma de pasto en el aire, para que se vea claro quién sigue a quién
+  ctl tp 0.5 201 -14 >/dev/null; sleep 1
+  ctl command "fill -20 200 -20 20 200 30 grass_block" >/dev/null; ctl tp 0.5 201 -10 >/dev/null; sleep 1
+  DONDE="0.5 201 -18"
+fi
+touch "$T/ya"
+VACA=$(ctl summon cow $DONDE | grep -oE '"id": ?[0-9]+' | grep -oE '[0-9]+' | head -1)
 # Con el reloj acelerado. El guion se escribe entero en cada turno, así que basta con contar.
 hechos() { grep -c '^tick' "$GUION" 2>/dev/null || true; }
 if [ -n "$MEDIR" ]; then
@@ -67,15 +78,31 @@ if [ -n "$MEDIR" ]; then
   grep -a '\[rush\]' "$SALIDA" | tail -2; exit 0
 fi
 until [ "$(hechos)" -gt 0 ] 2>/dev/null; do kill -0 $JUEGO; sleep 0.3; done
+# Un jugador de verdad, a velocidad normal: le muestra comida, se aleja, la guarda y golpea a la vaca.
+if [ -n "$JUGADOR" ]; then
+  ctl give $COMIDA 1 >/dev/null; sleep 0.5; ctl select $COMIDA >/dev/null; sleep 3
+  ctl look-at 0.5 201 60 >/dev/null; ctl move forward 2.5 >/dev/null; sleep 4
+  ctl select 9 >/dev/null; sleep 1
+  ctl move forward 1 >/dev/null; sleep 2
+  # Se acerca a dos bloques de donde haya quedado la vaca, y la golpea.
+  ctl tp $(ctl entities 40 cow | grep -oE '"(pos|position)": ?\[[^]]+' | head -1 | grep -oE '[-0-9.]+' | awk 'NR==1{x=$1} NR==3{print x, 201, $1+2}') >/dev/null; sleep 0.3
+  ctl attack "$VACA" >/dev/null; sleep 4
+  ctl command "tp @e[type=cow,limit=1,sort=nearest] ~ ~7 ~" >/dev/null; sleep 2 # una caída que duele
+fi
 ctl command "tick sprint $TICKS" >/dev/null
 for _ in $(seq 150); do
   if [ "$(hechos)" -ge "$TICKS" ] || grep -aqE 'el guion termina|error en el turno' "$SALIDA"; then break; fi
   sleep 0.4
 done
 cp "$GUION" build/guion$CASO.txt
+if [ -n "$JUGADOR" ]; then # una caída que mata: el botín lo pone Horizon
+  ctl command "tick sprint stop" >/dev/null; ctl command "tp @e[type=cow,limit=1,sort=nearest] ~ 240 ~" >/dev/null; ctl tp 0.5 201 -4 >/dev/null; sleep 4
+  echo "después de una caída mortal, la vaca $(ctl entities 60 cow | grep -qE "\"id\": ?$VACA\b" && echo "sigue ahí" || echo "ya no está"), y en el suelo hay: $(ctl entities 40 item | grep -oE '"(item|stack)": ?"[^"]+"' | tr '\n' ' ')"
+fi
 ctl quit >/dev/null 2>&1 || true
 grep -a '\[rush\]' "$SALIDA" || true
 python3 -I ../fase-8/resumen.py build/guion$CASO.txt
 B=../fase-7/build; JARS="$MC_JAR;$B/prueba.jar"; MIXINS=azar.mixins.json
+[ -z "$CAMPO" ] || { JARS="$JARS;build/mod-campo.jar"; MIXINS="$MIXINS;campo.mixins.json"; }
 [ -z "$MOD" ] || { JARS="$JARS;$B/mod-granja.jar"; MIXINS="$MIXINS;granja.mixins.json"; }
 CARPETA_MUNDO=$T/mundo2 "$JAVA_HOME/bin/java" -XX:+UseSerialGC -cp "$(cat $B/classpath.txt):$B/prueba.jar" horizon.prueba.Arbitro "$JARS" "$MIXINS" build/guion$CASO.txt 2>&1 | grep -vE '^WARNING|/INFO\]: (Loaded|Villager)'

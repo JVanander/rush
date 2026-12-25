@@ -1,6 +1,8 @@
 package horizon.prueba;
 
 import horizon.juego.ChunksPropios;
+import horizon.juego.JugadorRust;
+import horizon.juego.ListaJugadores;
 import horizon.juego.NivelServidor;
 import horizon.juego.ServidorVacio;
 import net.minecraft.SharedConstants;
@@ -13,8 +15,10 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.phys.Vec3;
 
 import java.nio.file.Path;
+import java.util.UUID;
 
 /** Lo que hacen igual la corrida con Rust y la de Minecraft puro. */
 public final class Escena {
@@ -58,6 +62,26 @@ public final class Escena {
 
     /** Lo que hace Mob.checkDespawn cuando hay un jugador a menos de 32 bloques. */
     static void acompañar(NivelServidor n, int id) { ((LivingEntity) n.getEntity(id)).setNoActionTime(0); }
+
+    /** Un jugador que ya está jugando en Rust (fase 10). */
+    static void entrar(NivelServidor n, String quien, int id, double x, double y, double z) {
+        sembrar(n, -2, id);
+        JugadorRust j = new JugadorRust(n, UUID.fromString(quien));
+        j.setId(id);
+        j.snapTo(x, y, z, 0, 0);
+        n.addNewPlayer(j);
+    }
+
+    static void jugador(NivelServidor n, int id, String estado) { ((JugadorRust) n.getEntity(id)).estado(estado); }
+
+    static void golpe(NivelServidor n, int id, String tipo, int quien, boolean conLaMano, double x, double y, double z, int inmune, double cuanto) {
+        n.golpe((LivingEntity) n.getEntity(id), Identifier.parse(tipo), quien < 0 ? null : n.getEntity(quien), conLaMano, new Vec3(x, y, z), inmune, (float) cuanto);
+    }
+
+    /** Lo que salió del turno de una criatura, además de sus números: sus sonidos y si algo la hirió. */
+    static String despues(NivelServidor n, Entity e) {
+        return ((ListaJugadores) n.getServer().getPlayerList()).sacarSonidos() + (e instanceof LivingEntity v ? n.herida(v) : "");
+    }
 
     static void turno(NivelServidor n, Entity e, long tick) {
         sembrar(n, tick, e.getId());

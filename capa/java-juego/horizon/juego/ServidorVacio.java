@@ -1,14 +1,9 @@
 package horizon.juego;
 
-import net.minecraft.core.LayeredRegistryAccess;
 import net.minecraft.gametest.framework.GameTestServer;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.notifications.EmptyNotificationService;
-import net.minecraft.server.notifications.NotificationService;
 import net.minecraft.server.packs.repository.ServerPacksSource;
-import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.level.storage.LevelStorageSource;
-import net.minecraft.world.level.storage.PlayerDataStorage;
 
 import java.nio.file.Path;
 import java.util.Optional;
@@ -29,11 +24,7 @@ public final class ServidorVacio {
         MinecraftServer s = GameTestServer.create(Thread.currentThread(), acceso,
                 ServerPacksSource.createPackRepository(acceso), Optional.empty(), false, 0);
         // Los mismos dos primeros pasos de GameTestServer.initServer(). El siguiente crearía los mundos.
-        var lista = Class.forName("net.minecraft.gametest.framework.GameTestServer$1", true, ServidorVacio.class.getClassLoader())
-                .getDeclaredConstructor(GameTestServer.class, MinecraftServer.class, LayeredRegistryAccess.class, PlayerDataStorage.class, NotificationService.class);
-        lista.setAccessible(true);
-        Object datos = Interno.leer(MinecraftServer.class, "playerDataStorage", s);
-        s.setPlayerList((PlayerList) lista.newInstance(s, s, s.registries(), datos, new EmptyNotificationService()));
+        s.setPlayerList(new ListaJugadores(s, s.registries(), Interno.leer(MinecraftServer.class, "playerDataStorage", s)));
         return s;
     }
 }

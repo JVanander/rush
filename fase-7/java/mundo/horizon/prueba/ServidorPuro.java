@@ -77,10 +77,21 @@ public final class ServidorPuro {
                     }
                     case "listo" -> { terrenoListo(terreno); terreno = null; }
                     case "nace" -> Escena.nacer(nivel, t.nextToken(), entero(t), decimal(t), decimal(t), decimal(t));
-                    // Las cuatro siguientes solo las usa la fase 8.
+                    // Lo que sigue solo lo usa Horizon, desde la fase 8.
                     case "llega" -> Escena.llegar(nivel, t.nextToken(), entero(t), entero(t), decimal(t), decimal(t), decimal(t));
                     case "presta" -> prestar(nivel.getEntity(entero(t)), t);
                     case "acompaña" -> Escena.acompañar(nivel, entero(t));
+                    case "entra" -> Escena.entrar(nivel, t.nextToken(), entero(t), decimal(t), decimal(t), decimal(t));
+                    case "jugador" -> Escena.jugador(nivel, entero(t), t.nextToken("").strip());
+                    case "golpe" -> Escena.golpe(nivel, entero(t), t.nextToken(), entero(t), entero(t) == 1, decimal(t), decimal(t), decimal(t), entero(t), decimal(t));
+                    // Cuántas líneas siguen: los sonidos del turno, y si algo la hirió.
+                    case "despues" -> {
+                        String debe = Escena.despues(nivel, nivel.getEntity(entero(t)));
+                        StringBuilder hay = new StringBuilder();
+                        for (int i = entero(t); i > 0; i--) hay.append(r.readLine()).append('\n');
+                        if (!debe.contentEquals(hay)) throw new IllegalStateException("tick " + tick + "\n  Minecraft: " + debe + "\n  con Rust:  " + hay);
+                        comparados += debe.lines().count();
+                    }
                     case "hora" -> tick = entero(t) - 1;
                     case "quita" -> nivel.getEntity(entero(t)).discard();
                     case "muda" -> nivel.getEntity(entero(t)).setPos(decimal(t), decimal(t), decimal(t));

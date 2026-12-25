@@ -112,9 +112,9 @@ El juego corre sin pantalla y con sus datos en una carpeta temporal, así que no
 ## Lo que todavía no cubre
 
 - **Las demás especies.** Solo hay vacas. La fase 7 probó las 92, pero cada una tiene datos propios que hay que pasar entre Horizon y Java.
-- **El jugador.** Java solo sabe si hay uno cerca. La vaca no lo mira ni lo sigue si lleva trigo.
-- **Los golpes.** Si la golpeas, Horizon le quita vida y la empuja, pero Java no sabe quién fue y la vaca no huye.
-- **Lo que hace la vaca hacia afuera:** sus sonidos se pierden, y si Java cambia un bloque, no se aplica.
+- **El jugador.** Java solo sabe si hay uno cerca. La vaca no lo mira ni lo sigue si lleva trigo. *(Resuelto en la [fase 10](../fase-10/README.md).)*
+- **Los golpes.** Si la golpeas, Horizon le quita vida y la empuja, pero Java no sabe quién fue y la vaca no huye. *(Resuelto en la fase 10.)*
+- **Lo que hace la vaca hacia afuera:** sus sonidos se pierden *(resuelto en la fase 10)*, y si Java cambia un bloque, no se aplica.
 - **De las otras criaturas**, Java solo recibe lo básico: qué son, dónde están, su vida y su velocidad.
 - **La luz**, que en Java sigue siendo siempre la de pleno día.
 - **Los bloques lejanos.** Java se entera de los cambios a menos de 40 bloques de donde estaba la primera vaca. Más lejos puede recordar un camino que ya no existe.

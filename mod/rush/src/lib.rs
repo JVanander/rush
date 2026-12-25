@@ -7,7 +7,7 @@ mod criaturas;
 mod jvm;
 mod zonas;
 
-pub use capa::{Hecho, Mundo, Otra, Turno, cronometro, encendido, solo_medir, turno};
+pub use capa::{Golpe, Hecho, Herida, Jugador, Mundo, Otra, Sonido, Turno, cronometro, encendido, solo_medir, turno};
 pub use criaturas::{Prestada, V3};
 
 #[derive(Default)]

@@ -87,7 +87,7 @@ impl<'a> Java<'a> {
         Ok(cambios)
     }
     /// Crea una criatura con el código de Minecraft. Puede traer compañía: a veces un zombi nace montado en una gallina.
-    fn nacer(&mut self, m: &mut Mundo, tipo: &str, semilla: i32, p: V3) -> Result<u32> {
+    fn nacer(&mut self, m: &mut Mundo, tipo: &str, semilla: i32, p: V3) -> Result<Option<u32>> {
         let i = m.criaturas.len();
         let t: JObject = self.env.new_string(tipo)?.into();
         let args = [JValue::Object(&t), JValue::Int(semilla), JValue::Double(p[0]), JValue::Double(p[1]), JValue::Double(p[2])];
@@ -95,7 +95,8 @@ impl<'a> Java<'a> {
         respondiendo(m, || self.llamar("ServidorRust", "nacer", "(Ljava/lang/String;IDDD)V", &args))?;
         m.recoger();
         self.env.delete_local_ref(t)?;
-        Ok(m.criaturas[i..].last().context("no nació nada")?.id)
+        // Minecraft rechaza a una criatura si ya hay otra con su mismo número único. Pasa muy de vez en cuando.
+        Ok(m.criaturas.get(i..).and_then(|n| n.last()).map(|c| c.id))
     }
     fn quitar(&mut self, m: &mut Mundo, id: u32) -> Result<()> {
         m.prestar();
@@ -259,7 +260,7 @@ impl Prueba<'_> {
         v[d.tirar(v.len())]
     }
 
-    fn nacer(&mut self, tipo: &str, p: V3) -> Result<u32> {
+    fn nacer(&mut self, tipo: &str, p: V3) -> Result<Option<u32>> {
         self.semilla += 1;
         writeln!(self.g, "nace {tipo} {}{}", self.semilla, hex(&p))?;
         self.j.nacer(&mut self.m, tipo, self.semilla, p)
@@ -285,9 +286,9 @@ impl Prueba<'_> {
 /// Una escena corta que se entiende a simple vista: un zombi entre un aldeano y una vaca.
 fn ejemplo(p: &mut Prueba, con_mods: bool) -> Result<()> {
     let en = |x: f64, z: f64| [EJEMPLO as f64 + x, SUELO as f64 + 1.0, z];
-    let zombi = p.nacer("minecraft:zombie", en(0.5, 0.5))?;
-    let aldeano = p.nacer("minecraft:villager", en(-5.5, 0.5))?;
-    let vaca = p.nacer("minecraft:cow", en(4.5, 0.5))?;
+    let zombi = p.nacer("minecraft:zombie", en(0.5, 0.5))?.context("no nació nada")?;
+    let aldeano = p.nacer("minecraft:villager", en(-5.5, 0.5))?.context("no nació nada")?;
+    let vaca = p.nacer("minecraft:cow", en(4.5, 0.5))?.context("no nació nada")?;
     println!("Ejemplo: de día, un zombi con un aldeano a un lado y una vaca al otro.");
     println!("  tick | vida del zombi | ¿arde? | vida del aldeano | a qué distancia | distancia a la vaca");
     let (mut curas, mut antes, mut aldeano_vida) = (0, 20.0, 20.0);

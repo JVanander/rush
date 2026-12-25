@@ -50,6 +50,14 @@ public final class ServidorRust {
 
     public static void llegar(String tipo, int id, int edad, double x, double y, double z) { Escena.llegar(nivel, tipo, id, edad, x, y, z); }
 
+    public static void entrar(String quien, int id, double x, double y, double z) { Escena.entrar(nivel, quien, id, x, y, z); }
+    public static void jugador(int id, String estado) { Escena.jugador(nivel, id, estado); }
+    public static void golpe(int id, String tipo, int quien, boolean conLaMano, double x, double y, double z, int inmune, double cuanto) {
+        Escena.golpe(nivel, id, tipo, quien, conLaMano, x, y, z, inmune, cuanto);
+    }
+    /** Se llama justo después del turno de esa criatura. */
+    public static String despues(int id) { return Escena.despues(nivel, nivel.getEntity(id)); }
+
     /** Hay un jugador cerca, aunque Java no lo vea (fase 8). */
     public static void acompañar(int id) { Escena.acompañar(nivel, id); }
 

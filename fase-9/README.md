@@ -8,6 +8,8 @@
 
 **Todavía no es algo para jugar.** Sigue funcionando solo con vacas, y la [lista de lo que falta](#lo-que-todavía-no-cubre) es casi la de la fase 8.
 
+> **Después de esta fase:** la vaca ya ve al jugador, siente los golpes y suena. Está en la [fase 10](../fase-10/README.md). El código vive ahora en [`mod/`](../mod/), donde sigue creciendo.
+
 Si es lo primero que lees del proyecto, empieza por [Cómo funciona](../docs/como-funciona.md). Las palabras técnicas están en el [glosario](../docs/glosario.md).
 
 ## Hay dos mods, y no son lo mismo
@@ -106,6 +108,7 @@ Cada caso se midió una vez, a la velocidad normal del juego, en un Ryzen 7 4700
 Necesitas lo mismo que en la [fase 8](../fase-8/README.md#cómo-correrlo), y haber corrido antes su `build.sh`.
 
 ```bash
+cd mod
 export MINECRAFT_DIR=/ruta/a/.minecraft
 bash build.sh        # la primera vez descarga unos 350 MB, más un compilador de Rust
 bash run.sh --mod    # con el zombi y el mod de Java
@@ -126,7 +129,7 @@ Todo queda en `local/`, una carpeta que nunca se sube aquí. Si ya usas Horizon,
 
 ## Lo que todavía no cubre
 
-De la [lista de la fase 8](../fase-8/README.md#lo-que-todavía-no-cubre) sigue faltando todo: las demás especies, el jugador, los golpes, los sonidos y los cambios de bloques. Además:
+De la [lista de la fase 8](../fase-8/README.md#lo-que-todavía-no-cubre) seguía faltando todo: las demás especies, el jugador, los golpes, los sonidos y los cambios de bloques. La [fase 10](../fase-10/README.md) resolvió el jugador, los golpes y los sonidos. Además:
 
 - **Una sola versión de Horizon.** Un mod nativo se compila para una versión exacta. Para otra hay que cambiar tres líneas de `horizon-mod.toml` y volver a compilar, si la función del aviso sigue igual.
 - **Un solo mundo por partida.** Si cierras un mundo y abres otro, la capa se apaga y las vacas vuelven a Horizon.
@@ -135,13 +138,15 @@ De la [lista de la fase 8](../fase-8/README.md#lo-que-todavía-no-cubre) sigue f
 
 ## Qué hace cada archivo
 
+Todos están en la carpeta [`mod/`](../mod/):
+
 | Archivo | Papel |
 |---|---|
-| `mod/horizon-mod.toml` | La ficha del mod: para qué versión es y qué función cambia |
-| `mod/src/lib.rs` | Pide los avisos y manda arrancar Java |
-| `mod/src/mixins/turno.rs` | Lo que se agrega a la función del aviso |
-| `mod/src/enlace.rs` | Traduce entre los tipos de Horizon y datos sencillos |
-| `mod/src/capa.rs` | El turno de la vaca en Java. **Es la pieza principal** |
+| `rush/horizon-mod.toml` | La ficha del mod: para qué versión es y qué función cambia |
+| `rush/src/lib.rs` | Pide los avisos y manda arrancar Java |
+| `rush/src/mixins/turno.rs` | Lo que se agrega a la función del aviso |
+| `rush/src/enlace.rs` | Traduce entre los tipos de Horizon y datos sencillos |
+| `rush/src/capa.rs` | El turno de la vaca en Java. **Es la pieza principal** |
 | `build.sh` | Descarga el lanzador de Horizon, reúne el mod y lo compila |
 | `lanzador.sh` | Ejecuta ese lanzador con sus datos aparte |
 | `run.sh` | Abre un mundo, pone la vaca y llama al árbitro |

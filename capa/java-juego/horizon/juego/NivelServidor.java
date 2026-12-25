@@ -2,10 +2,16 @@ package horizon.juego;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -13,6 +19,7 @@ import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.entity.PersistentEntitySectionManager;
 import net.minecraft.world.level.entity.Visibility;
 import net.minecraft.world.level.storage.LevelStorageSource;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Map;
 
@@ -67,6 +74,35 @@ public final class NivelServidor extends NivelBase {
             e.stopRiding();
         }
         guardEntityTick(this::tickNonPassenger, e);
+    }
+
+    /**
+     * Rust golpeó a una criatura y ya calculó el daño. Aquí queda anotado lo que
+     * recuerda Minecraft de un golpe (el final de LivingEntity.hurtServer), que es
+     * lo que miran después las criaturas y los mods: con qué fue y quién lo hizo.
+     */
+    public void golpe(LivingEntity v, Identifier tipo, Entity quien, boolean conLaMano, Vec3 desde, int inmune, float cuanto) {
+        var tipos = registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE);
+        var t = tipos.get(ResourceKey.create(Registries.DAMAGE_TYPE, tipo)).orElseGet(() -> tipos.getOrThrow(DamageTypes.GENERIC));
+        DamageSource d = quien == null ? new DamageSource(t, desde) : new DamageSource(t, conLaMano ? quien : null, quien);
+        v.setNoActionTime(0);
+        if (v instanceof Animal a) a.resetLove();
+        Interno.poner(LivingEntity.class, "lastHurt", v, cuanto);
+        Interno.poner(LivingEntity.class, "damageCooldownTime", v, inmune);
+        Interno.llamar(LivingEntity.class, "resolveMobResponsibleForDamage", v, DamageSource.class, d);
+        Interno.llamar(LivingEntity.class, "resolvePlayerResponsibleForDamage", v, DamageSource.class, d);
+        if (v instanceof Mob m) m.ambientSoundTime = -m.getAmbientSoundInterval(); // el quejido ya sonó
+        Interno.poner(LivingEntity.class, "lastDamageSource", v, d);
+        Interno.poner(LivingEntity.class, "lastDamageStamp", v, getGameTime());
+    }
+
+    /** Si algo la hirió en su propio turno, como una caída: con qué, cuánto le dura la protección y cuánto fue. */
+    public String herida(LivingEntity v) {
+        DamageSource d = v.getLastDamageSource(0);
+        if (d == null) return "";
+        float cuanto = Interno.leer(LivingEntity.class, "lastHurt", v);
+        return "hiere " + d.typeHolder().getRegisteredName() + ' ' + Interno.<Integer>leer(LivingEntity.class, "damageCooldownTime", v)
+                + ' ' + Long.toHexString(Double.doubleToLongBits(cuanto)) + '\n';
     }
 
     /**

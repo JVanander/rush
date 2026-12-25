@@ -23,6 +23,12 @@ VIDA_SIN_MOD = [6.0] * 9
 VACA_CON_MOD = [4.0, 5.0, 6.9, 12.1, 16.4, 18.5, 18.9]
 VACA_SIN_MOD = [4.0, 4.0, 5.9, 7.8, 9.9, 12.1, 12.9]
 
+# fase-10: mod/run.sh --jugador, distancia entre la vaca y el jugador cada 10 ticks, hasta antes de la caída
+TRIGO = [8.0, 7.49, 6.69, 5.38, 4.04, 2.72, 2.32, 2.32, 2.32, 2.55, 3.4, 4.18, 4.94, 5.71, 6.24, 4.95, 3.62, 2.31, 2.16, 2.16, 2.16, 2.16, 2.16,
+         2.16, 2.26, 4.23, 6.27, 6.41, 6.41, 6.41, 6.41, 2.86, 4.68, 6.6, 3.76, 3.96, 4.21, 4.21, 4.62, 5.49]
+# Los momentos, en ticks: qué hace el jugador
+TRIGO_PASOS = [(16, "saca", "trigo"), (88, "se", "aleja"), (219, "guarda el", "trigo y se va"), (309, "la", "golpea")]
+
 # fase-3: lo escribe fase-3/medir.sh
 FASE3 = {p["pack"]: p for p in json.loads((AQUI / "../../fase-3/resultados.json").read_text())["packs"]}
 C = FASE3["Create+"]
@@ -138,6 +144,27 @@ def lineas(titulo, subtitulo, ejex, series, maxx, maxy, pasox, pasoy, t):
     return lienzo(720, 346, titulo, subtitulo, t, p)
 
 
+def trigo(t):
+    x0, y0, w, h = 60, 316, 620, 200
+    px = lambda tick: x0 + w * tick / 400
+    py = lambda v: y0 - h * v / 8
+    p = []
+    for v in range(0, 9, 2):
+        p.append(f'<line x1="{x0}" x2="{x0 + w}" y1="{py(v):.1f}" y2="{py(v):.1f}" stroke="{t["eje" if v == 0 else "reja"]}"/>')
+        p.append(texto(x0 - 10, py(v) + 4, v, t["suave"], 12, "end"))
+    for seg in range(0, 21, 4):
+        p.append(texto(px(seg * 20), y0 + 20, seg, t["suave"], 12, "middle"))
+    p.append(texto(x0 + w / 2, y0 + 42, "Segundos", t["suave"], 12, "middle"))
+    for tick, uno, dos in TRIGO_PASOS:
+        p.append(f'<line x1="{px(tick):.1f}" x2="{px(tick):.1f}" y1="80" y2="{y0}" stroke="{t["eje"]}" stroke-dasharray="3 4"/>')
+        p.append(texto(px(tick) + 6, 90, uno, t["tinta"], 12))
+        p.append(texto(px(tick) + 6, 105, dos, t["tinta"], 12))
+    pts = " ".join(f"{px(10 * i):.1f},{py(v):.1f}" for i, v in enumerate(TRIGO))
+    p.append(f'<polyline points="{pts}" fill="none" stroke="{t["azul"]}" stroke-width="2" stroke-linejoin="round"/>')
+    return lienzo(720, 372, "La vaca te sigue mientras llevas trigo, y huye si la golpeas",
+                  "Bloques entre la vaca y el jugador. Arriba, lo que hace el jugador en cada momento", t, p)
+
+
 def crecimiento(t):
     return lineas("Cada mod nuevo pide menos campos nuevos que el anterior",
                   "Campos distintos de Minecraft que usan los Mixins, según cuántos mods haya",
@@ -163,6 +190,7 @@ def vaca(t):
 for tema, t in TEMAS.items():
     (AQUI / f"fase-2-vida-{tema}.svg").write_text(vida(t), encoding="utf-8")
     (AQUI / f"fase-7-vaca-{tema}.svg").write_text(vaca(t), encoding="utf-8")
+    (AQUI / f"fase-10-trigo-{tema}.svg").write_text(trigo(t), encoding="utf-8")
     (AQUI / f"fase-3-crecimiento-{tema}.svg").write_text(crecimiento(t), encoding="utf-8")
     (AQUI / f"fase-3-cobertura-{tema}.svg").write_text(cobertura(t), encoding="utf-8")
     for archivo, titulo, sub, datos in BARRAS:
