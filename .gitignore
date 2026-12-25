@@ -9,6 +9,7 @@ build/
 *.mrpack
 *.hmod
 *.hnmod
+*.zip
 /local/
 
 # Editor y sistema
