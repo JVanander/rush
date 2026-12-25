@@ -6,14 +6,17 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentInitializers;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.level.storage.TagValueInput;
 
 /**
  * Un barril, una tolva debajo y otro barril abajo, con las clases de Minecraft.
@@ -101,6 +104,23 @@ public final class Escena {
         return s.getCount();
     }
 
+    /** Guarda el barril de abajo como lo haría Minecraft en el disco. */
+    public static Object guardar(Object escena) {
+        return ((Escena) escena).abajo.saveWithoutMetadata(MundoPrueba.registros);
+    }
+
+    /** Carga esos datos en el mismo barril, con el código de Minecraft, que cambia su lista por otra. */
+    public static void cargar(Object escena, Object datos) {
+        ((Escena) escena).abajo.loadWithComponents(
+                TagValueInput.create(ProblemReporter.DISCARDING, MundoPrueba.registros, (CompoundTag) datos));
+    }
+
+    public static void vaciarAbajo(Object escena) { ((Escena) escena).abajo.clearContent(); }
+
+    public static void retirar(Object escena) throws IllegalAccessException {
+        InventarioRust.desenlazar(((Escena) escena).abajo);
+    }
+
     /** Para medir: recorre el barril de arriba sumando cantidades. */
     public static long sumar(Object escena, int rondas) {
         Container c = ((Escena) escena).arriba;
@@ -121,13 +141,46 @@ public final class Escena {
         for (int i = 0; i < 120; i++) { tick(e); sb.append(describir(e)).append('\n'); }
         System.err.println("HISTORIA " + Integer.toHexString(sb.toString().hashCode()) + " " + describir(e));
         llenar(e);
-        double[] ns = new double[7];
-        for (int v = 0; v < 13; v++) {
-            long t = System.nanoTime();
-            sumar(e, 50_000);
-            if (v >= 6) ns[v - 6] = (System.nanoTime() - t) / (27 * 50_000.0);
+        // En una partida real también hay inventarios cuya lista es de otra clase (NonNullList.create).
+        Object otra = crear(0);
+        llenar(otra);
+        usarArrayList(otra);
+        System.err.printf("medición: Minecraft puro %.1f ns%n", medir(e, otra)[0]);
+    }
+
+    /**
+     * Nanosegundos por getItem(i).getCount() en cada escena: el punto medio de 15 vueltas.
+     * Las escenas se turnan en vueltas cortas, como en una partida, donde se usan
+     * mezcladas. Si se midiera una después de otra, el JIT se prepararía solo para la primera.
+     */
+    public static double[] medir(Object... escenas) {
+        double[][] ns = new double[escenas.length][15];
+        for (int v = -600; v < 15; v++) {
+            for (int k = 0; k < escenas.length; k++) {
+                int rondas = v < 0 ? 200 : 20_000;
+                long t = System.nanoTime();
+                sumar(escenas[k], rondas);
+                if (v >= 0) ns[k][v] = (System.nanoTime() - t) / (27.0 * rondas);
+            }
         }
-        java.util.Arrays.sort(ns);
-        System.err.printf("getItem(i).getCount(): %.1f ns%n", ns[3]);
+        double[] medio = new double[escenas.length];
+        for (int k = 0; k < medio.length; k++) { java.util.Arrays.sort(ns[k]); medio[k] = ns[k][7]; }
+        return medio;
+    }
+
+    public static String medirMezcla(Object normal, Object enRust) {
+        double[] ns = enRust == null ? medir(normal) : medir(normal, enRust);
+        return enRust == null ? "normal, sin inventarios en Rust %.1f ns".formatted(ns[0])
+                : "normal, con inventarios en Rust %.1f ns\nmedición: en Rust %.1f ns".formatted(ns[0], ns[1]);
+    }
+
+    /** Cambia la lista de adentro del barril de arriba por un ArrayList con lo mismo. */
+    public static void usarArrayList(Object escena) throws ReflectiveOperationException {
+        var f = BarrelBlockEntity.class.getDeclaredField("items");
+        f.setAccessible(true);
+        var nn = (net.minecraft.core.NonNullList<?>) f.get(((Escena) escena).arriba);
+        var g = net.minecraft.core.NonNullList.class.getDeclaredField("list");
+        g.setAccessible(true);
+        g.set(nn, new java.util.ArrayList<>(nn));
     }
 }

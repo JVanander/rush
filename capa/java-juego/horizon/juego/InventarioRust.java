@@ -17,7 +17,10 @@ import java.lang.invoke.VarHandle;
 import java.lang.reflect.Field;
 import java.util.AbstractList;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.RandomAccess;
 
 /**
@@ -54,6 +57,7 @@ public final class InventarioRust extends AbstractList<ItemStack> implements Ran
         } catch (ReflectiveOperationException e) {
             throw new ExceptionInInitializerError(e);
         }
+        Ligados.alCambiarLista = InventarioRust::reconectar;
         Ligados.alCambiar = (detalles, pos) -> anotarFicha((PatchedDataComponentMap) detalles, pos);
     }
 
@@ -94,9 +98,19 @@ public final class InventarioRust extends AbstractList<ItemStack> implements Ran
 
     // ---- Enlazar ----
 
-    private record Enlace(Object dueno, Field campo, InventarioRust lista) { }
+    private static final class Enlace {
+        final Object dueno;
+        final Field campo;
+        final InventarioRust lista;
+        NonNullList<?> actual; // el NonNullList que tiene ahora nuestra lista por dentro
 
-    private static final List<Enlace> ENLACES = new ArrayList<>();
+        Enlace(Object dueno, Field campo, InventarioRust lista, NonNullList<?> actual) {
+            this.dueno = dueno; this.campo = campo; this.lista = lista; this.actual = actual;
+        }
+    }
+
+    /** dueño -> sus inventarios conectados. Compara por identidad: dos barriles iguales son dos barriles. */
+    private static final Map<Object, List<Enlace>> ENLACES = new IdentityHashMap<>();
 
     /**
      * Conecta el inventario 'campo' de 'dueno' con n casillas de Rust. Si una
@@ -112,15 +126,64 @@ public final class InventarioRust extends AbstractList<ItemStack> implements Ran
         NonNullList<?> lista = (NonNullList<?>) f.get(dueno);
         List<?> antes = List.copyOf(lista);
         InventarioRust r = new InventarioRust(pos, antes.size());
-        LISTA_PONER(lista, r);
+        ponerLista(lista, r);
         for (int i = 0; i < antes.size(); i++) if (r.get(i) == ItemStack.EMPTY) r.set(i, (ItemStack) antes.get(i));
-        ENLACES.add(new Enlace(dueno, f, r));
+        ENLACES.computeIfAbsent(dueno, k -> new ArrayList<>()).add(new Enlace(dueno, f, r, lista));
     }
 
-    private static void LISTA_PONER(NonNullList<?> lista, InventarioRust r) throws ReflectiveOperationException {
-        Field f = NonNullList.class.getDeclaredField("list"); // es final: un VarHandle no deja escribirlo
-        f.setAccessible(true);
-        f.set(lista, r);
+    private static final Field CAMPO_LISTA;
+
+    static {
+        try {
+            CAMPO_LISTA = NonNullList.class.getDeclaredField("list"); // es final: un VarHandle no deja escribirlo
+            CAMPO_LISTA.setAccessible(true);
+        } catch (NoSuchFieldException e) {
+            throw new ExceptionInInitializerError(e);
+        }
+    }
+
+    private static void ponerLista(NonNullList<?> lista, List<?> interior) throws IllegalAccessException {
+        CAMPO_LISTA.set(lista, interior);
+    }
+
+    /**
+     * Minecraft cambió una lista entera por otra, por ejemplo al cargar un barril
+     * del disco. Manda la nueva: su contenido pasa a las casillas de Rust. La
+     * vieja se queda en Java con lo que tenía, por si alguien la guardó.
+     */
+    private static void reconectar(Object dueno, Object nueva) {
+        List<Enlace> suyos = ENLACES.get(dueno);
+        if (suyos == null) return;
+        try {
+            for (Enlace e : suyos) {
+                if (e.campo.get(dueno) != nueva || e.actual == nueva) continue;
+                InventarioRust r = e.lista;
+                NonNullList<ItemStack> lista = (NonNullList<ItemStack>) nueva;
+                if (lista == null || lista.size() != r.size() || LISTA.get(lista) instanceof InventarioRust)
+                    throw new IllegalStateException("no se puede reconectar " + dueno + ": la lista nueva "
+                            + (lista == null ? "es null" : lista.size() != r.size() ? "tiene otro tamaño" : "ya es de otro inventario"));
+                ItemStack[] entran = lista.toArray(new ItemStack[0]);
+                ItemStack[] salen = new ItemStack[entran.length];
+                for (int i = 0; i < salen.length; i++) salen[i] = r.set(i, ItemStack.EMPTY);
+                ponerLista(e.actual, Arrays.asList(salen));
+                for (int i = 0; i < entran.length; i++) r.set(i, entran[i]);
+                ponerLista(lista, r);
+                e.actual = lista;
+            }
+        } catch (IllegalAccessException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    /** Hay que llamarla cuando el bloque deja de existir. Lo que tenía vuelve a Java. */
+    public static void desenlazar(Object dueno) throws IllegalAccessException {
+        List<Enlace> suyos = ENLACES.remove(dueno);
+        if (suyos == null) return;
+        for (Enlace e : suyos) {
+            ItemStack[] salen = new ItemStack[e.lista.size()];
+            for (int i = 0; i < salen.length; i++) salen[i] = e.lista.set(i, ItemStack.EMPTY);
+            ponerLista(e.actual, Arrays.asList(salen));
+        }
     }
 
     /**
@@ -132,7 +195,7 @@ public final class InventarioRust extends AbstractList<ItemStack> implements Ran
             a.lista.get(a.i); // si Rust cambió esa casilla, deja de ser un alias
             if (ALIAS.contains(a)) a.lista.copiarAlias(a);
         }
-        for (Enlace e : ENLACES) {
+        for (List<Enlace> suyos : ENLACES.values()) for (Enlace e : suyos) {
             if (LISTA.get((NonNullList<?>) e.campo.get(e.dueno)) != e.lista)
                 throw new IllegalStateException("alguien cambió la lista entera de " + e.dueno + ": ya no está conectada a Rust");
         }

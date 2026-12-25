@@ -74,12 +74,13 @@ La ficha no conserva siempre el mismo número: al pasar de un inventario a otro,
 | Sin el mod, el resultado es igual al de Minecraft sin nada de este proyecto | Nuestros cambios al código tampoco lo alteran |
 | La espada conserva su nombre | Los detalles que Rust no entiende no se pierden |
 | Rust mueve la espada y pone diamantes, y la tolva los baja | Funciona en las dos direcciones |
+| Al guardar el barril y volver a cargarlo, sigue en Rust y con lo mismo | Es lo que pasa al cerrar y abrir un mundo |
 | Una referencia vieja a la espada ya no puede cambiarla | Evita ítems duplicados o estropeados |
 | No queda ninguna ficha sin dueño | No se acumula basura en memoria |
 
 ### La prueba al azar
 
-Los errores con ítems suelen aparecer en combinaciones que a nadie se le ocurre probar. Por eso hay dos inventarios, uno normal y otro en Rust, que reciben **las mismas 200 000 operaciones al azar**: meter, sacar, partir, intercambiar, renombrar, cambiar una pila ya sacada o meterla dos veces. Cada 25, Rust también intenta un cambio.
+Los errores con ítems suelen aparecer en combinaciones que a nadie se le ocurre probar. Por eso hay dos inventarios, uno normal y otro en Rust, que reciben **las mismas 200 000 operaciones al azar**: meter, sacar, partir, intercambiar, renombrar, cambiar una pila ya sacada, meterla dos veces o reemplazar la lista entera. Cada 25, Rust también intenta un cambio.
 
 Después de cada operación, los dos deben verse iguales desde Java. Después de cada grupo de 25, la memoria de Rust también debe coincidir. Pasa con las tres semillas que usa `probar.sh`.
 
@@ -87,15 +88,17 @@ Después de cada operación, los dos deben verse iguales desde Java. Después de
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../docs/graficas/fase-4-costo-oscuro.svg">
-  <img alt="Gráfica: leer un ítem y su cantidad tarda 2,0 ns en Minecraft puro, 7,2 ns con la capa en un inventario de Java y 11,1 ns en uno de Rust" src="../docs/graficas/fase-4-costo-claro.svg">
+  <img alt="Gráfica: leer un ítem y su cantidad tarda 2,2 ns en Minecraft puro, 2,8 ns con la capa en un inventario de Java y 5,7 ns en uno de Rust" src="../docs/graficas/fase-4-costo-claro.svg">
 </picture>
 
-*Cómo leerla: es lo que tarda en mirar una casilla y preguntar cuántos ítems hay. La barra del medio es un inventario que **no** está en Rust, pero usa las clases que modificamos.*
+*Cómo leerla: es lo que tarda en mirar una casilla y preguntar cuántos ítems hay. La barra del medio es un inventario que **no** está en Rust, en un juego donde otros sí lo están.*
 
-- **En Rust tarda de 10,4 a 11,5 ns**, unas 5 veces más que Minecraft puro (1,9 a 2,2 ns). Recorrer los 27 espacios de un barril toma unos 0,3 millonésimas de segundo.
-- **Los inventarios normales también se vuelven más lentos** (7,1 a 7,8 ns), porque cada pila tiene que revisar si está en Rust o no. Es un costo que no esperábamos y que conviene reducir.
+- **En Rust tarda de 5,1 a 5,8 ns**, entre 2 y 3 veces más que Minecraft puro (1,9 a 2,3 ns). Recorrer los 27 espacios de un barril toma unas 0,15 millonésimas de segundo.
+- **Los inventarios normales casi no lo notan:** 2,7 a 2,9 ns. Si ningún inventario está en Rust, tardan lo mismo que en Minecraft puro.
 
-Son cuatro corridas en un Ryzen 7 4700U con OpenJDK 25: sirven como orden de magnitud.
+Son cinco corridas en un Ryzen 7 4700U con OpenJDK 25: sirven como orden de magnitud. En la medición los dos tipos de inventario se usan por turnos. Java se optimiza para lo que más ve, así que si los de Rust se usaran muy poco, cada lectura podría costar más: en algunas pruebas llegó a 9 ns, y hasta a 18 con variantes del código que descartamos.
+
+> **Corrección:** antes publicamos aquí 11,1 ns para Rust y 7,2 ns para los inventarios normales. La medición estaba mal hecha: medía primero un tipo y después el otro, y eso castigaba a los dos. El código que se mide no cambió.
 
 ## Cómo correrlo
 
@@ -107,11 +110,13 @@ bash run.sh       # la prueba, unos 10 segundos
 bash probar.sh    # todas las comprobaciones a la vez, menos de un minuto
 ```
 
-Otras opciones de `run.sh`: `--sin-mods`, `--minecraft-puro`, `--operaciones N` y `--semilla N` (otra serie de operaciones al azar).
+Otras opciones de `run.sh`: `--sin-mods`, `--minecraft-puro`, `--medir`, `--medir-sin-rust`, `--operaciones N` y `--semilla N` (otra serie de operaciones al azar).
 
 ## Lo que aprendimos
 
-La prueba al azar y una comprobación agregada después encontraron dos errores que la escena de la tolva no mostraba.
+**Minecraft cambia la lista entera al cargar.** Cuando abre un mundo guardado, un barril no llena su lista: crea otra y tira la anterior, que era la nuestra. Por eso avisamos cada vez que un objeto cambia una lista de este tipo, en cualquier clase, también las de los mods. Si ese inventario estaba en Rust, la lista nueva se conecta a las mismas casillas.
+
+La prueba al azar y una comprobación agregada después encontraron también dos errores que la escena de la tolva no mostraba.
 
 **La misma pila en dos casillas.** Pasa un instante en código normal: se pone en el destino y después se borra del origen. Si un mod olvida borrarla, queda en las dos. Entonces, si Rust quitaba ítems de una casilla, Java seguía viendo la cantidad de la otra. Ahora esas casillas llevan la marca `repetida` y Rust las separa al cambiarlas.
 
@@ -120,7 +125,8 @@ La prueba al azar y una comprobación agregada después encontraron dos errores 
 ## Lo que todavía no cubre
 
 - **Solo inventarios de tamaño fijo.** Las listas que crecen, los mapas y los demás objetos que midió la [fase 3](../fase-3/README.md#el-problema-principal-los-objetos) necesitan su propia solución. La ficha y la versión podrían servir para parte de ellos, pero no lo probamos.
-- **Inventarios que cambian su lista entera.** Minecraft lo hace, por ejemplo, al cargar un barril guardado en el disco. Hoy la prueba lo detecta y se detiene con un error; falta volver a conectarlo.
+- **Inventarios que cambian de tamaño.** Si la lista nueva no mide lo mismo que la anterior, el programa se detiene con un error claro.
+- **Conectar inventarios por sí solo.** Hoy la prueba dice qué barriles van a Rust y cuándo se quitan. En un juego real habría que hacerlo al poner y al romper cada bloque.
 - **Partir una pila con detalles desde Rust.** Rust puede moverla o quitarle ítems. Dividirla en dos lo tiene que hacer Java.
 - **Guardar la partida.** Rust no puede escribir los detalles en el disco por su cuenta: solo tiene el número de ficha.
 - **Horizon.** El programa de Rust sigue siendo nuestro. Falta ver cómo guarda Horizon sus inventarios.
@@ -133,7 +139,7 @@ La prueba al azar y una comprobación agregada después encontraron dos errores 
 | `rust-host/src/inventario.rs` | Las casillas y lo que Rust puede hacer con ellas |
 | `rust-host/src/main.rs` | La prueba completa y sus comprobaciones |
 | `../capa/java-juego/.../InventarioRust.java` | La lista que ponemos dentro de cada inventario, y las fichas |
-| `../capa/java/.../Ligados.java` | Decide si la cantidad de una pila se lee de Java o de Rust |
+| `../capa/java/.../Ligados.java` | Decide si la cantidad de una pila se lee de Java o de Rust, y avisa cuando cambia una lista |
 | `../capa/java/.../GeneradorCascaron.java` | Reescribe `ItemStack` para que pregunte a `Ligados` |
 | `java/escena/.../Escena.java` | Los barriles y la tolva |
 | `java/escena/.../Azar.java` | La prueba al azar |

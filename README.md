@@ -96,7 +96,7 @@ flowchart TD
 
 Rust sabe qué ítem hay y cuántos. Los detalles que no entiende, como el nombre, los representa con un número, igual que la ficha de un guardarropa.
 
-Para buscar errores, comparamos un inventario normal con uno en Rust durante 200 000 operaciones al azar, y siempre quedaron iguales. Leer un ítem tarda unas 5 veces más que en Minecraft puro, aunque siguen siendo unas 11 milmillonésimas de segundo.
+Para buscar errores, comparamos un inventario normal con uno en Rust durante 200 000 operaciones al azar, y siempre quedaron iguales. Si el barril se guarda y se vuelve a cargar, sigue en Rust. Leer un ítem tarda entre 2 y 3 veces más que en Minecraft puro: unas 6 milmillonésimas de segundo.
 
 → [Detalles de la fase 4](fase-4/README.md)
 

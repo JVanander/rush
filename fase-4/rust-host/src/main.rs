@@ -2,6 +2,8 @@
 //!
 //! Lo normal es correrlo con `run.sh`. Opciones:
 //!   --sin-mods       no carga el mod fundidor
+//!   --medir          solo mide cuánto tarda leer un ítem
+//!   --medir-sin-rust lo mismo, si ningún inventario está en Rust
 //!   --operaciones N  cuántas operaciones al azar probar (200000 por defecto)
 //!   --semilla N      para repetir una prueba al azar
 
@@ -25,18 +27,21 @@ const AL_AZAR: usize = 9;
 /// Qué clases de Minecraft hay que preparar para que sus objetos se puedan ligar.
 const TABLA: &str = "\
 ligado|net/minecraft/world/item/ItemStack|count
-aviso|net/minecraft/core/component/PatchedDataComponentMap|set,remove,applyPatch,restorePatch,clearPatch,setAll";
+aviso|net/minecraft/core/component/PatchedDataComponentMap|set,remove,applyPatch,restorePatch,clearPatch,setAll
+lista|net/minecraft/core/NonNullList";
 
 struct Opciones {
     build: PathBuf,
     minecraft: PathBuf,
     con_mods: bool,
+    medir: bool,
+    medir_sin_rust: bool,
     operaciones: usize,
     semilla: i64,
 }
 
 fn leer_opciones() -> Result<Opciones> {
-    let mut o = Opciones { build: "build".into(), minecraft: PathBuf::new(), con_mods: true, operaciones: 200_000, semilla: 1 };
+    let mut o = Opciones { build: "build".into(), minecraft: PathBuf::new(), con_mods: true, medir: false, medir_sin_rust: false, operaciones: 200_000, semilla: 1 };
     let mut it = std::env::args().skip(1);
     while let Some(a) = it.next() {
         let mut valor = || it.next().with_context(|| format!("falta el valor de {a}"));
@@ -45,6 +50,8 @@ fn leer_opciones() -> Result<Opciones> {
             "--minecraft" => o.minecraft = valor()?.into(),
             "--operaciones" => o.operaciones = valor()?.parse()?,
             "--semilla" => o.semilla = valor()?.parse()?,
+            "--medir-sin-rust" => o.medir_sin_rust = true,
+            "--medir" => o.medir = true,
             "--sin-mods" => o.con_mods = false,
             otro => bail!("opción desconocida: {otro}"),
         }
@@ -183,6 +190,10 @@ fn main() -> Result<()> {
     let mut j = Java { env: unsafe { env.unsafe_clone() }, escena, azar, inventario };
     println!("[java] Minecraft listo{} en {:.1} s\n", if o.con_mods { " con el mod fundidor" } else { ", sin mods," }, t.elapsed().as_secs_f64());
 
+    if o.medir || o.medir_sin_rust {
+        return medir(&mut j, &casillas, o.medir);
+    }
+
     // ---- 2. Una escena en Rust y otra igual toda en Java, para comparar ----
     let crear = "(J)Ljava/lang/Object;";
     let compartida = j.escena("crear", crear, &[JValue::Long(casillas.posicion(0))])?.l()?;
@@ -242,6 +253,21 @@ fn main() -> Result<()> {
     ensure!(casillas.leer(ARRIBA + 21).vacia());
     ok("la tolva vuelve a bajar lo que puso Rust, con su nombre");
 
+    // Guardar y volver a cargar el barril, como al cerrar y abrir un mundo.
+    let antes = j.describir(&compartida)?;
+    let uno = [JValue::Object(&compartida)];
+    let datos = j.escena("guardar", "(Ljava/lang/Object;)Ljava/lang/Object;", &uno)?.l()?;
+    j.escena("vaciarAbajo", "(Ljava/lang/Object;)V", &uno)?;
+    j.sincronizar()?;
+    ensure!((0..27).all(|i| casillas.leer(ABAJO + i).vacia()), "el barril no quedó vacío");
+    j.escena("cargar", "(Ljava/lang/Object;Ljava/lang/Object;)V", &[JValue::Object(&compartida), JValue::Object(&datos)])?;
+    j.sincronizar()?;
+    let cargada = casillas.leer(ABAJO + 1);
+    ensure!(cargada.objeto == espada && leer_nombre(&mut j, cargada.ficha)? == "Excalibur", "{cargada:?}");
+    ensure!(j.describir(&compartida)? == antes);
+    ensure!(casillas.quitar(ABAJO, 1) == 1 && j.describir(&compartida)? != antes, "Java no ve los cambios de Rust");
+    ok("al guardar el barril y volver a cargarlo, sigue conectado a Rust y con lo mismo");
+
     // ---- 4. Operaciones al azar ----
     let t = Instant::now();
     let pos = casillas.posicion(ESCENA);
@@ -269,29 +295,32 @@ fn main() -> Result<()> {
         }
     }
     ok(&format!("{} operaciones al azar de Java y {de_rust} de Rust: siempre igual a un inventario normal ({:.1} s)", tandas * 25, t.elapsed().as_secs_f64()));
+    j.escena("retirar", "(Ljava/lang/Object;)V", &[JValue::Object(&compartida)])?;
+    ensure!((0..27).all(|i| casillas.leer(ABAJO + i).vacia()) && j.describir(&compartida)?.contains("Excalibur"));
+    ok("al quitar el barril, sus casillas quedan libres y Java conserva los ítems");
     let con_ficha = (0..ESCENA + AL_AZAR).filter(|&i| casillas.leer(i).ficha != 0).count() as i32;
     ensure!(j.fichas_en_uso()? == con_ficha, "hay {} fichas en uso y {con_ficha} casillas con ficha", j.fichas_en_uso()?);
     ok("no quedó ninguna ficha perdida");
 
-    // ---- 5. Medición ----
-    println!();
-    for (nombre, e) in [("en Rust", &compartida), ("normal, en Java", &normal)] {
-        j.escena("llenar", "(Ljava/lang/Object;)V", &[JValue::Object(e)])?;
-        let rondas = 50_000;
-        let mut ns = Vec::new();
-        for vuelta in 0..13 {
-            let t = Instant::now();
-            j.escena("sumar", "(Ljava/lang/Object;I)J", &[JValue::Object(e), JValue::Int(rondas)])?;
-            if vuelta >= 6 {
-                ns.push(t.elapsed().as_nanos() as f64 / (rondas as f64 * 27.0));
-            }
-        }
-        ns.sort_by(f64::total_cmp);
-        println!("getItem(i).getCount(), inventario {nombre}: {:.1} ns", ns[ns.len() / 2]);
-    }
     let ultima = historia.lines().last().unwrap_or_default();
     println!("\nHISTORIA {:x} {ultima}", hash_java(&historia));
     println!("FASE 4: todas las comprobaciones pasaron.");
+    Ok(())
+}
+
+fn escena_llena<'a>(j: &mut Java<'a>, pos: i64) -> Result<JObject<'a>> {
+    let e = j.escena("crear", "(J)Ljava/lang/Object;", &[JValue::Long(pos)])?.l()?;
+    j.escena("llenar", "(Ljava/lang/Object;)V", &[JValue::Object(&e)])?;
+    Ok(e)
+}
+
+/// Cuánto tarda leer un ítem y su cantidad.
+fn medir(j: &mut Java, casillas: &Casillas, con_rust: bool) -> Result<()> {
+    let normal = escena_llena(j, 0)?;
+    let en_rust = if con_rust { escena_llena(j, casillas.posicion(0))? } else { JObject::null() };
+    let firma = "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/String;";
+    let o = j.escena("medirMezcla", firma, &[JValue::Object(&normal), JValue::Object(&en_rust)])?.l()?;
+    println!("medición: {}", j.texto(o)?);
     Ok(())
 }
 

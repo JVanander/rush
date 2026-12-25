@@ -1,9 +1,11 @@
 package horizon.prueba;
 
 import horizon.juego.InventarioRust;
+import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -23,10 +25,31 @@ public final class Azar {
     private static final Item[] ITEMS = {Items.DIRT, Items.RAW_IRON, Items.DIAMOND_SWORD, Items.ENDER_PEARL};
 
     private final Random r;
-    private final SimpleContainer normal = new SimpleContainer(N), enRust = new SimpleContainer(N);
+    private final Cofre normal = new Cofre(), enRust = new Cofre();
     private final ItemStack[][] sueltas = new ItemStack[6][]; // {la del normal, la de Rust}
     private int hechas;
     private String ultima = "";
+
+    /** Un inventario que, como un barril, puede cambiar su lista por otra. */
+    private static final class Cofre extends SimpleContainer {
+        private NonNullList<ItemStack> items = NonNullList.withSize(N, ItemStack.EMPTY);
+
+        Cofre() { super(N); }
+
+        @Override public NonNullList<ItemStack> getItems() { return items; }
+        @Override public ItemStack getItem(int i) { return items.get(i); }
+        @Override public ItemStack removeItem(int i, int n) { return ContainerHelper.removeItem(items, i, n); }
+        @Override public ItemStack removeItemNoUpdate(int i) { return ContainerHelper.takeItem(items, i); }
+        @Override public void setItem(int i, ItemStack s) { items.set(i, s); s.limitSize(getMaxStackSize(s)); }
+        @Override public void clearContent() { items.clear(); }
+
+        /** Lista nueva con lo mismo, corrido un lugar. A veces deja las mismas pilas y a veces copias. */
+        void cambiarLista(boolean copias) {
+            NonNullList<ItemStack> l = NonNullList.withSize(N, ItemStack.EMPTY);
+            for (int i = 0; i < N; i++) l.set((i + 1) % N, copias ? items.get(i).copy() : items.get(i));
+            items = l;
+        }
+    }
 
     private Azar(long semilla) { r = new Random(semilla); }
 
@@ -55,7 +78,7 @@ public final class Azar {
     private void guardar(ItemStack a, ItemStack b) { sueltas[r.nextInt(sueltas.length)] = new ItemStack[]{a, b}; }
 
     private void operar() {
-        int op = r.nextInt(12), i = r.nextInt(N), j = r.nextInt(N), n = 1 + r.nextInt(8);
+        int op = r.nextInt(13), i = r.nextInt(N), j = r.nextInt(N), n = 1 + r.nextInt(8);
         ItemStack a = normal.getItem(i), b = enRust.getItem(i);
         ItemStack[] s = sueltas[r.nextInt(sueltas.length)];
         ultima = "op " + op + " i=" + i + " j=" + j + " n=" + n;
@@ -79,6 +102,7 @@ public final class Azar {
             case 9 -> { guardar(a, b); }
             case 10 -> { if (s != null && s[0] != ItemStack.EMPTY) {
                 if (n < 3) { nombrar(s[0], n); nombrar(s[1], n); } else { s[0].setCount(n); s[1].setCount(n); } } }
+            case 12 -> { if (r.nextInt(4) == 0) { boolean copias = r.nextBoolean(); normal.cambiarLista(copias); enRust.cambiarLista(copias); } }
             case 11 -> { if (s != null) { normal.setItem(i, s[0]); enRust.setItem(i, s[1]); } } // puede quedar repetida
         }
         if (r.nextInt(400) == 0) { normal.clearContent(); enRust.clearContent(); }

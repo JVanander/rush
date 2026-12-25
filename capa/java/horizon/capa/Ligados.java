@@ -24,6 +24,11 @@ public final class Ligados {
     /** Lo pone InventarioRust: qué hacer cuando un objeto ligado avisa que cambió por dentro. */
     public static BiConsumer<Object, Long> alCambiar = (o, pos) -> { };
 
+    /** Lo pone InventarioRust: qué hacer cuando un objeto cambia una de sus listas por otra. */
+    public static BiConsumer<Object, Object> alCambiarLista = (dueno, lista) -> { };
+
+    public static void listaCambiada(Object dueno, Object lista) { alCambiarLista.accept(dueno, lista); }
+
     public static int leer(int valorJava, long pos, int version) {
         if (pos == 0) return valorJava;
         return MemoriaRust.leerInt(pos + VERSION) == version ? MemoriaRust.leerInt(pos + CANTIDAD) : 0;

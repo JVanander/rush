@@ -3,6 +3,8 @@
 #   --sin-mods        sin el mod de prueba
 #   --operaciones N   cuántas operaciones al azar (200000 si no se indica)
 #   --semilla N       para repetir una prueba al azar
+#   --medir           solo mide cuánto tarda leer un ítem
+#   --medir-sin-rust  lo mismo, si ningún inventario está en Rust
 #   --minecraft-puro  el mismo escenario sin la capa, para comparar
 set -euo pipefail
 cd "$(dirname "$0")"

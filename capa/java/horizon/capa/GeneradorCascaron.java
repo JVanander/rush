@@ -56,6 +56,8 @@ public final class GeneradorCascaron {
     private final Map<String, String> ligados = new HashMap<>();     // clase -> su campo int que puede vivir en Rust
     private final Map<String, Set<String>> avisos = new HashMap<>(); // clase -> métodos que la modifican por dentro
 
+    private final Set<String> listas = new HashSet<>();              // tipos de campo que hay que vigilar
+
     private final Function<String, byte[]> bytesDe;
     private final Map<String, Optional<Campo>> resueltos = new HashMap<>();
 
@@ -66,6 +68,7 @@ public final class GeneradorCascaron {
      *   sinc|net/minecraft/world/entity/LivingEntity|DATA_HEALTH_ID|F|0
      *   ligado|net/minecraft/world/item/ItemStack|count
      *   aviso|net/minecraft/core/component/PatchedDataComponentMap|set,remove
+     *   lista|net/minecraft/core/NonNullList
      */
     public GeneradorCascaron(String tablaTexto, Function<String, byte[]> bytesDe) {
         this.bytesDe = bytesDe;
@@ -84,6 +87,7 @@ public final class GeneradorCascaron {
                         new Sincronizado(p[1], p[2], p[3].charAt(0), Long.parseLong(p[4])));
                 case "ligado" -> ligados.put(p[1], p[2]);
                 case "aviso" -> avisos.put(p[1], Set.of(p[2].split(",")));
+                case "lista" -> listas.add("L" + p[1] + ";");
                 default -> throw new IllegalArgumentException("línea desconocida en la tabla: " + linea);
             }
         }
@@ -105,6 +109,7 @@ public final class GeneradorCascaron {
         lector.accept(cn, 0);
         revisarTabla(cn, propios);
         boolean cambio = reescribirAccesos(cn);
+        if (vigilarListas(cn)) cambio = true;
         if (esRaiz) { prepararRaiz(cn); cambio = true; }
         if (esCelda) { enlazarCelda(cn); cambio = true; }
         if (esObjeto) { prepararLigado(cn, ligados.get(clase), avisos.getOrDefault(clase, Set.of())); cambio = true; }
@@ -124,6 +129,7 @@ public final class GeneradorCascaron {
             if (pos == 0 || r.readByte(pos - 1) != 9) continue; // 9 = Fieldref
             int nombreYTipo = r.getItem(r.readUnsignedShort(pos + 2));
             if (nombres.contains(r.readUTF8(nombreYTipo, buf))) return true;
+            if (listas.contains(r.readUTF8(nombreYTipo + 2, buf))) return true;
         }
         return false;
     }
@@ -173,6 +179,26 @@ public final class GeneradorCascaron {
                 m.instructions.set(insn, new MethodInsnNode(Opcodes.INVOKESTATIC, c.clase(),
                         (leer ? "horizon$leer$" : "horizon$escribir$") + c.nombre(),
                         leer ? "(L" + c.clase() + ";)" + c.desc() : "(L" + c.clase() + ";" + c.desc() + ")V", false));
+                cambio = true;
+            }
+        }
+        return cambio;
+    }
+
+    /**
+     * Avisa cada vez que un objeto cambia una lista entera por otra, como al cargar
+     * un barril del disco. Vale para cualquier clase, también las de los mods.
+     * Los constructores no hacen falta: nadie pudo conectar todavía ese objeto.
+     */
+    private boolean vigilarListas(ClassNode cn) {
+        boolean cambio = false;
+        for (MethodNode m : cn.methods) {
+            if (m.name.equals("<init>")) continue;
+            for (AbstractInsnNode insn : m.instructions.toArray()) {
+                if (insn.getOpcode() != Opcodes.PUTFIELD || !listas.contains(((FieldInsnNode) insn).desc)) continue;
+                m.instructions.insertBefore(insn, new InsnNode(Opcodes.DUP2));
+                m.instructions.insert(insn, new MethodInsnNode(Opcodes.INVOKESTATIC, LIGADOS, "listaCambiada",
+                        "(Ljava/lang/Object;Ljava/lang/Object;)V", false));
                 cambio = true;
             }
         }
