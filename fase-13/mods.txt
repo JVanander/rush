@@ -1,0 +1,6 @@
+376b56e67cd1fba6d07580b5fe905e7a8ae9b624aa19ea5014cee05e077c72153f50a03b6c23dc8f3f28069c86418260149201a787eb21a7aed4c07852d0f5f4  https://cdn.modrinth.com/data/P7dR8mSH/versions/PBs6hru1/fabric-api-0.170.1%2B26.4.1.jar
+1602d61dfe2183e63b9d9221af0d3a52e9999d9883f1271aa12251b824ade496277cdbb90c30ee189552db657f0eb980d71c3d9248800286cab6f7ef65f19aff  https://cdn.modrinth.com/data/MBAkmtvl/versions/B4Tv0yfy/balm-fabric-26.4-26.4.0.3.jar
+385a0142faf58f37a8c821ce3166a524ec21e6b86fc59cda02a142cab9b7f54206dddc59082f9524329727d56f5374f7b2c96eedd14099e642b525a53cec8212  https://cdn.modrinth.com/data/EsAfCjCV/versions/isur8gjV/appleskin-fabric-mc26.4-3.0.10.jar
+c3bfcaf23c4f3e8290240b0acdc76837b8bba01bcb4c44dbd00f95bce62d68c58e8ea09e843fa6cc63d59146076f859d4b7cd6ae8e14db7f5810bf1bf1a5fe59  https://cdn.modrinth.com/data/Fb4jn8m6/versions/PSRv4vFM/FallingTree-26.4.1-25.jar
+29b0e512b3d6869295b9a5bc9f26cb99f717e9525fc4537dc90e1a3d143049b65a7db1131677b98701d66bd27478820d9c087714918ad2826faca562d47f95ea  https://cdn.modrinth.com/data/7uh75ruZ/versions/8p2CWg76/kleeslabs-fabric-26.4-26.4.0.1.jar
+c7e0c6e50560443f6ef131757c95465bf37b512a81c55c33fdeec07a7f07832b9b3fa70161f29813378f43b0870b2cf011d2d49ed8d751c07391069650e83c79  https://cdn.modrinth.com/data/DKzFWXbg/versions/cBDFgsIV/OverpoweredMending-26.4.1-25.jar

@@ -9,6 +9,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.core.Holder;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
@@ -171,6 +172,9 @@ public final class NivelServidor extends NivelBase {
         Huespedes.<Entity>cerca(Entity.class, menos, caja, cual, l, Integer.MAX_VALUE);
         return JugadorRust.conPantalla(l, menos, caja, cual);
     }
+
+    /** Aquí no hay más jugadores que los de Horizon. Fabric API busca en esta lista a quién mandarle un mensaje. */
+    @Override public List<ServerPlayer> players() { return this == Bloques.nivel && (Bloques.activo() || Testigo.puro) ? JugadorRust.presentes() : super.players(); }
 
     /** Lo que hay suelto o vivo cerca, que es de Horizon: ver Huespedes. */
     @Override public <T extends Entity> void getEntities(EntityTypeTest<Entity, T> t, AABB caja, Predicate<? super T> cual, List<? super T> lista, int maximo) {

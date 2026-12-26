@@ -250,6 +250,7 @@ pub struct Lector<'a>(pub &'a [u8]);
 impl Lector<'_> {
     fn b(&mut self) -> Result<u8> { let (&b, r) = self.0.split_first().context("faltan datos")?; self.0 = r; Ok(b) }
     pub fn n(&mut self) -> Result<i32> { let (b, r) = self.0.split_first_chunk().context("faltan datos")?; self.0 = r; Ok(i32::from_be_bytes(*b)) }
+    pub fn bytes(&mut self, n: usize) -> Result<&[u8]> { let (t, r) = self.0.split_at_checked(n).context("trazos cortados")?; self.0 = r; Ok(t) }
     fn f(&mut self) -> Result<f32> { Ok(f32::from_bits(self.n()? as u32)) }
     fn color(&mut self) -> Result<u32> { Ok(self.n()? as u32) }
     fn s(&mut self) -> Result<String> {

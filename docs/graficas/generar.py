@@ -64,8 +64,8 @@ BARRAS = [
     # local/sensible/medir.py, sobre los 135 mods de Sensible MC. Cada barra suma las piezas de las anteriores.
     ("ruta-grupos", "Con cada grupo de piezas, más mods del modpack las tienen todas",
      "De los 135 mods de Sensible MC, cuántos encuentran hecha cada pieza que piden. No dice cuántos funcionan.",
-     [("Hoy", 66, "66", True), ("+ mensajes y comandos", 89, "89", False), ("+ avisos y teclas", 103, "103", False), ("+ datos, barcos y ropa", 115, "115", False),
-      ("+ colores y edificios", 123, "123", False), ("+ criaturas", 127, "127", False), ("+ lo demás", 135, "135", False)]),
+     [("Hoy", 84, "84", True), ("+ archivos de datos", 95, "95", False), ("+ avisos de criaturas", 104, "104", False), ("+ mundo, barcos y ropa", 118, "118", False),
+      ("+ colores y edificios", 125, "125", False), ("+ criaturas", 127, "127", False), ("+ lo demás", 135, "135", False)]),
     ("fase-1-memoria", "Compartir memoria es unas 12 veces más rápido que preguntar dato por dato",
      "Nanosegundos para leer 200 campos que viven en Rust. Una corrida; menos es mejor.",
      [("Una llamada por campo", 1469, "1469 ns", False), ("Memoria compartida", 126.7, "127 ns", True)]),

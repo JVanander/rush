@@ -1,8 +1,11 @@
 package horizon.pantalla;
 
+import horizon.capa.Injertos;
+import horizon.juego.Cliente;
 import horizon.juego.Eventos;
 import horizon.juego.Vista;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
@@ -14,6 +17,7 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * El globo de ayuda que sale al pasar el ratón sobre un objeto: las líneas que le agrega el
@@ -43,11 +47,26 @@ public final class Globos {
     }
 
     /** ¿Algún mod retoca el globo de cualquier objeto? */
-    public static boolean hayRetoques() { return Eventos.hay(Eventos.AYUDA); }
+    public static boolean hayRetoques() { return Eventos.hay(Eventos.AYUDA) || hayInjertos(); }
+    /** ¿Alguno lo hace metiéndose en el método de Minecraft, en vez de usar el aviso de Fabric? */
+    public static boolean hayInjertos() { return Injertos.hay(Injertos.PILA, LINEAS); }
+    private static final String LINEAS = "getTooltipLines";
+
+    /** Le agrega a la lista lo que ponen esos. Los de Fabric no: su aviso ya se dio. */
+    private static List<Component> injertar(ItemStack s, TooltipFlag modo, List<Component> l) {
+        return Cliente.enElMundo(() -> Injertos.contestar(() -> s, Injertos.PILA, LINEAS, "$fabric-", l, contexto(), Cliente.quien(), modo));
+    }
+    /** Una línea que el mod dibuja a su manera no es texto. Null si es un texto cualquiera. */
+    private static ClientTooltipComponent aSuManera(Component c) {
+        if (letra == null) letra = ClienteMudo.solo().font;
+        ClientTooltipComponent d = ClientTooltipComponent.create(c.getVisualOrderText());
+        return d instanceof ClientTextTooltip ? null : d;
+    }
 
     /**
      * El globo entero, para los mods que retocan el de cualquier objeto. "Van" son las líneas que ya tiene.
-     * Devuelve cuántas quedan y cada una: su número si ya estaba, o -1 y el texto si es nueva. Null si nadie tocó nada.
+     * Devuelve cuántas quedan y cada una: su número si ya estaba, -1 y el texto si es nueva, o -2, el ancho y el alto
+     * si el mod la dibuja a su manera. Null si nadie tocó nada.
      */
     public static byte[] retocar(byte[] item, String van, boolean avanzado, boolean creativo) {
         synchronized (Vista.CANDADO) {
@@ -55,12 +74,19 @@ public final class Globos {
             ClienteMudo.solo();
             Map<Component, Integer> eran = new IdentityHashMap<>();
             for (String t : van.split("\n", -1)) { Component c = Component.literal(t); eran.put(c, l.size()); l.add(c); }
-            Eventos.disparar(Eventos.AYUDA, null, Vista.leerItem(item), contexto(), modo(avanzado, creativo), l);
+            ItemStack s = Vista.leerItem(item);
+            Eventos.disparar(Eventos.AYUDA, null, s, contexto(), modo(avanzado, creativo), l);
+            if (hayInjertos()) l = injertar(s, modo(avanzado, creativo), l);
             boolean igual = l.size() == eran.size();
             for (int i = 0; igual && i < l.size(); i++) igual = eran.getOrDefault(l.get(i), -1) == i;
             if (igual) return null;
             Apunte a = new Apunte().n(l.size());
-            for (Component c : l) { int n = eran.getOrDefault(c, -1); a.n(n); if (n < 0) a.texto(c); }
+            for (Component c : l) {
+                Integer n = eran.get(c);
+                if (n != null) { a.n(n); continue; }
+                ClientTooltipComponent d = aSuManera(c);
+                if (d == null) a.n(-1).texto(c); else a.n(-2, d.getWidth(letra), d.getHeight(letra));
+            }
             return a.listo();
         }
     }
@@ -84,6 +110,11 @@ public final class Globos {
     /** Las teclas Mayúsculas, Control y Alt, como en {@link Teclas}. */
     public static void teclas(int cuales) { Teclas.son(cuales); }
 
+    /** El jugador apretó o soltó algo. Con nombre es una tecla; sin él, el botón del ratón con ese número. */
+    public static void aprieta(String tecla, int boton, boolean abajo) {
+        if (tecla == null) Teclas.boton(boton, abajo); else Teclas.tecla(tecla, abajo);
+    }
+
     private static ClientTooltipComponent dibujo(byte[] item) {
         if (letra == null) letra = ClienteMudo.solo().font; // el dibujo de un mod la busca en Minecraft.getInstance()
         return Vista.leerItem(item).getTooltipImage().map(ClientTooltipComponent::create).orElse(null);
@@ -99,13 +130,22 @@ public final class Globos {
 
     /** Los trazos del dibujo, desde la esquina 0,0. Los lee `pintar` en pantalla.rs. */
     public static byte[] dibujar(byte[] item, int ancho, int alto) {
+        synchronized (Vista.CANDADO) { return trazar(dibujo(item), ancho, alto); }
+    }
+    private static byte[] trazar(ClientTooltipComponent c, int ancho, int alto) {
+        if (c == null) return new byte[0];
+        Apuntador a = Apuntador.suelto(ClienteMudo.solo(), ANCHO, ALTO);
+        c.extractText(a, letra, 0, 0);
+        c.extractImage(letra, 0, 0, ancho, alto, a);
+        return a.listo();
+    }
+
+    /** Lo mismo con una línea que un mod dibuja a su manera: la número "cual" de las que contó {@link #retocar}. */
+    public static byte[] dibujarLinea(byte[] item, int cual, boolean avanzado, boolean creativo, int ancho, int alto) {
         synchronized (Vista.CANDADO) {
-            ClientTooltipComponent c = dibujo(item);
-            if (c == null) return new byte[0];
-            Apuntador a = Apuntador.suelto(letra, ANCHO, ALTO);
-            c.extractText(a, letra, 0, 0);
-            c.extractImage(letra, 0, 0, ancho, alto, a);
-            return a.listo();
+            ItemStack s = Vista.leerItem(item);
+            var suyas = injertar(s, modo(avanzado, creativo), new ArrayList<>(List.of(s.getHoverName()))).stream().map(Globos::aSuManera).filter(Objects::nonNull).toList();
+            return trazar(cual < suyas.size() ? suyas.get(cual) : null, ancho, alto);
         }
     }
 }

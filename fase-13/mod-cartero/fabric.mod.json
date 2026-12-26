@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "cartero",
+  "version": "1.0.0",
+  "name": "Cartero",
+  "description": "Mod de prueba de rush: se manda mensajes entre el servidor y el cliente, y agrega comandos.",
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["cartero.Cartero"],
+    "client": ["cartero.CarteroCliente"]
+  },
+  "mixins": ["cartero.mixins.json"],
+  "depends": { "fabric-api": "*" }
+}

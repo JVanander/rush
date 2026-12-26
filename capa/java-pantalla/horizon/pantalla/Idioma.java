@@ -2,6 +2,7 @@ package horizon.pantalla;
 
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
+import net.minecraft.client.resources.language.FormattedBidiReorder;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.util.FormattedCharSequence;
@@ -49,5 +50,6 @@ final class Idioma extends Language {
     @Override public String getOrDefault(String clave, String si_no) { String t = textos.get(clave); return t != null ? t : DEFAULT_INSTANCE.getOrDefault(clave, si_no); }
     @Override public boolean has(String clave) { return textos.containsKey(clave) || DEFAULT_INSTANCE.has(clave); }
     @Override public boolean isDefaultRightToLeft() { return false; }
-    @Override public FormattedCharSequence getVisualOrder(FormattedText t) { return DEFAULT_INSTANCE.getVisualOrder(t); }
+    // Como en el juego. El idioma de repuesto lo hace de otra manera, y no avisa bien cuando termina de recorrer el texto.
+    @Override public FormattedCharSequence getVisualOrder(FormattedText t) { return FormattedBidiReorder.reorder(t, isDefaultRightToLeft()); }
 }

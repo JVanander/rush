@@ -6,10 +6,15 @@
 
 use super::*;
 use crate::pantalla;
-use jni::sys::jintArray;
+use jni::sys::{jdoubleArray, jintArray};
 use mod_api::serde_json::Value;
 use std::sync::Mutex;
 use std::time::Duration;
+
+#[path = "comandos.rs"]
+pub mod comandos;
+#[path = "tablero.rs"]
+pub mod tablero;
 
 // ---- Lo que hay que saber una sola vez ----
 
@@ -28,8 +33,10 @@ const GOLPE_BLOQUE: u32 = 1 << 9;
 const GOLPE_CRIATURA: u32 = 1 << 10;
 /// Los cuatro momentos del tic, en el orden en que pasan.
 const TICS: u32 = 1 << 11;
-const ENTRA: u32 = 1 << 15;
-const SALE: u32 = 1 << 16;
+const TIC_JUGADOR: u32 = 1 << 15;
+const VECINOS: u32 = 1 << 16;
+const VELOCIDAD: u32 = 1 << 17;
+const ORBE: u32 = 1 << 18;
 
 /// Lo raro de cada estado de bloque, por su número.
 #[derive(Default)]
@@ -39,9 +46,9 @@ static RAREZAS: OnceLock<Rarezas> = OnceLock::new();
 pub static PROYECTILES: OnceLock<HashSet<String>> = OnceLock::new();
 
 /// Las clases de Java que solo se usan aquí, con el candado del cliente adentro.
-struct Cliente { vista: GlobalRef, globos: GlobalRef, modelo: GlobalRef }
+struct Cliente { vista: GlobalRef, globos: GlobalRef, modelo: GlobalRef, sesion: GlobalRef, comandos: GlobalRef, tablero: GlobalRef }
 #[derive(Clone, Copy)]
-enum De { Vista, Globos, Modelo }
+enum De { Vista, Globos, Modelo, Sesion, Comandos, Tablero, Prediccion }
 static CLIENTE: OnceLock<Cliente> = OnceLock::new();
 
 pub(super) fn conectar(j: &Java, clase: &impl Fn(&str) -> Result<GlobalRef>) -> Result<()> {
@@ -58,7 +65,7 @@ pub(super) fn conectar(j: &Java, clase: &impl Fn(&str) -> Result<GlobalRef>) -> 
     }
     let _ = RAREZAS.set(r);
     // Los globos son de la parte de cliente de los mods, que solo está cuando hay mods de Fabric.
-    if std::env::var_os("RUSH_MODS").is_some() { let _ = CLIENTE.set(Cliente { vista: clase("horizon.juego.Vista")?, globos: clase("horizon.pantalla.Globos")?, modelo: clase("horizon.pantalla.ModeloDeObjeto")? }); }
+    if std::env::var_os("RUSH_MODS").is_some() { let _ = CLIENTE.set(Cliente { vista: clase("horizon.juego.Vista")?, globos: clase("horizon.pantalla.Globos")?, modelo: clase("horizon.pantalla.ModeloDeObjeto")?, sesion: clase("horizon.juego.Sesion")?, comandos: clase("horizon.juego.Comandos")?, tablero: clase("horizon.pantalla.Tablero")? }); }
     Ok(())
 }
 
@@ -139,6 +146,19 @@ pub fn antes_de_romper(h: &mut dyn ServerHost, e: &mut BreakBlockEvent<'_>) -> F
     if con_jugador(h, |j, hora, azar| j.largo(M::AntesDeRomper, &[i(x), i(y), i(w), i(n), l(hora), l(azar)])) == Some(1) { Flow::Cancel } else { Flow::Continue }
 }
 
+/// `Hooks::pickup_xp`: si un mod cambió ese momento, lo recoge Java en lugar de Horizon.
+pub fn orbe(h: &mut dyn ServerHost, e: &mut PickupXpEvent<'_>) -> Flow {
+    if !escuchan(ORBE) { return Flow::Continue; }
+    let Some((o, p)) = h.entity(e.orb).and_then(|o| Some((o, o.position(&*h)?))) else { return Flow::Continue };
+    let (id, valor, cuenta) = (e.orb as i32, e.value, e.count);
+    let Some(r) = con_jugador(h, |j, hora, azar| j.largo(M::Orbe, &[i(id), i(valor), i(cuenta as i32), d(p[0]), d(p[1]), d(p[2]), l(hora), l(azar)])) else { return Flow::Continue };
+    if r > 0 {
+        if let Some(quien) = h.acting_player() { quien.set_exp_cooldown(h, 2); }
+        match r - 1 { 0 => { o.discard(h); } quedan => { o.merge_nbt(h, Compound::from([("Count".into(), Tag::Int(quedan))])); } }
+    }
+    Flow::Cancel
+}
+
 /// `Hooks::player_destroyed_block`. De los bloques de los mods no avisa Horizon: esos los rompe Java, y avisa ahí mismo.
 pub fn roto(h: &mut dyn ServerHost, e: &mut PlayerDestroyedBlockEvent) {
     if !escuchan(ROTO) { return; }
@@ -168,28 +188,62 @@ pub fn entra(quien: u128) { ENTRAN.lock().unwrap().push(quien); }
 
 /// `Hooks::level_tick_pre`.
 pub fn empieza_el_tic(h: &mut dyn ServerHost) {
-    if !ENTRAN.lock().unwrap().is_empty() && JAVA.get().is_some_and(Option::is_some) { recibir(h); }
+    if JAVA.get().is_some_and(Option::is_some) {
+        if !ENTRAN.lock().unwrap().is_empty() { recibir(h); }
+        mensajes(h);
+        if escuchan(TIC_JUGADOR) { tic_de_los_jugadores(h); }
+    }
     momento(h, 1);
 }
 
 fn recibir(h: &mut dyn ServerHost) {
-    if !escuchan(ENTRA) { ENTRAN.lock().unwrap().clear(); return; }
     let Some(nivel) = h.level("minecraft:overworld") else { return };
     let listos: Vec<u128> = ENTRAN.lock().unwrap().extract_if(.., |q| h.player(*q).is_some_and(|p| p.food(&*h).is_some() && p.level(&*h) == Some(nivel))).collect();
     for quien in listos {
         let m = mano_todo(h, nivel);
         mover(m, |j, hora, azar| {
             if !presentar(j, h_de(m), quien)? { bail!("no se encontró al jugador que entró"); }
-            j.largo(M::Entra, &[l(hora), l(azar)])
+            let h = h_de(m);
+            let p = h.player(quien).context("ya no está")?;
+            let de_aqui = p.is_singleplayer_owner(&*h);
+            if de_aqui { DE_AQUI.set(Some(quien)); }
+            j.largo(M::Entra, &[obj(&cadena(j, &p.name(&*h).unwrap_or_default())?), i(p.entity().id() as i32), z(de_aqui), l(hora), l(azar)])
         });
     }
+}
+
+thread_local! { /// Quien juega en este equipo. Es el único que puede mandarle mensajes al servidor de un mod.
+    static DE_AQUI: Cell<Option<u128>> = const { Cell::new(None) }; }
+
+/// Los mensajes que mandó la parte de cliente de un mod. Solo los que ya estaban: los que lleguen mientras tanto son del próximo tic.
+fn mensajes(h: &mut dyn ServerHost) {
+    let (Some(quien), Some(Some(j)), Some(nivel)) = (DE_AQUI.get(), JAVA.get(), h.level("minecraft:overworld")) else { return };
+    if h.player(quien).and_then(|p| p.level(&*h)) != Some(nivel) { return; } // en otra dimensión los mensajes esperan
+    for _ in 0..j.entero(M::Mensajes, &[]).unwrap_or(0) { por(h, nivel, quien, |j, hora, azar| j.largo(M::Recibe, &[l(hora), l(azar)])); }
+}
+
+/// Lo que un mod mete en el tic de cada jugador.
+fn tic_de_los_jugadores(h: &mut dyn ServerHost) {
+    let Some(nivel) = h.level("minecraft:overworld") else { return };
+    let estan: Vec<u128> = nivel.online_players(&*h).into_iter().flatten().filter(|p| p.food(&*h).is_some()).map(|p| p.uuid()).collect();
+    for quien in estan { por(h, nivel, quien, |j, hora, azar| j.largo(M::TicJugador, &[l(hora), l(azar)])); }
+}
+
+/// Algo que le toca a un jugador, aunque ahora no sea su turno.
+fn por(h: &mut dyn ServerHost, nivel: LevelRef, quien: u128, f: impl FnOnce(&Java, i64, i64) -> Result<i64>) -> Option<i32> {
+    let m = mano_todo(h, nivel);
+    mover(m, |j, hora, azar| {
+        if !presentar(j, h_de(m), quien)? { bail!("no se encontró al jugador"); }
+        f(j, hora, azar)
+    })
 }
 
 /// Se fue: Horizon ya no lo tiene.
 pub fn sale(h: &mut dyn ServerHost, quien: u128) {
     ENTRAN.lock().unwrap().retain(|q| *q != quien);
     MOCHILAS.with(|m| m.borrow_mut().remove(&quien));
-    if JAVA.get().is_none_or(Option::is_none) || !escuchan(SALE) { return; }
+    if DE_AQUI.get() == Some(quien) { DE_AQUI.set(None); }
+    if JAVA.get().is_none_or(Option::is_none) { return; }
     let Some(nivel) = h.level("minecraft:overworld") else { return };
     mover(mano_todo(h, nivel), |j, hora, azar| j.largo(M::Sale, &[l((quien >> 64) as i64), l(quien as i64), l(hora), l(azar)]));
 }
@@ -223,10 +277,29 @@ pub fn cualquier_objeto(h: HostSide, e: &mut UseItemOnBlockEvent<'_>) -> Flow {
 /// Algo que hace el jugador que tiene el turno.
 fn con_jugador(h: &mut dyn ServerHost, f: impl FnOnce(&Java, i64, i64) -> Result<i64>) -> Option<i32> {
     let (m, quien) = el_que_actua(h)?;
-    mover(m, |j, hora, azar| {
-        if !presentar(j, h_de(m), quien)? { bail!("no se encontró al jugador"); }
-        f(j, hora, azar)
-    })
+    let Mano::Todo(_, nivel) = m else { return None };
+    por(h_de(m), nivel, quien, f)
+}
+
+/// `Hooks::client_tick_post`: la parte de cliente de los mods recibe sus mensajes y hace lo que hace en cada tic.
+pub fn tic_del_cliente(h: &mut dyn ClientHost) {
+    static HAY: OnceLock<bool> = OnceLock::new();
+    if JAVA.get().is_none_or(Option::is_none) || CLIENTE.get().is_none() { return; }
+    let Some(p) = h.local_player() else { return };
+    let conteste = |que| cliente(De::Sesion, que, "()Z", |_, f| Ok(f(&[])?.z()?)).unwrap_or(false);
+    let dibujan = tablero::tic(); // sus mods también leen al jugador que se pone al día aquí
+    let tics = *HAY.get_or_init(|| conteste("hayTics")) || dibujan;
+    if !tics && !conteste("hayMensajes") { return; }
+    let quien = h; // al final hay que hablarle
+    let h = &*quien;
+    let (e, vivo, comida) = (p.entity(), h.living(p.entity()), p.food(h));
+    let (donde, giro) = (e.position(h).unwrap_or_default(), e.rotation(h).unwrap_or_default());
+    let hora = h.client_session().client_level().and_then(|n| n.game_time(h)).unwrap_or(0);
+    let mano = |m| vivo.and_then(|v| v.hand_item(h, m));
+    let dicho = mirando(h, || cliente(De::Sesion, "tic", "(DDDFFZLjava/lang/String;IFF[B[BZJ)Ljava/lang/String;", |j, llamar| a_texto(j, llamar(&[d(donde[0]), d(donde[1]), d(donde[2]), f(giro[0]), f(giro[1]), z(e.is_shift_key_down(h).unwrap_or(false)),
+        obj(&cadena(j, modo(p.game_mode(h)))?), i(comida.map_or(20, |c| c.level)), f(comida.map_or(5.0, |c| c.saturation)), f(vivo.and_then(|v| v.health(h)).unwrap_or(20.0)),
+        obj(&en_java(j, h, mano(Hand::Main).as_ref())?), obj(&en_java(j, h, mano(Hand::Off).as_ref())?), z(tics), l(hora)])?.l()?)));
+    if let Some(Some(dicho)) = dicho { comandos::decir(quien, &dicho); }
 }
 
 /// `Hooks::entity_interact` y `ItemPart::item_interact_mob`. El cliente no conoce los datos de la criatura, así que no adivina.
@@ -276,7 +349,7 @@ const UN_RATO: Duration = Duration::from_millis(300);
 /// Llama a una función de esas clases. Se sueltan sus objetos al salir: el hilo que dibuja no vuelve nunca a Java.
 fn cliente<T>(de: De, que: &str, firma: &str, f: impl FnOnce(&Java, &dyn Fn(&[jvalue]) -> Result<jni::objects::JValueOwned<'static>>) -> Result<T>) -> Option<T> {
     let (j, c) = (JAVA.get()?.as_ref()?, CLIENTE.get()?);
-    let clase = match de { De::Vista => &c.vista, De::Globos => &c.globos, De::Modelo => &c.modelo };
+    let clase = match de { De::Vista => &c.vista, De::Globos => &c.globos, De::Modelo => &c.modelo, De::Sesion => &c.sesion, De::Comandos => &c.comandos, De::Tablero => &c.tablero, De::Prediccion => &j.prediccion.0 };
     let r = (|| {
         let mut env = jvm::entrar(j.vm)?;
         env.push_local_frame(16)?;
@@ -294,6 +367,11 @@ fn cliente<T>(de: De, que: &str, firma: &str, f: impl FnOnce(&Java, &dyn Fn(&[jv
         r
     })();
     r.map_err(|e: anyhow::Error| queja(&e.context(format!("en {que}")))).ok()
+}
+
+fn a_texto(j: &Java, o: JObject) -> Result<Option<String>> {
+    let s = JString::from(o);
+    Ok(if s.is_null() { None } else { Some(jvm::entrar(j.vm)?.get_string(&s)?.into()) })
 }
 
 fn a_vec(j: &Java, o: JObject) -> Result<Vec<u8>> {
@@ -397,8 +475,47 @@ pub fn globo(h: &dyn ClientHost, e: &mut TooltipEvent<'_>) {
 }
 
 /// El globo de cualquier objeto, ya completo. Un mod le explica, por ejemplo, que esa comida les gusta a los perros.
+/// Una línea del globo: ya estaba, la escribió un mod, o el mod la dibuja a su manera y mide eso.
+#[derive(Clone)]
+enum Linea { Era(usize), Texto(Text), Dibujo([f32; 2]) }
+
+/// Horizon arma el globo en dos pasos: primero los textos y después las imágenes. En el primero, cada
+/// línea dibujada deja su marca y su medida aquí; en el segundo, la marca se cambia por la imagen.
+static DIBUJADAS: Mutex<Option<(ItemStack, bool, bool, Vec<[f32; 2]>)>> = Mutex::new(None);
+const MARCA: char = '\u{e52d}';
+/// Una imagen la pinta la pieza de algún objeto. Esta va en uno que nadie tiene en la mochila, y la cantidad dice cuál línea es.
+pub(super) const MENSAJERO: &str = "minecraft:barrier";
+pub(super) struct LineaDibujada;
+#[mod_api::horizon_part]
+impl ItemPart for LineaDibujada {
+    fn tooltip_component_draw(&self, h: &dyn ClientHost, e: &mut TooltipComponentDrawEvent<'_>) {
+        static MEMORIA: Memoria<Vec<u8>> = Memoria::nueva();
+        let Some((s, avanzado, creativo, _)) = &*DIBUJADAS.lock().unwrap() else { return };
+        let (cual, [ancho, alto]) = (e.stack.count() as i32 - 1, e.size.map(|n| n as i32));
+        let huella = al_dia(h) << 40 | (ancho as u64 & 0xffff) << 24 | (alto as u64 & 0xffff) << 8 | (cual as u64 & 63) << 2 | u64::from(*avanzado) << 1 | u64::from(*creativo);
+        let trazos = MEMORIA.pedir(s, huella, UN_RATO, || cliente(De::Globos, "dibujarLinea", "([BIZZII)[B", |j, f| {
+            a_vec(j, f(&[obj(&en_java(j, h, Some(s))?), i(cual), z(*avanzado), z(*creativo), i(ancho), i(alto)])?.l()?)
+        }));
+        if let Some(t) = trazos && let Err(x) = pantalla::pintar(&t, h, &mut *e.draw, e.origin, &mut Vec::new()) { queja(&x.context("al dibujar una línea de un globo de ayuda")); }
+    }
+}
+
+/// `Hooks::render_tooltip_gather_components`: el segundo paso.
+pub fn armar_globo(h: &dyn ClientHost, e: &mut RenderTooltipGatherComponentsEvent<'_>) {
+    let v = DIBUJADAS.lock().unwrap();
+    let Some((s, .., medidas)) = &*v else { return };
+    if s != e.stack { return; }
+    let Some(quien) = Identifier::parse(MENSAJERO).ok().and_then(|n| h.item_key(&n)) else { return };
+    let mut cual = 0;
+    for x in e.elements.iter_mut() {
+        if !matches!(x, TooltipElement::Text(t, _) if pantalla::en_palabras(t, h).contains(MARCA)) { continue; }
+        if let (Some(size), Some(s)) = (medidas.get(cual), ItemStack::new(quien, cual as u32 + 1)) { *x = TooltipElement::Image(TooltipImage { source: TooltipImageSource::ItemPart(s), size: *size }); }
+        cual += 1;
+    }
+}
+
 pub fn retocar_globo(h: &dyn ClientHost, e: &mut ItemTooltipEvent<'_>) {
-    static MEMORIA: Memoria<Vec<(i32, Option<Text>)>> = Memoria::nueva();
+    static MEMORIA: Memoria<Vec<Linea>> = Memoria::nueva();
     static HAY: OnceLock<bool> = OnceLock::new();
     if JAVA.get().is_none_or(Option::is_none) { return; }
     if !*HAY.get_or_init(|| cliente(De::Globos, "hayRetoques", "()Z", |_, f| Ok(f(&[])?.z()?)).unwrap_or(false)) { return; }
@@ -409,11 +526,17 @@ pub fn retocar_globo(h: &dyn ClientHost, e: &mut ItemTooltipEvent<'_>) {
         let r = a_vec(j, f(&[obj(&en_java(j, h, Some(e.stack))?), obj(&cadena(j, &van)?), z(e.advanced), z(e.creative)])?.l()?)?;
         if r.is_empty() { return Ok(Vec::new()); }
         let mut t = pantalla::Lector(&r);
-        (0..t.n()?).map(|_| { let n = t.n()?; Ok((n, if n < 0 { Some(t.texto()?) } else { None })) }).collect()
+        (0..t.n()?).map(|_| Ok(match t.n()? { -1 => Linea::Texto(t.texto()?), -2 => Linea::Dibujo([t.n()? as f32, t.n()? as f32]), n => Linea::Era(n as usize) })).collect()
     }));
-    let Some(v) = v.filter(|v| !v.is_empty()) else { return };
+    let Some(v) = v.filter(|v| !v.is_empty()) else { *DIBUJADAS.lock().unwrap() = None; return };
     let eran = std::mem::take(e.lines);
-    *e.lines = v.into_iter().filter_map(|(n, t)| t.map(|t| (t, u32::MAX)).or_else(|| eran.get(n as usize).cloned())).collect();
+    let mut medidas = Vec::new();
+    *e.lines = v.into_iter().filter_map(|l| match l {
+        Linea::Era(n) => eran.get(n).cloned(),
+        Linea::Texto(t) => Some((t, u32::MAX)),
+        Linea::Dibujo(m) => { medidas.push(m); Some((Text::literal(MARCA), u32::MAX)) }
+    }).collect();
+    *DIBUJADAS.lock().unwrap() = (!medidas.is_empty()).then(|| (e.stack.clone(), e.advanced, e.creative, medidas));
 }
 
 /// Le cuenta a Java en qué idioma juega y si tiene apretada Mayúsculas, Control o Alt, cuando cambian.
@@ -423,6 +546,28 @@ pub fn al_dia(h: &dyn ClientHost) -> u64 {
     let teclas = h.modifiers().bits & 15;
     if CLIENTE.get().is_some() && ANTES.swap(teclas, Ordering::Relaxed) != teclas { cliente(De::Globos, "teclas", "(I)V", |_, f| f(&[i(teclas as i32)]).map(drop)); }
     idioma(h) << 4 | u64::from(teclas)
+}
+
+/// Lo mismo para quien juega en este equipo: el cliente también cuenta cuánto le falta al bloque, y es quien avisa que terminó.
+fn velocidad_cliente(h: &dyn ClientHost, e: &mut PlayerBreakSpeedEvent) {
+    let (Some(nivel), Some(p)) = (h.client_session().client_level(), h.local_player()) else { return };
+    let ([x, y, w], ahora, quien) = (e.pos, e.new_speed, p.entity());
+    let Some(s) = nivel.block_state(h, e.pos) else { return };
+    let item = h.living(quien).and_then(|v| v.hand_item(h, Hand::Main));
+    let (donde, giro) = (quien.position(h).unwrap_or_default(), quien.rotation(h).unwrap_or_default());
+    let r = mirando(h, || cliente(De::Prediccion, "velocidad", "(IIIIF[BDDDFFZLjava/lang/String;I)F", |j, llamar| Ok(llamar(&[i(x), i(y), i(w), i(numero(s)), f(ahora),
+        obj(&en_java(j, h, item.as_ref())?), d(donde[0]), d(donde[1]), d(donde[2]), f(giro[0]), f(giro[1]), z(quien.is_shift_key_down(h).unwrap_or(false)),
+        obj(&cadena(j, modo(p.game_mode(h)))?), i(p.food(h).map_or(20, |c| c.level))])?.f()?)));
+    if let Some(r) = r { e.new_speed = r; }
+}
+
+/// Una tecla, por su nombre, o un botón del ratón, por su número: el jugador lo apretó o lo soltó.
+pub fn aprieta(tecla: Option<&str>, boton: i32, abajo: bool) {
+    if CLIENTE.get().is_none() { return; }
+    cliente(De::Globos, "aprieta", "(Ljava/lang/String;IZ)V", |j, f| {
+        let nombre = match tecla { Some(t) => JObject::from(cadena(j, t)?), None => JObject::null() };
+        f(&[obj(&nombre), i(boton), z(abajo)]).map(drop)
+    });
 }
 
 fn idioma(h: &dyn ClientHost) -> u64 {
@@ -465,6 +610,27 @@ pub fn puede_comer(h: &dyn Host, e: &CanEatWithPlayerEvent<'_>) -> Option<bool> 
 pub fn comparador(h: &dyn LevelHost, e: &mut AnalogOutputEvent) {
     if !aqui(&e.dimension) || !le_importa(e.state, COMPARADOR) { return; }
     if let Some(n) = entrar(mano_lee(h), false, |j, hora| j.entero(M::Comparador, &[i(e.pos.x), i(e.pos.y), i(e.pos.z), i(numero(e.state)), i(lado(e.face)), l(hora)])) { e.output = n; }
+}
+
+/// `Hooks::neighbor_notify`: pasa con cada cambio del mundo, así que lo primero es ver si a alguien le importa.
+pub fn avisa_vecinos(h: &dyn LevelHost, e: &NeighborNotifyEvent) {
+    if ESCUCHAN.get().is_none_or(|b| b & VECINOS == 0) || !aqui(&e.dimension) { return; }
+    entrar(mano_lee(h), false, |j, hora| j.nada(M::AvisaVecinos, &[i(e.pos.x), i(e.pos.y), i(e.pos.z), i(numero(e.state)), i(e.skipped_side.map_or(-1, lado)), l(hora)]));
+}
+
+/// `Hooks::player_break_speed`: en cada tic que alguien pica. En una partida de un jugador lo pregunta solo el servidor.
+pub fn velocidad(h: HostSide, e: &mut PlayerBreakSpeedEvent) {
+    if ESCUCHAN.get().is_none_or(|b| b & VELOCIDAD == 0) { return; }
+    let h = match h { HostSide::Server(h) => h, HostSide::Client(h) => return velocidad_cliente(h, e) };
+    let Some((m, quien)) = el_que_actua(h) else { return };
+    let Mano::Todo(_, nivel) = m else { return };
+    let ([x, y, w], ahora) = (e.pos, e.new_speed);
+    let Some(s) = nivel.block_state(h_de(m), e.pos.into()) else { return };
+    let r = entrar(m, true, |j, hora| {
+        if !presentar(j, h_de(m), quien)? { bail!("no se encontró al que pica"); }
+        Ok(j.llamar(M::Velocidad, Primitive::Float, &[i(x), i(y), i(w), i(numero(s)), f(ahora), l(hora)])?.f()?)
+    });
+    if let Some(r) = r { e.new_speed = r; }
 }
 
 pub fn copiar(h: &dyn Host, e: &CloneItemStackEvent<'_>) -> Option<ItemStack> {
@@ -743,12 +909,29 @@ extern "system" fn avisar_comparadores(_: JNIEnv, _: JClass, x: jint, y: jint, z
     if let (Some((h, l)), Some(s)) = (todo(), de_numero(estado)) { let _ = l.update_neighbors(h, [x, y, z], s, NeighbourUpdate::OutputSignal); }
 }
 
-extern "system" fn aviso(mut env: JNIEnv, _: JClass, json: JString, sobre_la_barra: jboolean) {
+/// Java parte en dos el número de cada quien.
+fn uuid(alto: jlong, bajo: jlong) -> u128 { (alto as u64 as u128) << 64 | bajo as u64 as u128 }
+
+extern "system" fn donde(env: JNIEnv, _: JClass, alto: jlong, bajo: jlong) -> jdoubleArray {
+    let quien = uuid(alto, bajo);
+    let r = todo().and_then(|(h, nivel)| {
+        let p = h.player(quien).filter(|p| p.level(&*h) == Some(nivel))?.entity();
+        let ([x, y, w], [giro, inclinacion]) = (p.position(&*h)?, p.rotation(&*h)?);
+        let a = env.new_double_array(5).ok()?;
+        env.set_double_array_region(&a, 0, &[x, y, w, giro as f64, inclinacion as f64]).ok()?;
+        Some(a.into_raw())
+    });
+    r.unwrap_or(std::ptr::null_mut())
+}
+
+extern "system" fn aviso(mut env: JNIEnv, _: JClass, alto: jlong, bajo: jlong, json: JString, sobre_la_barra: jboolean) {
     let (json, Some((h, _))) = (texto(&mut env, &json), todo()) else { return };
-    let Some(p) = h.player(QUIEN.get()) else { return };
-    let t = mod_api::serde_json::from_str(&json).map(|v| de_json(&v)).unwrap_or_else(|_| Text::literal(json));
+    let Some(p) = h.player(uuid(alto, bajo)) else { return };
+    let t = texto_de(&json);
     let _ = if sobre_la_barra != 0 { p.action_bar(h, t) } else { p.tell(h, t) };
 }
+
+fn texto_de(json: &str) -> Text { mod_api::serde_json::from_str(json).map(|v| de_json(&v)).unwrap_or_else(|_| Text::literal(json)) }
 
 /// Un texto de Minecraft escrito en JSON.
 fn de_json(v: &Value) -> Text {
@@ -783,7 +966,9 @@ pub(super) fn funciones() -> Vec<NativeMethod> {
         n("lanzar", "(Ljava/lang/String;[BDDD)Z", lanzar as *mut c_void),
         n("cambioDeEfecto", "(ILjava/lang/String;FF)V", cambio_de_efecto as *mut c_void),
         n("avisarComparadores", "(IIII)V", avisar_comparadores as *mut c_void),
-        n("aviso", "(Ljava/lang/String;Z)V", aviso as *mut c_void),
+        n("aviso", "(JJLjava/lang/String;Z)V", aviso as *mut c_void),
+        n("contestar", "(Ljava/lang/String;Z)V", comandos::contestar as *mut c_void),
+        n("donde", "(JJ)[D", donde as *mut c_void),
     ]
 }
 

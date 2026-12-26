@@ -1,5 +1,6 @@
 package horizon.juego;
 
+import horizon.capa.Injertos;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -8,7 +9,10 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.util.context.ContextKey;
 import net.minecraft.util.context.ContextKeySet;
 import net.minecraft.world.InteractionHand;
@@ -72,8 +76,8 @@ public final class Toques {
     private static InteractionHand mano(boolean otra) { return otra ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND; }
 
     /** Los pasos de siempre alrededor de algo que hace el jugador. */
-    private interface Paso { int dar(JugadorRust j); }
-    private static long conJugador(long hora, long azar, String que, Object[] resto, Paso p) { return conJugador(null, hora, azar, que, resto, p); }
+    interface Paso { int dar(JugadorRust j); }
+    static long conJugador(long hora, long azar, String que, Object[] resto, Paso p) { return conJugador(null, hora, azar, que, resto, p); }
     /** Con el lugar donde pasa, si no es donde está parado. */
     private static long conJugador(BlockPos donde, long hora, long azar, String que, Object[] resto, Paso p) {
         int antes = Bloques.entrar(TODO, hora, azar), r = 0;
@@ -178,19 +182,79 @@ public final class Toques {
         });
     }
 
-    /** El jugador entró a la partida. */
-    public static long entra(long hora, long azar) { return conJugador(hora, azar, "entra", new Object[0], j -> { Eventos.disparar(Eventos.ENTRA, null, j); return 0; }); }
+    // ---- Entrar, salir y lo que pasa mientras tanto ----
+
+    /**
+     * El jugador entró a la partida.
+     *
+     * @param id      su número de criatura en Horizon
+     * @param deAqui  si es quien juega en este equipo: a ese se le pueden mandar mensajes
+     */
+    public static long entra(String nombre, int id, boolean deAqui, long hora, long azar) { return entra(nombre, id, deAqui ? Correo.delCliente() : "-", deAqui, hora, azar); }
+
+    private static long entra(String nombre, int id, String canales, boolean deAqui, long hora, long azar) {
+        return conJugador(hora, azar, "entra", new Object[]{nombre, id, canales}, j -> {
+            j.entrar(nombre, id);
+            if (deAqui) Correo.entra(j.getUUID(), nombre, id);
+            // El cliente dice qué mensajes entiende antes que nada, como en Minecraft: un mod puede mandar el primero apenas alguien entra.
+            if (!canales.equals("-")) j.connection.handleCustomPayload(Correo.presentacion(canales));
+            for (String e : Eventos.PARTIDA) Eventos.hay(e); // que un mod roto no les corte el aviso a los demás
+            var lista = Bloques.nivel.getServer().getPlayerList();
+            Injertos.correr(() -> lista, Injertos.LISTA, "placeNewPlayer", j.tubo, j, net.minecraft.server.network.CommonListenerCookie.createInitial(j.getGameProfile(), false));
+            return 0;
+        });
+    }
 
     /** Se fue. Ya no hay a quién cambiarle nada, así que el mod lo ve como estaba la última vez. */
     public static long sale(long alto, long bajo, long hora, long azar) {
         int antes = Bloques.entrar(TODO, hora, azar);
         try {
             JugadorRust j = JugadorRust.despedir(new java.util.UUID(alto, bajo));
-            if (j != null) Eventos.disparar(Eventos.SALE, null, j);
+            if (j != null) {
+                Injertos.correr(() -> j.tubo, Injertos.CABLE, "handleDisconnection");
+                var lista = Bloques.nivel.getServer().getPlayerList();
+                Injertos.correr(() -> lista, Injertos.LISTA, "remove", j);
+                j.salir();
+                Correo.sale(j.getUUID());
+            }
             Bloques.cerrarEntrada();
         } finally { azar = Bloques.salir(antes, 0); }
         return azar;
     }
+
+    /** Cuántos mensajes de los mods del cliente hay para entregar. */
+    public static int mensajes() { return Correo.esperanEnElServidor(); }
+
+    /** Le entrega al mod del servidor un mensaje que mandó su parte del cliente. */
+    public static long recibe(long hora, long azar) {
+        Correo.Carta c = Correo.paraElServidor();
+        return c == null ? azar : recibe(c.bytes(), c.suelto(), hora, azar);
+    }
+    private static long recibe(byte[] b, net.minecraft.network.protocol.Packet<?> suelto, long hora, long azar) {
+        return conJugador(hora, azar, "recibe", new Object[]{Correo.hex(b)}, j -> {
+            // Minecraft tampoco deja que un mensaje malo tumbe la partida: lo avisa y sigue.
+            try { j.connection.handleCustomPayload(b != null ? Correo.delCliente(b) : (net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket) suelto); }
+            catch (RuntimeException e) { Bloques.avisar("un mod falló al recibir un mensaje en el servidor: " + e); }
+            return 0;
+        });
+    }
+
+    /**
+     * Lo que los mods meten en el tic del jugador. El tic en sí lo hace Horizon. No se anota para el árbitro,
+     * por lo mismo que los otros momentos del tic.
+     */
+    public static long ticJugador(long hora, long azar) {
+        int antes = Bloques.entrar(TODO, hora, azar);
+        try {
+            JugadorRust j = Bloques.actua = Bloques.jugador();
+            Injertos.correr(() -> j, Injertos.JUGADOR_SERVIDOR, "tick");
+            Injertos.correr(() -> j, Injertos.JUGADOR_SERVIDOR, "doTick", null, () -> Injertos.correr(() -> j, Injertos.JUGADOR, "tick"));
+            j.entregar(Bloques.entidades());
+            Bloques.cerrarEntrada();
+        } finally { azar = Bloques.salir(antes, 0); }
+        return azar;
+    }
+    private static boolean hayTicJugador() { return Injertos.hay(Injertos.JUGADOR_SERVIDOR, "tick") || Injertos.hay(Injertos.JUGADOR_SERVIDOR, "doTick") || Injertos.hay(Injertos.JUGADOR, "tick"); }
 
     /** Un momento del tic: ver Eventos.TICS. No se anota para el árbitro: ahí los mods hacen lo que dejaron pendiente en cualquier otro lugar. */
     public static long ticGeneral(int cual, long hora, long azar) {
@@ -339,6 +403,56 @@ public final class Toques {
         } finally { Bloques.salir(antes, 0); }
     }
 
+    /**
+     * Un bloque les avisa a sus vecinos que cambió. Lo hace Horizon; aquí corre lo que un mod metió en ese momento
+     * (el que hace caer las hojas de un árbol cortado, por ejemplo). "Menos" es el lado al que no le avisa, o -1.
+     */
+    public static void avisaVecinos(int x, int y, int z, int estado, int menos, long hora) {
+        int antes = Bloques.entrar(Bloques.LEER, hora, -1);
+        try {
+            BlockPos p = new BlockPos(x, y, z);
+            Block b = Block.stateById(estado).getBlock();
+            if (menos < 0) Injertos.correr(() -> Bloques.nivel, Injertos.MUNDO, "updateNeighborsAt", p, b);
+            else Injertos.correr(() -> Bloques.nivel, Injertos.MUNDO, "updateNeighborsAtExceptFromFacing", p, b, Direction.from3DDataValue(menos));
+        } finally { Bloques.salir(antes, 0); }
+    }
+
+    /**
+     * El jugador que se presentó toca un orbe de experiencia. Corre el método entero de Minecraft, con lo que
+     * le hayan cambiado los mods: la espera, el encantamiento que repara y los puntos salen todos de ahí.
+     *
+     * @param cuenta cuántos orbes hay juntos en ese
+     * @return 0 si no lo recogió; si no, uno más de los que quedan
+     */
+    public static long orbe(int id, int valor, int cuenta, double x, double y, double z, long hora, long azar) {
+        return conJugador(BlockPos.containing(x, y, z), hora, azar, "orbe", new Object[]{id, valor, cuenta, x, y, z}, j -> {
+            ExperienceOrb o = new ExperienceOrb(Bloques.nivel, x, y, z, valor);
+            o.setId(id);
+            Interno.poner(ExperienceOrb.class, "count", o, cuenta);
+            j.takeXpDelay = 0; // Horizon no avisa mientras todavía espera
+            o.playerTouch(j);
+            int quedan = o.isRemoved() ? 0 : Interno.<Integer>leer(ExperienceOrb.class, "count", o);
+            if (quedan == cuenta && j.takeXpDelay == 0) return 0;
+            RandomSource r = RandomSource.create(hora); // el sonido lo elige cada cliente por su lado: no gasta del azar del mundo
+            Bloques.nivel.playSound(null, x, y, z, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.1f, (r.nextFloat() - r.nextFloat()) * 0.35f + 0.9f);
+            return 1 + Math.min(quedan, 30000);
+        });
+    }
+
+    /** Qué tan rápido pica un bloque el jugador que se presentó. "Rapidez" es la que calculó Horizon, y devuelve la que quieren los mods. */
+    public static float velocidad(int x, int y, int z, int estado, float rapidez, long hora) {
+        int antes = Bloques.entrar(Bloques.LEER, hora, -1);
+        JugadorRust j = Bloques.jugador();
+        Bloques.anotar(j, Bloques.SIN_AZAR, "velocidad", x, y, z, estado, rapidez);
+        try {
+            float r = Pica.rapidez(j, Bloques.nivel, new BlockPos(x, y, z), Block.stateById(estado), rapidez);
+            Bloques.contestar(String.valueOf(r));
+            return r;
+        } finally {
+            Bloques.salir(antes, 0);
+        }
+    }
+
     /** Qué objeto da al elegirlo. */
     public static byte[] copiar(int x, int y, int z, int estado, boolean conDatos, long hora) {
         int antes = Bloques.entrar(Bloques.LEER, hora, -1);
@@ -454,12 +568,16 @@ public final class Toques {
         int n = (Eventos.hay(Eventos.BLOQUE) ? 1 : 0) | (Eventos.hay(Eventos.CRIATURA) ? 2 : 0) | (Eventos.hay(Eventos.BOTIN) ? 4 : 0)
                 | (cambiada(DispenserBlock.class, BlockPos.class) ? 8 : 0) | (cambiada(Item.class, net.minecraft.world.item.context.UseOnContext.class) ? 16 : 0)
                 | (cambiada(net.minecraft.world.entity.player.Player.class, boolean.class) ? 32 : 0);
-        String[] otros = {Eventos.OBJETO, Eventos.ANTES_DE_ROMPER, Eventos.ROTO, Eventos.GOLPE_BLOQUE, Eventos.GOLPE_CRIATURA, Eventos.TICS.get(0), Eventos.TICS.get(1), Eventos.TICS.get(2), Eventos.TICS.get(3), Eventos.ENTRA, Eventos.SALE};
+        String[] otros = {Eventos.OBJETO, Eventos.ANTES_DE_ROMPER, Eventos.ROTO, Eventos.GOLPE_BLOQUE, Eventos.GOLPE_CRIATURA, Eventos.TICS.get(0), Eventos.TICS.get(1), Eventos.TICS.get(2), Eventos.TICS.get(3)};
         for (int i = 0; i < otros.length; i++) if (Eventos.hay(otros[i])) n |= 64 << i;
+        if (hayTicJugador()) n |= 1 << 15;
+        if (Injertos.hay(Injertos.MUNDO, "updateNeighborsAt") || Injertos.hay(Injertos.MUNDO, "updateNeighborsAtExceptFromFacing")) n |= 1 << 16;
+        if (Injertos.cambiado(Injertos.BLOQUE, "getDestroyProgress") || Injertos.cambiado(Injertos.JUGADOR, "getDestroySpeed")) n |= 1 << 17;
+        if (Injertos.cambiado(Injertos.ORBE, "playerTouch")) n |= 1 << 18;
         // Los que no usan los avisos de Fabric sino su propio mixin: no se sabe en cuál método, así que se les pregunta en todos.
         if (ajena(net.minecraft.server.level.ServerPlayerGameMode.class, null)) n |= 1 | 64 << 0 | 64 << 3;
         if (ajena(net.minecraft.world.entity.player.Player.class, Entity.class)) n |= 64 << 4;
-        System.err.println("[rush] los mods escuchan " + Integer.toBinaryString(n) + " (de derecha a izquierda: clic en bloques, en criaturas, botines, dispensadores, cualquier objeto, comer, usar, antes de romper, roto, golpear bloques, golpear criaturas, cuatro momentos del tic, entrar, salir)");
+        System.err.println("[rush] los mods escuchan " + Integer.toBinaryString(n) + " (de derecha a izquierda: clic en bloques, en criaturas, botines, dispensadores, cualquier objeto, comer, usar, antes de romper, roto, golpear bloques, golpear criaturas, cuatro momentos del tic, tic del jugador, avisos a los vecinos, velocidad al picar, orbes de experiencia)");
         return n;
     }
 
@@ -534,13 +652,18 @@ public final class Toques {
             case "roto" -> roto(x, y, z, n[7], t[8].equals("-") ? null : bytes(t[8]), hora, azar);
             case "golpearBloque" -> golpearBloque(x, y, z, n[7], hora, azar);
             case "golpearCriatura" -> golpearCriatura(n[7], hora, azar);
-            case "entra" -> entra(hora, azar);
+            case "entra" -> entra(t[7], n[8], t[9], false, hora, azar);
+            case "recibe" -> t[7].equals("-") ? azar : recibe(bytes(t[7]), null, hora, azar);
+            case "comando" -> Comandos.comando(letras(t[7]), n[8], Double.parseDouble(t[9]), Double.parseDouble(t[10]), Double.parseDouble(t[11]), Float.parseFloat(t[12]), Float.parseFloat(t[13]), hora, azar);
+            case "comandoDeNadie" -> Comandos.comandoDeNadie(letras(t[7]), n[8], n[9], Double.parseDouble(t[10]), Double.parseDouble(t[11]), Double.parseDouble(t[12]), Float.parseFloat(t[13]), Float.parseFloat(t[14]), hora, azar);
             case "pisar" -> pisar(x, y, z, n[7], n[8], hora, azar);
             case "impacto" -> impacto(t[7], n[8], n[9] == 1, n[10] == 1, n[11], n[12], n[13], n[14], Double.parseDouble(t[15]), Double.parseDouble(t[16]), Double.parseDouble(t[17]), hora, azar);
             // Estos contestan algo que no cabe en un número: se compara con Bloques.contestar.
             case "caer" -> sinResultado(azar, () -> caer(x, y, z, n[7], t[8], Double.parseDouble(t[9]), Float.parseFloat(t[10]), hora));
             case "dentro" -> sinResultado(azar, () -> dentro(x, y, z, n[7], t[8], n[9] == 1, hora));
             case "comparador" -> sinResultado(azar, () -> comparador(x, y, z, n[7], n[8], hora));
+            case "orbe" -> orbe(n[7], n[8], n[9], Double.parseDouble(t[10]), Double.parseDouble(t[11]), Double.parseDouble(t[12]), hora, azar);
+            case "velocidad" -> sinResultado(azar, () -> velocidad(x, y, z, n[7], Float.parseFloat(t[8]), hora));
             case "copiar" -> sinResultado(azar, () -> copiar(x, y, z, n[7], n[8] == 1, hora));
             case "dispensador" -> sinResultado(azar, () -> dispensador(x, y, z, bytes(t[7]), hora));
             case "botin" -> sinResultado(azar, () -> botin(t[7], nada(t[8]), n[9], n[10] == 1, nada(t[11]), Double.parseDouble(t[12]), Double.parseDouble(t[13]), Double.parseDouble(t[14]), bytes(t[15]), t.length > 16 ? bytes(t[16]) : new byte[0], hora));
@@ -554,6 +677,7 @@ public final class Toques {
         return Bloques.azar();
     }
     private static String nada(String s) { return s.equals("null") ? null : s; }
+    private static String letras(String s) { return new String(bytes(s), java.nio.charset.StandardCharsets.UTF_8); }
     private static byte[] bytes(String s) { return s.equals("-") ? null : HexFormat.of().parseHex(s); }
 
     static String hex(byte[] b) { return b == null ? "-" : HexFormat.of().formatHex(b); }

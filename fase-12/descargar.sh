@@ -11,5 +11,5 @@ while read -r huella enlace; do
   bien() { [ -f "$f" ] && echo "$huella  $f" | sha512sum -c --status; }
   bien || { echo "$(basename "$f")"; curl -fsSL -o "$f" "$enlace"; bien || { echo "No es el archivo esperado: $f"; exit 1; }; }
   echo "$f" >> "$C/lista.txt"
-done < mods.txt
+done < "${LISTA:-mods.txt}" # otra fase puede traer su propia lista
 echo "$(wc -l < "$C/lista.txt") archivos listos en $C"

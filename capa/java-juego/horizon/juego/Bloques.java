@@ -25,6 +25,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BonemealSource;
 import net.minecraft.world.level.block.BonemealableBlock;
 import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.SignBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
@@ -40,6 +41,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
 
 /**
  * La puerta por la que Horizon le pregunta a un bloque o a un objeto qué hace.
@@ -84,6 +86,7 @@ public final class Bloques {
         pendientes.clear();
         Huespedes.olvidar();
         senales.clear();
+        Correo.olvidar();
         JugadorRust.olvidar();
         JugadorRust.deMentira(nivel);
     }
@@ -95,6 +98,8 @@ public final class Bloques {
     static Entidades entidades() { return entidades; }
     static JugadorRust jugador() { return jugador; }
     static byte[] item(ItemStack s) { return entidades.item(s); }
+    /** El jugador de esta entrada, si lo hay: dónde está ya se sabe. */
+    static JugadorRust actua;
     /** Si se está probando un bloque que no es el de verdad, su entidad. */
     static BlockEntity sustituto;
 
@@ -122,7 +127,7 @@ public final class Bloques {
         if (dentro == 1) Huespedes.despedir(); // lo que cambió queda pendiente si aquí no se podía
         permiso = antes;
         dentro--;
-        if (dentro == 0) entidades.terminar();
+        if (dentro == 0) { actua = null; entidades.terminar(); }
         return r;
     }
 
@@ -163,6 +168,7 @@ public final class Bloques {
     /** Para el árbitro: qué se va a hacer, con los mismos números que mandó Horizon. */
     static void anotar(JugadorRust j, long azar, String que, int x, int y, int z, Object... resto) {
         if (j != null && (Testigo.puro || Testigo.anota())) j.getRandom().setSeed(hora); // el azar del jugador es suyo, y hay que poder repetirlo
+        if (j != null || Testigo.puro) actua = j;
         if (dentro != 1 || !Testigo.anota()) return;
         StringBuilder sb = new StringBuilder(que);
         for (Object o : resto) sb.append(' ').append(o);
@@ -200,6 +206,7 @@ public final class Bloques {
     static JugadorRust jugadorAnotado(String s) {
         String[] t = s.split(" ");
         jugador = JugadorRust.de(nivel, UUID.fromString(t[0]));
+        jugador.permiso = Integer.parseInt(t[18]);
         jugador.estar(Double.parseDouble(t[1]), Double.parseDouble(t[2]), Double.parseDouble(t[3]), Float.parseFloat(t[4]), Float.parseFloat(t[5]), t[6].equals("1"), t[7],
                 Integer.parseInt(t[8]), Integer.parseInt(t[9]), Float.parseFloat(t[10]), Float.parseFloat(t[11]), Float.parseFloat(t[12]));
         if (!t[13].equals("-")) for (String e : t[13].split(";")) {
@@ -318,8 +325,9 @@ public final class Bloques {
 
     /** Quién va a usar algo, y cómo está. Hay que llamarla antes de usar(). */
     public static void jugador(long a, long b, double x, double y, double z, float giro, float inclinacion, boolean agachado,
-                               String modo, int ranura, int comida, float saturacion, float cansancio, float vida) {
+                               String modo, int ranura, int comida, float saturacion, float cansancio, float vida, int permiso) {
         jugador = JugadorRust.de(nivel, new UUID(a, b));
+        jugador.permiso = permiso;
         jugador.estar(x, y, z, giro, inclinacion, agachado, modo, ranura, comida, saturacion, cansancio, vida);
     }
 
@@ -599,6 +607,13 @@ public final class Bloques {
     private static boolean turnoDeCliente(Block b) {
         try { return TURNO_DE_CLIENTE != null && (boolean) TURNO_DE_CLIENTE.invoke(null, b); }
         catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
+
+    /** Los bloques de Minecraft que tienen turnos: al fuego, a las hojas o al agua un mod les puede programar uno. Se pregunta al compilar. */
+    public static String conTurno() {
+        return BuiltInRegistries.BLOCK.entrySet().stream().filter(e -> e.getKey().identifier().getNamespace().equals("minecraft"))
+                .filter(e -> e.getValue() instanceof LiquidBlock || cambia(e.getValue().getClass(), "tick"))
+                .map(e -> "turno|" + e.getKey().identifier()).sorted().collect(Collectors.joining("\n"));
     }
 
     /** Un bit por cada cosa que este bloque hace a su manera. A lo demás ni se le pregunta. */

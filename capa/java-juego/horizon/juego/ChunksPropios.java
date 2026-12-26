@@ -1,6 +1,7 @@
 package horizon.juego;
 
 import net.minecraft.world.level.Level;
+import net.minecraft.network.PacketProcessor;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -63,6 +64,7 @@ public final class ChunksPropios extends ServerChunkCache {
         Interno.poner(ServerChunkCache.class, "mainThread", this, hilo);
         Interno.poner(Level.class, "thread", nivel, hilo);
         Interno.poner(MinecraftServer.class, "serverThread", nivel.getServer(), hilo);
+        Interno.poner(PacketProcessor.class, "runningThread", nivel.getServer().packetProcessor(), hilo);
         hilo.setContextClassLoader(ChunksPropios.class.getClassLoader());
     }
 

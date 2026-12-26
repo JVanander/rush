@@ -1,5 +1,7 @@
 package horizon.juego;
 
+import com.mojang.authlib.GameProfile;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -20,8 +22,8 @@ import net.minecraft.world.phys.Vec3;
  * aceptó el clic, porque si no lo aceptó prueba con la otra mano. Sin esto, poner algo
  * en una tabla de cortar lo pone con una mano y lo quita con la otra.
  *
- * Aquí corre ese primer paso: el mismo código del mod, en un mundo aparte que solo tiene
- * el bloque tocado y sus vecinos. Lo que cambie en él no llega a ningún lado.
+ * Aquí corre ese primer paso: el mismo código del mod, en un mundo aparte que lee los bloques
+ * del de Horizon ({@link NivelCliente#prestado}). Lo que cambie en él no llega a ningún lado.
  */
 public final class Prediccion {
     private Prediccion() { }
@@ -32,19 +34,24 @@ public final class Prediccion {
     /** Un jugador cualquiera del lado del cliente. */
     static JugadorCliente alguien() { deMentira(); return jugador; }
 
+    /** La conexión de quien juega en este equipo. */
+    public static synchronized ClientPacketListener conexion() { return Bloques.nivel == null ? null : deMentira().conexion(); }
+
     /** Lo arma el hilo del servidor, antes de que alguien pueda hacer clic. */
-    public static synchronized void preparar() {
+    public static synchronized void preparar() { nacer(NivelCliente.NADIE, 1); }
+
+    /** Un mundo de cliente nuevo, con su jugador y su conexión, como cada vez que alguien entra a una partida. */
+    static synchronized void nacer(GameProfile perfil, int id) {
+        Sesion.salir();
         Vista.olvidar();
-        deMentira();
+        nivel = NivelCliente.crear(Bloques.nivel.getServer(), perfil);
+        jugador = nivel.jugador(id);
+        datos = new Entidades(nivel);
     }
 
     /** El mundo del cliente, cuando todavía nadie entró a uno. */
     static synchronized NivelCliente deMentira() {
-        if (nivel == null) {
-            nivel = NivelCliente.crear(Bloques.nivel.getServer());
-            jugador = nivel.jugador();
-            datos = new Entidades(nivel);
-        }
+        if (nivel == null) nacer(NivelCliente.NADIE, 1);
         return nivel;
     }
 
@@ -71,8 +78,20 @@ public final class Prediccion {
         var donde = new BlockHitResult(new Vec3(hx, hy, hz), Direction.from3DDataValue(cara), p, adentro);
         Cliente.mudo().hitResult = donde; // a lo que apunta
         ItemStack s = jugador.getItemInHand(mano);
-        int r = Bloques.numero(Cliente.enElMundo(() -> que == Bloques.OBJETO ? jugador.usar(s, mano) : Bloques.probar(nivel, jugador, que, b, s, mano, donde)));
+        int r = Bloques.numero(Cliente.prestado(() -> que == Bloques.OBJETO ? jugador.usar(s, mano) : Bloques.probar(nivel, jugador, que, b, s, mano, donde)));
         return jugador.quiereAbrir() ? 1 : jugador.empezoAUsar() ? Bloques.EMPEZAR : r;
+    }
+
+    /**
+     * Qué tan rápido pica quien juega. En Minecraft lo calculan los dos lados, cada uno por su cuenta: el cliente
+     * decide cuándo terminó, y el servidor revisa que no sea antes de tiempo. Lo demás, como {@link Toques#velocidad}.
+     */
+    public static synchronized float velocidad(int x, int y, int z, int estado, float rapidez, byte[] item, double jx, double jy, double jz, float giro, float inclinacion, boolean agachado, String modo, int comida) {
+        deMentira();
+        Thread.currentThread().setContextClassLoader(Prediccion.class.getClassLoader());
+        jugador.estar(jx, jy, jz, giro, inclinacion, agachado, modo, comida);
+        jugador.setItemInHand(InteractionHand.MAIN_HAND, datos.item(item));
+        return Cliente.prestado(() -> Pica.rapidez(jugador, nivel, new BlockPos(x, y, z), Block.stateById(estado), rapidez));
     }
 
     static void poner(BlockPos p, BlockState s) {

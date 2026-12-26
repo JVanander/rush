@@ -50,8 +50,13 @@ final class Salidas {
     static native void queda(byte[] item);
     /** Cambió la señal que ese bloque le da a un comparador. */
     static native void avisarComparadores(int x, int y, int z, int estado);
-    /** Un texto de Minecraft, en JSON, sobre la barra del jugador o en su chat. */
-    static native void aviso(String json, boolean sobreLaBarra);
+    /** Un texto de Minecraft, en JSON, sobre la barra de ese jugador o en su chat. */
+    static native void aviso(long alto, long bajo, String json, boolean sobreLaBarra);
+    /** Lo que contesta el comando que está corriendo. "Falla" es por qué no se pudo. */
+    static native void contestar(String json, boolean falla);
+
+    /** Dónde está ese jugador (x, y, z, giro, inclinación), o null si no está en este mundo. */
+    static native double[] donde(long alto, long bajo);
 
     // Las criaturas y las cosas del suelo: ver Huespedes. -1 es el jugador que está usando algo, y 0 nadie.
     /** Todos sus datos, o null si ya no está. */

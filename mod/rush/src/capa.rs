@@ -240,7 +240,8 @@ impl Capa {
         let c = env.find_class("horizon/capa/Puente")?;
         let puente = env.new_global_ref(&c)?;
         if let Some(mods) = mods {
-            let carpeta = std::env::var("RUSH_CARPETA").unwrap_or_else(|_| std::env::temp_dir().join("rush").display().to_string());
+            // La carpeta del juego, donde ya está parado Horizon: ahí buscan los mods su `config`, unos por Fabric y otros a secas.
+            let carpeta = std::env::var("RUSH_CARPETA").or_else(|_| std::env::current_dir().map(|d| d.display().to_string()))?;
             let (minecraft, nuestros) = jars.split_once(';').context("faltan los jars de la capa")?;
             let textos: Vec<JObject> = [minecraft, nuestros, &mixins, &mods, &carpeta, &tabla_campos(), ""].iter()
                 .map(|s| env.new_string(s).map(JObject::from)).collect::<jni::errors::Result<_>>()?;

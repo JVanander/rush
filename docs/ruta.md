@@ -52,22 +52,22 @@ Solo se decide al terminar un grupo, nunca en medio.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="graficas/ruta-grupos-oscuro.svg">
-  <img alt="Gráfica: hoy 66 de 135 mods tienen todas sus piezas; con mensajes y comandos, 89; con avisos y teclas, 103; con datos, barcos y ropa, 115; con colores y edificios, 123; con criaturas, 127; con lo demás, 135" src="graficas/ruta-grupos-claro.svg">
+  <img alt="Gráfica: hoy 84 de 135 mods tienen todas sus piezas; con archivos de datos, 95; con avisos de criaturas, 104; con datos del mundo, barcos y ropa, 118; con colores y edificios, 125; con criaturas, 127; con lo demás, 135" src="graficas/ruta-grupos-claro.svg">
 </picture>
 
-*Cómo leerla: tener las piezas es necesario, pero no alcanza. De los 66 de hoy, 29 traen además Mixins, y a esos les falta lo suyo.*
+*Cómo leerla: tener las piezas es necesario, pero no alcanza. De los 84 de hoy, 46 traen además Mixins, y a algunos les falta lo suyo. Antes de la [fase 13](../fase-13/README.md) eran 66.*
 
 | Grupo | Estado | Qué hay que construir | Mods de ejemplo |
 |---|---|---|---|
 | **1 y 2** | ✅ [Fase 12](../fase-12/README.md): 36 mods, 33 funcionando | Varios mods a la vez, paquetes de datos, avisos del jugador | Beautify, Stoneworks, Visual Workbench, Gardener's Dream |
-| **3** | Sigue | Mensajes entre cliente y servidor, comandos, archivos de datos propios | Armor Statues, AppleSkin, FallingTree |
-| **4** | | Avisos de criaturas, teclas | Superflat World No Slimes, Client Sort, Penchant |
+| **3** | ✅ [Fase 13](../fase-13/README.md): 4 mods probados, 10 más cargan | Mensajes entre cliente y servidor, comandos, teclas, dibujos en pantalla | AppleSkin, FallingTree, KleeSlabs |
+| **4** | Sigue | Archivos de datos propios, avisos de criaturas | Client Sort, Universal Bone Meal, Penchant |
 | **5** | | Datos guardados en el mundo, asientos y barcos, ropa | Serene Seasons, Trinkets, Old Cannons |
-| **6** | | Colores, líneas en el mundo, avisos en pantalla y construcciones | Simple Voice Chat, Damage Numbers, Not Enough Trials |
+| **6** | | Colores, líneas en el mundo y construcciones | Simple Voice Chat, Damage Numbers, Not Enough Trials |
 | **7** | | Criaturas nuevas | Carry On, Useless Reptile |
 | **8** | | Lo que piden muy pocos: internet, sombreadores, líquidos | Enderscape, Lootr, Jade, Xaero's World Map |
 
-El orden puede cambiar. Los Mixins se van conectando en cada grupo, según los mods que entren. Varias de estas piezas ya las resolvió otro proyecto con la misma licencia, y [vamos a apoyarnos en él](horizon.md#qué-aprovechamos-de-su-código).
+El orden puede cambiar. Los Mixins se van conectando en cada grupo, según los mods que entren. Varias de estas piezas ya las resolvió otro proyecto con la misma licencia, y [nos apoyamos en él](horizon.md#qué-aprovechamos-de-su-código).
 
 ## Qué vamos a publicar
 
@@ -78,5 +78,5 @@ Antes falta poder instalarla sin compilar nada. Hoy sigue siendo un script.
 ## Qué tan seguro es esto
 
 - **Medido:** qué piezas y qué Mixins trae cada archivo, y las versiones y descargas que había en Modrinth el 25 de diciembre de 2026.
-- **Probado jugando:** solo los grupos 1 y 2.
+- **Probado jugando:** los grupos 1 y 2, y cuatro mods del 3.
 - **Estimado por nosotros:** el orden y la dificultad de lo que sigue. Contar piezas leyendo archivos deja escapar cosas, y ya nos pasó: Armor Statues y Superflat World No Slimes parecían listos, pero lo que les falta está escondido en sus librerías.

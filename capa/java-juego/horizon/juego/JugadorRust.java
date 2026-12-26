@@ -1,16 +1,17 @@
 package horizon.juego;
 
 import com.mojang.authlib.GameProfile;
-import com.mojang.serialization.JsonOps;
-import io.netty.channel.ChannelFutureListener;
+import net.minecraft.commands.CommandSource;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.Holder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.network.protocol.game.ClientboundCooldownPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.Identifier;
@@ -19,6 +20,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.server.permissions.PermissionSet;
+import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.damagesource.DamageSource;
@@ -43,6 +46,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,18 +61,21 @@ import java.util.stream.Collectors;
  * verdad, para que las criaturas y los mods lo reconozcan, pero no hace nada por
  * su cuenta: Rust dice dónde está, qué lleva y cómo está parado.
  */
-public final class JugadorRust extends ServerPlayer {
+public final class JugadorRust extends ServerPlayer implements Pica {
     private static final EquipmentSlot[] LUGARES = {EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND,
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+
+    private float pica = -1;
+    @Override public float pica() { return pica; }
+    @Override public void pica(float rapidez) { pica = rapidez; }
 
     public JugadorRust(NivelServidor n, UUID quien) { this(n, new GameProfile(quien, "jugador")); }
 
     private JugadorRust(NivelServidor n, GameProfile perfil) {
         super(n.getServer(), n, perfil, ClientInformation.createDefault());
         // Minecraft da por hecho que todo jugador tiene una conexión. Esta no lleva a ningún lado.
-        new ServerGamePacketListenerImpl(n.getServer(), new net.minecraft.network.Connection(PacketFlow.SERVERBOUND), this, CommonListenerCookie.createInitial(perfil, false)) {
-            @Override public void send(Packet<?> p) { correo(p); }
-            @Override public void send(Packet<?> p, ChannelFutureListener l) { correo(p); }
+        tubo = new Tubo(PacketFlow.SERVERBOUND, this::correo);
+        new ServerGamePacketListenerImpl(n.getServer(), tubo, this, CommonListenerCookie.createInitial(perfil, false)) {
             @Override public void teleport(PositionMoveRotation a, Set<Relative> relativo) {
                 super.teleport(a, relativo);
                 if (importa()) Testigo.teletransportar(getX(), getY(), getZ(), getYRot(), getXRot());
@@ -76,12 +83,21 @@ public final class JugadorRust extends ServerPlayer {
         };
     }
 
+    private final CommandSource oyente = Comandos.oyente(this);
+    @Override public CommandSource commandSource() { return oyente; }
+    @Override public CommandSourceStack createCommandSourceStack() { return super.createCommandSourceStack().withSource(oyente); }
+
+    /** Por donde le llega todo lo que Minecraft o un mod le mandan. */
+    final Tubo tubo;
+
     /** ¿Lo que le pase ahora es de verdad? No lo es mientras Rust le cuenta cómo está. */
     private boolean importa() { return !escucha && level() == Bloques.nivel && (Bloques.activo() || Testigo.puro); }
     private boolean escucha;
 
     /** Lo que Minecraft le mandaría por la red. Casi todo ya lo hace Horizon por su cuenta; esto no tendría cómo saberlo. */
     private void correo(Packet<?> p) {
+        if (p instanceof ClientboundCustomPayloadPacket m) { Correo.alCliente(getUUID(), m); return; }
+        if (p instanceof ClientboundBundlePacket varios) { varios.subPackets().forEach(this::correo); return; }
         if (!importa()) return;
         if (p instanceof ClientboundCooldownPacket c) Testigo.espera(c.cooldownGroup().toString(), c.duration());
         else if (p instanceof ClientboundSoundPacket s) Testigo.sonar(s.getSound().getRegisteredName(), s.getSource().ordinal(), s.getX(), s.getY(), s.getZ(), s.getVolume(), s.getPitch());
@@ -216,8 +232,9 @@ public final class JugadorRust extends ServerPlayer {
     @Override public void sendSystemMessage(Component c, boolean sobreLaBarra) { aviso(c, sobreLaBarra); }
     private void aviso(Component c, boolean sobreLaBarra) {
         if (!Bloques.activo() || level() != Bloques.nivel) return;
-        String json = ComponentSerialization.CODEC.encodeStart(registryAccess().createSerializationContext(JsonOps.INSTANCE), c).getOrThrow().toString();
-        Bloques.todo(() -> Salidas.aviso(json, sobreLaBarra));
+        String json = Comandos.json(c);
+        UUID u = getUUID(); // puede no ser quien está haciendo algo: un mod les habla a todos los que juegan
+        Bloques.todo(() -> Salidas.aviso(u.getMostSignificantBits(), u.getLeastSignificantBits(), json, sobreLaBarra));
     }
 
     /** El mod quiso abrir una pantalla. La abre Horizon, que es quien tiene al jugador delante. */
@@ -277,10 +294,41 @@ public final class JugadorRust extends ServerPlayer {
                 "" + Interno.<Float>leer(FoodData.class, "exhaustionLevel", f), "" + getHealth(), getActiveEffects().isEmpty() ? "-" : getActiveEffects().stream()
                         .map(e -> e.getEffect().getRegisteredName() + ',' + e.getDuration() + ',' + e.getAmplifier() + ',' + e.isAmbient() + ',' + e.isVisible() + ',' + e.showIcon())
                         .sorted().collect(Collectors.joining(";")),
-                "" + experienceLevel, "" + experienceProgress, "" + totalExperience, descansan().isEmpty() ? "-" : descansan());
+                "" + experienceLevel, "" + experienceProgress, "" + totalExperience, descansan().isEmpty() ? "-" : descansan(), "" + permiso);
     }
 
-    static void olvidar() { USAN.clear(); }
+    // ---- La partida ----
+
+    /** Ya está en la partida: los mods lo encuentran al preguntar quiénes juegan. */
+    void entrar(String nombre, int id) {
+        setId(id); // el que tiene en Horizon: hay mods que se lo mandan al cliente
+        Interno.poner(net.minecraft.world.entity.player.Player.class, "gameProfile", this, new GameProfile(getUUID(), nombre));
+        Interno.poner(net.minecraft.network.Connection.class, "packetListener", tubo, connection);
+        lista().add(this);
+        porNombre().put(getUUID(), this);
+    }
+    void salir() {
+        lista().remove(this);
+        porNombre().remove(getUUID());
+    }
+    private static List<ServerPlayer> lista() { return Interno.leer(PlayerList.class, "players", Bloques.nivel.getServer().getPlayerList()); }
+    private static Map<UUID, ServerPlayer> porNombre() { return Interno.leer(PlayerList.class, "playersByUUID", Bloques.nivel.getServer().getPlayerList()); }
+
+    /** Quiénes juegan, cada uno donde está ahora. */
+    static List<ServerPlayer> presentes() {
+        List<ServerPlayer> l = lista();
+        for (ServerPlayer p : l) if (p != Bloques.actua && p instanceof JugadorRust j) {
+            double[] d = Testigo.donde(j.getUUID());
+            if (d != null) j.snapTo(d[0], d[1], d[2], (float) d[3], (float) d[4]);
+        }
+        return Collections.unmodifiableList(l);
+    }
+
+    /** Lo que Horizon le deja hacer con comandos: 0 a 4, como en Minecraft. */
+    int permiso;
+    @Override public PermissionSet permissions() { return Comandos.permiso(permiso); }
+
+    static void olvidar() { USAN.clear(); lista().clear(); porNombre().clear(); }
     /** El que salió de la partida, si alguna vez hizo algo. */
     static JugadorRust despedir(UUID quien) { return USAN.remove(quien); }
 

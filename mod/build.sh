@@ -72,10 +72,10 @@ rm -rf build/rush; mkdir -p build
 cp -r rush build/rush
 cp ../fase-7/rust-host/src/criaturas.rs ../fase-2/rust-host/src/jvm.rs ../fase-6/rust-host/src/zonas.rs ../fase-11/datos/nativo/datos.rs build/rush/src/
 if [ -d build/paquete ]; then
-  cp -r build/paquete/{assets,data} build/rush/
+  for c in assets data; do [ ! -d build/paquete/$c ] || cp -r build/paquete/$c build/rush/; done # hay mods que no traen ninguno
   cp build/fabric/nativo.rs build/rush/src/
   # Horizon solo compila archivos .rs: las listas van dentro de uno.
-  { echo -n 'r##"'; python3 -I ../fase-11/convertir/lista.py build/fabric/contenido.json build/fabric/lanzables.json; echo '"##'; } > build/rush/src/contenido.rs
+  { echo -n 'r##"'; python3 -I ../fase-11/convertir/lista.py build/fabric/contenido.json build/fabric/lanzables.json; cat build/fabric/comandos.txt; echo '"##'; } > build/rush/src/contenido.rs
   { echo -n 'r##"'; cat build/fabric/menus.json; echo '"##'; } > build/rush/src/menus.rs
   python3 -I unir.py build/paquete/horizon-mod.toml build/rush/horizon-mod.toml
 else

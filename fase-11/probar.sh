@@ -19,7 +19,7 @@ SALIDA=${SALIDA:-$F/build/pruebas}; ESCENAS=${ESCENAS:-$F/escenas}; mkdir -p "$S
 AISLADO=(); command -v bwrap > /dev/null && AISLADO=(bwrap --dev-bind / / --tmpfs /dev/input --die-with-parent)
 export HORIZON_CONTROLLER_OUTPUT=0
 # Sin un tope, Java toma hasta la cuarta parte de la memoria del equipo antes de limpiar.
-export JAVA_TOOL_OPTIONS=-Xmx1400m
+export JAVA_TOOL_OPTIONS=${JAVA_TOOL_OPTIONS:--Xmx1400m}
 
 ctl() { timeout 60 "$CTL" --socket "$Z/s.sock" "$@" 2>&1; }
 orden() { ctl command "$1"; }
@@ -57,11 +57,12 @@ partida() ( # partida NOMBRE escena...: varias escenas seguidas en un mismo Hori
   # Los mundos van al disco: en muchos equipos /tmp vive en la memoria. Allá queda solo el canal para hablar con el juego.
   T=$(mktemp -d "$SALIDA/mundo-XXXXXX"); Z=$(mktemp -d); JUEGO=""; PANTALLA=""; DONDE=(env); FORMA=(--offscreen)
   trap 'kill $JUEGO $([ -z "$PANTALLA" ] || pgrep -P $PANTALLA) $PANTALLA 2>/dev/null; sleep 0.5; rm -rf "$T" "$Z"' EXIT
-  mkdir -p "$T"/{casa/jars,datos,config,juego,mundo}
+  mkdir -p "$T"/{casa/jars,datos,config,juego,mundo,fabric2}
+  [ -z "${AJUSTES:-}" ] || for f in juego fabric2; do cp -r "$AJUSTES" "$T/$f/config"; done # los de los mods, en Horizon y en Minecraft puro
   local jar; while read -r jar; do ln -s "$jar" "$T/casa/jars/$(sha512sum "$jar" | cut -d' ' -f1).jar"; done < "$R/mod/build/mods.txt"
   printf "tutorialStep:none\nguiScale:3\nrenderDistance:4\nsimulationDistance:5\n" > "$T/juego/options.txt" # todo pasa en una plataforma: cargar menos mundo ahorra memoria
   export HORIZON_HOME=$T/casa HORIZON_LAUNCHER_HOME=$T/casa XDG_DATA_HOME=$T/datos XDG_CONFIG_HOME=$T/config HORIZON_NO_AUDIO=1 HORIZON_LAUNCHER_NO_SELF_UPDATE=1
-  export CARPETA_MUNDO=$T/mundo RUSH_BUILD=$JAVA_LADO RUSH_MINECRAFT=$MC_JAR RUSH_MODS=$MODS RUSH_CARPETA=$T/fabric RUSH_GUION_BLOQUES=$SALIDA/$nombre.guion
+  export CARPETA_MUNDO=$T/mundo RUSH_BUILD=$JAVA_LADO RUSH_MINECRAFT=$MC_JAR RUSH_MODS=$MODS RUSH_GUION_BLOQUES=$SALIDA/$nombre.guion
   rm -f "$SALIDA/$nombre".{txt,guion}
   if [ "$nombre" = "${VENTANA:-campo}" ] && command -v kwin_wayland > /dev/null && command -v dbus-run-session > /dev/null; then pantalla_virtual; fi
   abrir "$nombre" || return 1
@@ -74,10 +75,11 @@ partida() ( # partida NOMBRE escena...: varias escenas seguidas en un mismo Hori
     echo "== $e"; source "$ESCENAS/$e.sh"
   done
   cerrar
-  grep -aE '\[rush\].*(error|falló|no arrancó|panick)' "$SALIDA/$nombre.txt" | sort -u | sed 's/^/  FALLÓ  /' | cut -c1-300
+  grep -aE '\[rush\].*(error|falló|no arrancó|panick)' "$SALIDA/$nombre.txt" | { [ -z "${A_PROPOSITO:-}" ] && cat || grep -avE "$A_PROPOSITO"; } | sort -u | sed 's/^/  FALLÓ  /' | cut -c1-300
   [ "$*" != vaca ] || return 0 # sola no usa ningún bloque del mod: no hay nada que comparar
   # El árbitro: Minecraft puro con el mismo mod, sin Horizon. No tiene que heredar la orden de grabar.
-  mkdir -p "$T"/{mundo2,fabric2}
+  mkdir -p "$T"/mundo2
+  cd "$T/fabric2" # como en Minecraft: el programa corre en la carpeta del juego
   CARPETA_MUNDO=$T/mundo2 timeout 170 nice -n 10 env -u RUSH_GUION_BLOQUES "$JAVA_HOME/bin/java" -Xmx1500m -XX:+UseSerialGC -cp "$(cat "$JAVA_LADO/classpath.txt"):$JAVA_LADO/prueba.jar" horizon.juego.Juez \
     "$SALIDA/$nombre.guion" "$MC_JAR" "$JAVA_LADO/prueba.jar" "$MODS" "$T/fabric2" 2> "$SALIDA/$nombre-arbitro.txt" | grep -aE '^(DISTINTO|ÁRBITRO|    |  )' | cut -c1-300 > "$T/arbitro"
   echo "== árbitro ($*)"; { grep -v "^ÁRBITRO" "$T/arbitro" || true; } | head -${DISTINTOS:-14}; grep "^ÁRBITRO" "$T/arbitro" || true

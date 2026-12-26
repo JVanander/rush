@@ -131,20 +131,18 @@ También existe [Decaf](https://github.com/Solenopsisbot/decaf), que intenta cor
 
 **¿Por qué no partimos de él?** Porque vive dentro de una copia de Horizon con unos 140 archivos cambiados, y es para Minecraft 26.3. rush funciona como un mod sobre Horizon sin modificar, en la 26.4.1. Su lado de Rust no se puede traer tal cual.
 
-**Su lado de Java, en cambio, sí puede ahorrarnos trabajo.** Habla con Minecraft y con Fabric, que son los mismos para los dos, y su licencia MIT permite reutilizarlo con su aviso de autoría. Al revisarlo encontramos resuelta buena parte de lo que nos falta:
+**Su lado de Java, en cambio, sí nos ahorra trabajo.** Habla con Minecraft y con Fabric, que son los mismos para los dos. Desde el grupo 3, **antes de escribir una pieza miramos cómo la hizo él**, y buscamos si se puede mejorar:
 
-| Lo que sigue en [la ruta](ruta.md#la-ruta) | Dónde lo resolvió | Qué nos sirve |
+| Pieza | Dónde la resolvió | Cómo va |
 |---|---|---|
-| Mensajes entre cliente y servidor (grupo 3) | `HorizonLoop.java` y dos Mixins a Fabric API | Casi todo. Se apoya en Minecraft y Fabric; de su lado de Rust, esa pieza solo usa el registro de errores |
-| Comandos de los mods (grupo 3) | `HorizonServer.java` y `HorizonClientCommands.java` | La parte de Java |
-| Teclas y avisos en pantalla (grupos 4 y 6) | `HorizonClient.java` | La idea. El dibujo pasa por su Horizon modificado |
-| Criaturas nuevas (grupo 7) | `HorizonEntities.java` y `HorizonEntityRender.java` | La idea y la lista de tropiezos |
+| Mensajes entre cliente y servidor | `HorizonLoop.java` | ✅ [Fase 13](../fase-13/README.md#qué-tomamos-del-otro-puente). Seguimos sus reglas de entrega |
+| Comandos de los mods | `HorizonServer.java` y `HorizonClientCommands.java` | ✅ Fase 13. Tomamos la idea; el registro es distinto |
+| Dibujos en pantalla | `HorizonClient.java` | ✅ Fase 13. Tomamos la idea; las barras corren enteras, y no solo lo que agrega el mod |
+| Criaturas nuevas (grupo 7) | `HorizonEntities.java` y `HorizonEntityRender.java` | Por hacer. Nos sirven la idea y la lista de tropiezos |
 
 También sirve lo que anotó en el camino. Por ejemplo, un sonido doble al romper bloques, parecido al que [nos costó encontrar en la fase 11](../fase-11/README.md#lo-que-encontró-la-primera-persona-que-lo-jugó).
 
-Esta tabla sale de leer su código. Todavía no hemos traído ninguna pieza, así que puede haber sorpresas.
-
-Así que, desde el grupo 3, **antes de escribir una pieza miramos cómo la hizo él**. Si la usamos, su nombre va en el archivo y en la licencia. Y pasa por el mismo árbitro que todo lo demás.
+**Hasta ahora no copiamos ningún archivo.** Donde seguimos sus reglas, [el archivo lo dice](../capa/java-juego/horizon/juego/Correo.java), con su nombre y su licencia. Y todo pasa por el mismo árbitro que lo demás.
 
 **Concentrarnos en el hueco**, en este orden:
 

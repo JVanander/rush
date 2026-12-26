@@ -1,7 +1,9 @@
 package horizon.pantalla;
 
+import horizon.juego.Comandos;
 import horizon.juego.NivelServidor;
 import horizon.juego.ServidorVacio;
+import horizon.juego.Sesion;
 import net.minecraft.client.gui.screens.inventory.HangingSignEditScreen;
 import net.minecraft.client.gui.screens.inventory.SignEditScreen;
 import net.minecraft.core.BlockPos;
@@ -55,6 +57,12 @@ public final class Pantallas {
 
     /** Lo mismo cuando no hay nada más corriendo. La carpeta es temporal. */
     public static synchronized void conectar(String carpeta) throws Exception { conectar(ServidorVacio.crear(Path.of(carpeta))); }
+
+    /** Los comandos que agregan los mods, al servidor y al cliente. Ver Comandos.lista. */
+    public static synchronized String comandos() {
+        MinecraftServer s = mundo.nivel.getServer();
+        return Comandos.lista(s) + '\n' + Sesion.comandos(s) + '\n';
+    }
 
     // ---- Lo que no depende de un bloque puesto en el mundo ----
 

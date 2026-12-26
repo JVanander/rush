@@ -521,6 +521,7 @@ def main():
     for nombre, d in archivos.items():
         (salida / nombre).parent.mkdir(parents=True, exist_ok=True)
         (salida / nombre).write_text(json.dumps(d, ensure_ascii=False, indent=1) + "\n")
+    salida.mkdir(parents=True, exist_ok=True)  # un mod puede no traer ningún archivo
     (salida / "horizon-mod.toml").write_text(manifiesto(contenido, jares.jares, toma))
     informe = {"plantillas": {k: list(v) for k, v in c.origen.items()}, "notas": c.notas}
     salida.with_name(salida.name + "-informe.json").write_text(json.dumps(informe, ensure_ascii=False, indent=1))

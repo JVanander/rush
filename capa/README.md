@@ -12,7 +12,7 @@ Nada de esto es de Minecraft ni de ningún mod. Trabaja sobre el Minecraft que t
 | [`java-fabric/`](java-fabric/horizon/capa/) | Arranca Fabric, el cargador de mods, sin abrir Minecraft | [Fase 11](../fase-11/README.md) |
 | [`java-pantalla/`](java-pantalla/horizon/pantalla/) | Todo lo que un mod dibuja con código: anota el pedido, para que lo pinte Horizon | [Fase 11](../fase-11/README.md#lo-que-dibuja-el-mod) |
 | [`java-cliente/`](java-cliente/horizon/juego/) | El otro mundo: el del lado de quien juega, para los mods que preguntan en cuál están | [Fase 12](../fase-12/README.md#3-dos-mundos-para-un-mismo-mod) |
-| [`java-mixins/`](java-mixins/horizon/juego/mixin/) | Los pocos Mixins nuestros: anotan el daño a una criatura prestada, y cortan una función de Minecraft después de que hablaron los mods | [Fase 11](../fase-11/README.md) |
+| [`java-mixins/`](java-mixins/horizon/juego/mixin/) | Los pocos Mixins nuestros: anotan el daño a una criatura prestada, cortan una función de Minecraft después de que hablaron los mods, y contestan por el teclado y el ratón, que los tiene Horizon | [Fase 11](../fase-11/README.md) |
 | [`java-arbitro/`](java-arbitro/horizon/juego/) | El [árbitro](../docs/glosario.md#de-este-proyecto) de los bloques: repite en Minecraft puro lo que se grabó jugando, y compara | [Fase 11](../fase-11/README.md#cómo-sabemos-que-está-bien) |
 
 ## Por dónde empezar a leer
@@ -23,6 +23,10 @@ Nada de esto es de Minecraft ni de ningún mod. Trabaja sobre el Minecraft que t
 | Qué pasa con criaturas, caídas, efectos y dispensadores | [`Toques.java`](java-juego/horizon/juego/Toques.java) |
 | Cómo se le presta una criatura a un mod | [`Huespedes.java`](java-juego/horizon/juego/Huespedes.java) |
 | Cómo se dispara un aviso de Fabric API, como "alguien hizo clic" | [`Eventos.java`](java-juego/horizon/juego/Eventos.java) |
+| Cómo corre solo lo que un mod metió en una función que Horizon ya no usa | [`Injertos.java`](java/horizon/capa/Injertos.java) |
+| Cómo viaja un mensaje entre las dos mitades de un mod | [`Correo.java`](java-juego/horizon/juego/Correo.java) |
+| Los comandos de los mods | [`Comandos.java`](java-juego/horizon/juego/Comandos.java) |
+| Lo que se dibuja sobre las barras y la mira | [`Tablero.java`](java-pantalla/horizon/pantalla/Tablero.java) |
 | Cómo hablan los mods que se enganchan al comienzo de una función | [`Comienzo.java`](java-juego/horizon/juego/Comienzo.java) |
 | El mundo del lado de quien juega | [`NivelCliente.java`](java-cliente/horizon/juego/NivelCliente.java) y [`JugadorCliente.java`](java-cliente/horizon/juego/JugadorCliente.java) |
 | El vapor, los sonidos y otros adornos de un bloque | [`Vista.java`](java-cliente/horizon/juego/Vista.java) |

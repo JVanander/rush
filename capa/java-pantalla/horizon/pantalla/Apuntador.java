@@ -55,9 +55,8 @@ public final class Apuntador extends GuiGraphicsExtractor {
     private boolean enCasilla(int x, int y) { return de != null && de.enCasilla(x, y); }
 
     static Apuntador nuevo(Pantalla de, Minecraft mc, int x, int y) {
-        Apuntador a = suelto(mc.font, de.ancho, de.alto);
+        Apuntador a = suelto(mc, de.ancho, de.alto);
         Class<?> c = GuiGraphicsExtractor.class;
-        Fuerza.poner(c, "minecraft", a, mc);
         Fuerza.numero(c, "mouseX", a, x);
         Fuerza.numero(c, "mouseY", a, y);
         a.de = de;
@@ -67,15 +66,16 @@ public final class Apuntador extends GuiGraphicsExtractor {
     }
 
     /** Uno para dibujar algo que no es una pantalla. */
-    static Apuntador suelto(Font letra, int ancho, int alto) {
+    static Apuntador suelto(Minecraft mc, int ancho, int alto) {
         // El constructor de Minecraft pide las texturas ya cargadas en la tarjeta gráfica.
         Apuntador a = Fuerza.hueco(Apuntador.class);
         Class<?> c = GuiGraphicsExtractor.class;
+        Fuerza.poner(c, "minecraft", a, mc);
         Fuerza.poner(c, "pose", a, new Matrix3x2fStack(16));
         Fuerza.poner(c, "scissorStack", a, recortes(ancho, alto));
         Fuerza.poner(c, "pendingCursor", a, CursorType.DEFAULT);
         a.apunte = new Apunte();
-        a.letra = letra;
+        a.letra = mc.font;
         a.ancho = ancho;
         a.alto = alto;
         return a;
@@ -90,6 +90,8 @@ public final class Apuntador extends GuiGraphicsExtractor {
     }
 
     byte[] listo() { return apunte.listo(); }
+    /** Lo que siga va a esta otra hoja. */
+    void anotar(Apunte otro) { apunte = otro; }
 
     private static void falta(String que) { FALTAN.add(que); }
 

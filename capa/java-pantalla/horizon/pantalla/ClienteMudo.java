@@ -2,6 +2,9 @@ package horizon.pantalla;
 
 import com.mojang.blaze3d.platform.Window;
 import horizon.juego.Cliente;
+import horizon.juego.JugadorCliente;
+import horizon.juego.Prediccion;
+import horizon.juego.Sesion;
 import net.minecraft.client.ClientRecipeBook;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.GameNarrator;
@@ -12,17 +15,25 @@ import net.minecraft.client.Options;
 import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.Hud;
+import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
+import net.minecraft.client.multiplayer.chat.ChatListener;
+import net.minecraft.client.multiplayer.chat.GuiMessageTag;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundEngine;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.core.WritableRegistry;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MessageSignature;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 
 import java.io.File;
@@ -33,7 +44,7 @@ import java.util.function.Supplier;
  * jugador, el sonido y a quién avisarle que se apretó un botón. No hay ventana, ni
  * tarjeta gráfica, ni conexión: el cliente de verdad es Horizon.
  */
-final class ClienteMudo {
+public final class ClienteMudo {
     private ClienteMudo() { }
 
     static final int NADA = Integer.MIN_VALUE;
@@ -53,25 +64,44 @@ final class ClienteMudo {
     }
 
     /** Sin jugador: para lo que solo pide la letra, como los globos de ayuda. */
-    static Minecraft solo() {
-        if (mc == null) {
-            pantallasDelJuego();
-            BuiltInClientRegistries.MENU_SCREEN.freeze(); // desde aquí ya no se registran más
-            Minecraft m = Cliente.mudo();
-            Fuerza.poner(Minecraft.class, "font", m, Letras.crear());
-            Gui g = Fuerza.hueco(Gui.class);
-            Fuerza.poner(Gui.class, "hud", g, Fuerza.hueco(HudMudo.class));
-            Fuerza.poner(Minecraft.class, "gui", m, g);
-            Fuerza.poner(Minecraft.class, "lastInputType", m, InputType.MOUSE);
-            Fuerza.poner(Minecraft.class, "soundManager", m, Fuerza.hueco(SonidoMudo.class));
-            Fuerza.poner(Minecraft.class, "narrator", m, Fuerza.hueco(NarradorMudo.class));
-            Fuerza.poner(Minecraft.class, "gameMode", m, Fuerza.hueco(ModoMudo.class));
-            Fuerza.poner(Minecraft.class, "deltaTracker", m, new DeltaTracker.Timer(20, 0, x -> x));
-            Fuerza.poner(Minecraft.class, "options", m, new Options(m, new File("no-existe"))); // las de fábrica: no hay archivo que leer
-            Fuerza.poner(Minecraft.class, "mouseHandler", m, raton = Fuerza.hueco(RatonMudo.class));
-            mc = m;
-        }
+    public static Minecraft solo() {
+        // Lo piden el hilo que dibuja y el del servidor. Con el mismo candado que usa el cliente no se esperan el uno al otro.
+        if (mc == null) synchronized (Prediccion.class) { if (mc == null) mc = armar(); }
         return mc;
+    }
+    private static Minecraft armar() {
+        pantallasDelJuego();
+        BuiltInClientRegistries.MENU_SCREEN.freeze(); // desde aquí ya no se registran más
+        Minecraft m = Cliente.mudo();
+        Fuerza.poner(Minecraft.class, "font", m, Letras.crear());
+        Gui g = Fuerza.hueco(Gui.class);
+        HudMudo h = Fuerza.hueco(HudMudo.class);
+        h.charla = Fuerza.hueco(CharlaMuda.class);
+        Fuerza.poner(Hud.class, "minecraft", h, m);
+        Fuerza.poner(Hud.class, "healthExtractionRandom", h, RandomSource.create());
+        Fuerza.poner(Hud.class, "lastToolHighlight", h, ItemStack.EMPTY);
+        Fuerza.poner(Gui.class, "hud", g, h);
+        Fuerza.poner(Gui.class, "chatListener", g, Fuerza.hueco(OidoMudo.class));
+        Fuerza.poner(Minecraft.class, "gui", m, g);
+        Fuerza.poner(Minecraft.class, "lastInputType", m, InputType.MOUSE);
+        Fuerza.poner(Minecraft.class, "soundManager", m, Fuerza.hueco(SonidoMudo.class));
+        Fuerza.poner(Minecraft.class, "narrator", m, Fuerza.hueco(NarradorMudo.class));
+        ModoMudo modo = Fuerza.hueco(ModoMudo.class);
+        Fuerza.poner(MultiPlayerGameMode.class, "minecraft", modo, m);
+        Fuerza.poner(Minecraft.class, "gameMode", m, modo);
+        Fuerza.poner(Minecraft.class, "deltaTracker", m, new DeltaTracker.Timer(20, 0, x -> x));
+        Fuerza.poner(Minecraft.class, "options", m, new Options(m, new File("no-existe"))); // las de fábrica: no hay archivo que leer
+        Fuerza.poner(Minecraft.class, "mouseHandler", m, raton = Fuerza.hueco(RatonMudo.class));
+        return m;
+    }
+
+    /** El tamaño de la ventana de Horizon, en los cuadritos con los que se dibuja: cada uno mide "escala" puntos de la pantalla. */
+    static void ventana(int ancho, int alto, int escala) {
+        Window w = solo().getWindow();
+        if (w == null) Fuerza.poner(Minecraft.class, "window", mc, w = Fuerza.hueco(Window.class));
+        Object[][] medidas = {{"guiScaledWidth", ancho}, {"guiScaledHeight", alto}, {"guiScale", escala}, {"width", ancho * escala}, {"height", alto * escala},
+                {"framebufferWidth", ancho * escala}, {"framebufferHeight", alto * escala}};
+        for (Object[] m : medidas) Fuerza.numero(Window.class, (String) m[0], w, (int) m[1]);
     }
 
     static Minecraft con(Player jugador) {
@@ -81,6 +111,7 @@ final class ClienteMudo {
         j.verdadero = jugador;
         j.recetas = new ClientRecipeBook();
         j.containerMenu = jugador.containerMenu;
+        Fuerza.poner(LocalPlayer.class, "connection", j, Prediccion.conexion()); // los botones de un mod le mandan mensajes a su servidor
         mc.player = j;
         return mc;
     }
@@ -100,12 +131,32 @@ final class ClienteMudo {
         @Override public Level level() { return verdadero.level(); }
         @Override public int getUseItemRemainingTicks() { return verdadero.getUseItemRemainingTicks(); }
         @Override public boolean isSpectator() { return verdadero.isSpectator(); }
+        @Override public void sendSystemMessage(Component c) { Sesion.decir(c, false); }
+        @Override public void sendOverlayMessage(Component c) { Sesion.decir(c, true); }
         @Override public boolean isAlive() { return true; } // si muere, la pantalla la cierra Horizon
     }
 
     static final class HudMudo extends Hud {
         private HudMudo() { super(null); }
+        ChatComponent charla;
         @Override public void extractDeferredSubtitles() { }
+        @Override public ChatComponent getChat() { return charla; }
+        @Override public void setOverlayMessage(Component c, boolean colores) { Sesion.decir(c, true); }
+    }
+
+    /** El chat lo muestra Horizon. */
+    static final class CharlaMuda extends ChatComponent {
+        private CharlaMuda() { super(null); }
+        @Override public void addClientSystemMessage(Component c) { Sesion.decir(c, false); }
+        @Override public void addServerSystemMessage(Component c) { Sesion.decir(c, false); }
+        @Override public void addPlayerMessage(Component c, MessageSignature firma, GuiMessageTag marca) { Sesion.decir(c, false); }
+        @Override public void addRecentChat(String s) { }
+        @Override public void clearMessages(boolean todo) { }
+    }
+    static final class OidoMudo extends ChatListener {
+        private OidoMudo() { super(null); }
+        @Override public void handleSystemMessage(Component c, boolean remoto) { Sesion.decir(c, false); }
+        @Override public void handleOverlay(Component c) { Sesion.decir(c, true); }
     }
 
     static final class SonidoMudo extends SoundManager {
@@ -124,10 +175,20 @@ final class ClienteMudo {
     static final class NarradorMudo extends GameNarrator {
         private NarradorMudo() { super(null); }
         @Override public boolean isActive() { return false; }
+        @Override public void sayChatQueued(Component c) { }
+        @Override public void saySystemChatQueued(Component c) { }
+        @Override public void saySystemQueued(Component c) { }
+        @Override public void saySystemNow(Component c) { }
+        @Override public void saySystemNow(String s) { }
     }
 
     static final class ModoMudo extends MultiPlayerGameMode {
         private ModoMudo() { super(null, null); }
+        // Creativo, supervivencia… lo sabe el jugador, que lo recibe de Horizon.
+        @Override public GameType getPlayerMode() { JugadorCliente j = Cliente.quien(); return j == null ? GameType.SURVIVAL : j.gameMode(); }
+        @Override public boolean canHurtPlayer() { return getPlayerMode().isSurvival(); }
+        @Override public boolean hasExperience() { return getPlayerMode().isSurvival(); }
+        @Override public boolean isSpectator() { return getPlayerMode() == GameType.SPECTATOR; }
         @Override public void handleInventoryButtonClick(int menu, int cual) { boton = cual; }
         @Override public void handleContainerInput(int menu, int casilla, int tecla, ContainerInput que, Player p) { }
     }

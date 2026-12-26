@@ -26,7 +26,7 @@ for lib in net/fabricmc/sponge-mixin org/ow2/asm/asm org/ow2/asm/asm-tree org/ow
 done
 
 # Solo se compila si algo cambió.
-B=build/extraer
+B=$PWD/build/extraer
 fuentes=$(find ../capa/java ../capa/java-fabric java -type f)
 if [ ! -f $B/extractor.jar ] || [ -n "$(find $fuentes "$MC_JAR" -newer $B/extractor.jar 2>/dev/null)" ]; then
   rm -rf $B; mkdir -p $B/capa $B/juego
@@ -38,8 +38,8 @@ fi
 extraer() { # id;de;los;mods salida.json jars...
   local id="$1" salida="$2"; shift 2
   local carpeta lista; carpeta=$(mktemp -d); lista=$(IFS=';'; echo "$*")
-  java -Xmx1500m -XX:TieredStopAtLevel=1 -XX:+UseSerialGC --enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow \
-    -cp "$B/capa:$CP" horizon.extraer.Extraer "$MC_JAR" "$B/extractor.jar" "$lista" "$carpeta" "$id" "$salida" "$antes" || { rm -rf "$carpeta"; return 1; }
+  (cd "$carpeta" && java -Xmx1500m -XX:TieredStopAtLevel=1 -XX:+UseSerialGC --enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow \
+    -cp "$B/capa:$CP" horizon.extraer.Extraer "$MC_JAR" "$B/extractor.jar" "$lista" "$carpeta" "$id" "$salida" "$antes") || { rm -rf "$carpeta"; return 1; }
   rm -rf "$carpeta"
 }
 

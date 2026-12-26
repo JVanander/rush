@@ -64,6 +64,15 @@ fn mano_lee<'a>(h: &'a (dyn LevelHost + 'a)) -> Mano { Mano::Lee(unsafe { std::m
 
 fn mano_mira<'a>(h: &'a (dyn Host + 'a), l: LevelRef) -> Mano { Mano::Mira(unsafe { std::mem::transmute::<*const (dyn Host + 'a), *const (dyn Host + 'static)>(h) }, l) }
 
+/// Mientras corre `f`, Java puede leer este mundo desde el hilo del cliente (NivelCliente.prestado).
+fn mirando<T>(h: &dyn ClientHost, f: impl FnOnce() -> T) -> T {
+    let Some(l) = h.client_session().client_level() else { return f() };
+    PILA.with(|p| p.borrow_mut().push(mano_mira(h, l)));
+    let r = f();
+    PILA.with(|p| p.borrow_mut().pop());
+    r
+}
+
 fn mano() -> Option<Mano> { PILA.with(|p| p.borrow().last().copied()) }
 
 impl Mano {
@@ -141,14 +150,17 @@ enum M { Adoptar, Nombres, Ganchos, GanchosObjeto, TicAzaroso, Tic, Vecino, AlPo
     Colocar, Colocado, Jugador, Casilla, Usar, Romper, TicEntidad, AntesDeQuitar, Pendiente, Vaciar, Efecto, Terminar, AlComer, Cerrar, Experiencia, Espera,
     // Desde aquí son de horizon.juego.Toques.
     UsoTic, SoltarUso, TocarCriatura, Pegar, Pisar, Caer, Dentro, Impacto, EfectoToca, EfectoTic, Comparador, Copiar, Dispensador, Botin, QueEscuchan, Rarezas, SeUne,
-    AntesDeRomper, Roto, GolpearBloque, GolpearCriatura, Entra, Sale, TicGeneral }
+    AntesDeRomper, Roto, GolpearBloque, GolpearCriatura, Entra, Sale, TicGeneral, Mensajes, Recibe, TicJugador, AvisaVecinos, Velocidad, Orbe,
+    // Y estos, de horizon.juego.Comandos.
+    Comando, ComandoDeNadie }
 const DE_BLOQUES: usize = M::UsoTic as usize;
+const DE_TOQUES: usize = M::Comando as usize;
 
-const METODOS: [(&str, &str); 53] = [
+const METODOS: [(&str, &str); 61] = [
     ("adoptar", "()V"), ("nombres", "()Ljava/lang/String;"), ("ganchos", "(Ljava/lang/String;)I"), ("ganchosObjeto", "(Ljava/lang/String;)I"),
     ("ticAzaroso", "(IIIIJJ)J"), ("tic", "(IIIIJJ)J"), ("vecino", "(IIIIIZJJ)J"), ("alPoner", "(IIIIIZJJ)J"), ("forma", "(IIIIIIJ)I"),
     ("sobrevive", "(IIIIJ)Z"), ("aceptaHuesos", "(IIIIJ)Z"), ("hacenEfectoHuesos", "(IIIIJJ)J"), ("huesos", "(IIIIJJ)J"),
-    ("colocar", "(IIIIIDDDZFFZZJ)I"), ("colocado", "(IIIIZ[BJJ)J"), ("jugador", "(JJDDDFFZLjava/lang/String;IIFFF)V"), ("casilla", "(I[B)V"),
+    ("colocar", "(IIIIIDDDZFFZZJ)I"), ("colocado", "(IIIIZ[BJJ)J"), ("jugador", "(JJDDDFFZLjava/lang/String;IIFFFI)V"), ("casilla", "(I[B)V"),
     ("usar", "(IIIIIIDDDZZJJ)J"), ("romper", "(IIIIZJJ)J"), ("ticEntidad", "(IIIIJJ)J"), ("antesDeQuitar", "(IIIIJJ)J"),
     ("pendiente", "()Z"), ("vaciar", "(JJ)J"), ("efecto", "(Ljava/lang/String;IIZZZ)V"), ("terminar", "([BZJJ)J"), ("alComer", "([BJJ)J"),
     ("cerrar", "(IIIJJ)J"), ("experiencia", "(IFI)V"), ("espera", "(Ljava/lang/String;I)V"),
@@ -157,10 +169,12 @@ const METODOS: [(&str, &str); 53] = [
     ("efectoToca", "(Ljava/lang/String;II)Z"), ("efectoTic", "(Ljava/lang/String;ILjava/lang/String;FJ)Z"), ("comparador", "(IIIIIJ)I"), ("copiar", "(IIIIZJ)[B"),
     ("dispensador", "(III[BJ)[B"), ("botin", "(Ljava/lang/String;Ljava/lang/String;IZLjava/lang/String;DDD[B[BJ)[B"), ("queEscuchan", "()I"),
     ("rarezas", "()Ljava/lang/String;"), ("seUne", "(IIIZ)I"),
-    ("antesDeRomper", "(IIIIJJ)J"), ("roto", "(IIII[BJJ)J"), ("golpearBloque", "(IIIIJJ)J"), ("golpearCriatura", "(IJJ)J"), ("entra", "(JJ)J"), ("sale", "(JJJJ)J"), ("ticGeneral", "(IJJ)J"),
+    ("antesDeRomper", "(IIIIJJ)J"), ("roto", "(IIII[BJJ)J"), ("golpearBloque", "(IIIIJJ)J"), ("golpearCriatura", "(IJJ)J"), ("entra", "(Ljava/lang/String;IZJJ)J"), ("sale", "(JJJJ)J"), ("ticGeneral", "(IJJ)J"),
+    ("mensajes", "()I"), ("recibe", "(JJ)J"), ("ticJugador", "(JJ)J"), ("avisaVecinos", "(IIIIIJ)V"), ("velocidad", "(IIIIFJ)F"), ("orbe", "(IIIDDDJJ)J"),
+    ("comando", "(Ljava/lang/String;IDDDFFJJ)J"), ("comandoDeNadie", "(Ljava/lang/String;IIDDDFFJJ)J"),
 ];
 
-struct Java { vm: &'static JavaVM, clase: GlobalRef, toques: GlobalRef, metodos: Vec<JStaticMethodID>, prediccion: (GlobalRef, JStaticMethodID), al_empezar: JStaticMethodID }
+struct Java { vm: &'static JavaVM, clase: GlobalRef, toques: GlobalRef, comandos: GlobalRef, metodos: Vec<JStaticMethodID>, prediccion: (GlobalRef, JStaticMethodID), al_empezar: JStaticMethodID }
 
 /// Vacío mientras Java arranca, y `None` si no pudo.
 static JAVA: OnceLock<Option<Java>> = OnceLock::new();
@@ -191,18 +205,18 @@ pub fn java_lista(vm: &'static JavaVM, clase: impl Fn(&str) -> Result<GlobalRef>
 pub fn sin_java() { let _ = JAVA.set(None); }
 
 fn conectar(vm: &'static JavaVM, clase: impl Fn(&str) -> Result<GlobalRef>) -> Result<Java> {
-    let (bloques, toques, salidas) = (clase("horizon.juego.Bloques")?, clase("horizon.juego.Toques")?, clase("horizon.juego.Salidas")?);
+    let (bloques, toques, comandos, salidas) = (clase("horizon.juego.Bloques")?, clase("horizon.juego.Toques")?, clase("horizon.juego.Comandos")?, clase("horizon.juego.Salidas")?);
     let mut env = jvm::entrar(vm)?;
     let todas: Vec<NativeMethod> = funciones().into_iter().chain(toques::funciones()).collect();
     env.register_native_methods(<&JClass>::from(salidas.as_obj()), &todas).context("Salidas no coincide con bloques.rs")?;
     let metodos = METODOS.iter().enumerate().map(|(k, (n, f))| {
-        let de = if k < DE_BLOQUES { &bloques } else { &toques };
+        let de = if k < DE_BLOQUES { &bloques } else if k < DE_TOQUES { &toques } else { &comandos };
         env.get_static_method_id(<&JClass>::from(de.as_obj()), n, f).with_context(|| { let _ = env.exception_clear(); format!("falta {n}{f}") })
     }).collect::<Result<_>>()?;
     let p = clase("horizon.juego.Prediccion")?;
     let usar = env.get_static_method_id(<&JClass>::from(p.as_obj()), "usar", "(IIII[I[B[B[BIDDDZZDDDFFZLjava/lang/String;I)I").context("falta Prediccion.usar")?;
     let al_empezar = env.get_static_method_id(<&JClass>::from(p.as_obj()), "preparar", "()V").context("falta Prediccion.preparar")?;
-    let j = Java { vm, clase: bloques, toques, metodos, prediccion: (p, usar), al_empezar };
+    let j = Java { vm, clase: bloques, toques, comandos, metodos, prediccion: (p, usar), al_empezar };
     // Qué cambia cada bloque y cada objeto. A lo que no cambia, ni se le pregunta.
     let (b, o) = PEDIDOS.get_or_init(Default::default);
     let bits = |m, id: &str| -> Result<u32> { let t = env.new_string(id)?; let r = j.entero(m, &[obj(&t)])? as u32; Ok(r) };
@@ -223,9 +237,10 @@ impl Java {
     fn llamar(&self, m: M, tipo: Primitive, args: &[jvalue]) -> Result<jni::objects::JValueOwned<'static>> { self.llamar_(m, ReturnType::Primitive(tipo), args) }
     fn llamar_(&self, m: M, tipo: ReturnType, args: &[jvalue]) -> Result<jni::objects::JValueOwned<'static>> {
         let mut env = jvm::entrar(self.vm)?;
-        let (n, de) = (m as usize, if (m as usize) < DE_BLOQUES { &self.clase } else { &self.toques });
+        let n = m as usize;
+        let (de, nombre) = if n < DE_BLOQUES { (&self.clase, "Bloques") } else if n < DE_TOQUES { (&self.toques, "Toques") } else { (&self.comandos, "Comandos") };
         let r = unsafe { env.call_static_method_unchecked(<&JClass>::from(de.as_obj()), self.metodos[n], tipo, args) };
-        jvm::revisar(&mut env, r).with_context(|| format!("en {}.{}", if n < DE_BLOQUES { "Bloques" } else { "Toques" }, METODOS[n].0))
+        jvm::revisar(&mut env, r).with_context(|| format!("en {nombre}.{}", METODOS[n].0))
     }
     /// El mundo que ve este equipo empieza de nuevo.
     fn cliente(&self) -> Result<()> {
@@ -383,7 +398,8 @@ fn aqui(d: &LevelDimension) -> bool { matches!(d, LevelDimension::Overworld) }
 /// La lista dice qué hay, una cosa por línea: "bloque|id", "objeto|id", "particula|id" y
 /// "entidad|tipo|bloque,bloque...". Sale de contenido.json.
 pub fn registrar(r: &mut dyn Registrar, lista: &str) {
-    let (mut b, mut o, mut particulas, mut proyectiles) = (Vec::new(), Vec::new(), Vec::new(), HashSet::new());
+    { let k = r.item_key(toques::MENSAJERO); r.item_part(k, toques::LineaDibujada); }
+    let (mut b, mut o, mut particulas, mut proyectiles, mut con_turno) = (Vec::new(), Vec::new(), Vec::new(), HashSet::new(), Vec::new());
     // Al conectar una entidad de bloque, sus bloques quedan conectados también. Horizon no admite hacerlo dos veces.
     let con_entidad: HashSet<&str> = lista.lines().filter_map(|l| l.trim().strip_prefix("entidad|")?.split_once('|')).flat_map(|(_, b)| b.split(',')).collect();
     for linea in lista.lines() {
@@ -400,9 +416,12 @@ pub fn registrar(r: &mut dyn Registrar, lista: &str) {
             }
             (Some("componente" | "cambio" | "pestana" | "oficio"), ..) => {} // los usan `component_types`, `modify_default_components`, `edit_creative_mode_tab_contents` y `register_villager_professions`, en lib.rs
             (Some("proyectil"), Some(id), _) => { proyectiles.insert(id.to_string()); }
+            (Some("turno"), Some(id), _) => con_turno.push(id),
             _ => {}
         }
     }
+    // A un bloque de Minecraft que un mod ya tocó no hace falta: el suyo también sabe ceder.
+    for id in con_turno { if !con_entidad.contains(id) && !b.iter().any(|(_, n)| n == id) { let k = r.block_key(id); r.block_part(k, Cede); } }
     let _ = toques::PROYECTILES.set(proyectiles);
     let _ = PARTICULAS.set(DE_MINECRAFT.split_whitespace().map(|n| format!("minecraft:{n}")).chain(particulas).map(|n| (n.clone(), r.particle_key(&n))).collect());
     let _ = PEDIDOS.set((b, o));
@@ -459,6 +478,16 @@ pub fn oficios(lista: &str, e: &mut mod_api::RegisterVillagerProfessionsEvent<'_
             work_sound: id(sonido),
             trades: ventas.split(',').filter_map(|x| x.split_once('=')).filter_map(|(n, v)| Some((n.parse().ok()?, TradeSetKey(id(v)?)))).collect(),
         });
+    }
+}
+
+/// Un bloque de Minecraft. Hace lo de siempre, menos cuando le pedimos el paso para programar (ver `programar`).
+struct Cede;
+
+#[mod_api::horizon_part]
+impl BlockPart for Cede {
+    fn tick_block(&self, h: &mut dyn LevelWriteHost, _: &mut TickBlockEvent) -> Flow {
+        if CEDER.get() { programar_los_que_esperan(h); Flow::Cancel } else { Flow::Continue }
     }
 }
 
@@ -764,7 +793,7 @@ fn predecir(h: &mut dyn ClientHost, que: i32, mano: Hand, item: Option<&ItemStac
             let args = [i(que), i(pos[0]), i(pos[1]), i(pos[2]), obj(&numeros), obj(&bytes(j.vm, guarda.as_deref())?), obj(&bytes(j.vm, item.and_then(a_nbt).as_deref())?),
                 obj(&bytes(j.vm, otro.as_ref().and_then(a_nbt).as_deref())?), i(lado_de(hit.face)), d(hit.point[0]), d(hit.point[1]), d(hit.point[2]), z(hit.inside), z(mano == Hand::Off),
                 d(donde[0]), d(donde[1]), d(donde[2]), f(giro[0]), f(giro[1]), z(e.is_shift_key_down(h).unwrap_or(false)), obj(&modo), i(p.food(h).map_or(20, |c| c.level))];
-            let r = unsafe { env.call_static_method_unchecked(<&JClass>::from(j.prediccion.0.as_obj()), j.prediccion.1, ReturnType::Primitive(Primitive::Int), &args) };
+            let r = mirando(h, || unsafe { env.call_static_method_unchecked(<&JClass>::from(j.prediccion.0.as_obj()), j.prediccion.1, ReturnType::Primitive(Primitive::Int), &args) });
             Ok(jvm::revisar(&mut env, r)?.i()?)
         })();
         unsafe { env.pop_local_frame(&JObject::null())? };
@@ -840,7 +869,7 @@ fn presentar(j: &Java, h: &dyn ServerHost, quien: u128) -> Result<bool> {
     let modo = env.new_string(modo(p.game_mode(h)))?;
     j.nada(M::Jugador, &[l((quien >> 64) as i64), l(quien as i64), d(donde[0]), d(donde[1]), d(donde[2]), f(giro[0]), f(giro[1]),
         z(e.is_shift_key_down(h).unwrap_or(false)), obj(&modo), i(p.selected_slot(h).unwrap_or(0) as i32),
-        i(comida.level), f(comida.saturation), f(comida.exhaustion), f(vivo.and_then(|v| v.health(h)).unwrap_or(20.0))])?;
+        i(comida.level), f(comida.saturation), f(comida.exhaustion), f(vivo.and_then(|v| v.health(h)).unwrap_or(20.0)), i(p.permission_level(h).unwrap_or(0) as i32)])?;
     QUIEN.set(quien);
     if let Some(x) = p.experience(h) { j.nada(M::Experiencia, &[i(x.level), f(x.progress), i(x.total)])?; }
     for c in p.item_cooldowns(h).unwrap_or_default() {
@@ -1019,8 +1048,7 @@ extern "system" fn luz(_: JNIEnv, _: JClass, cual: jint, x: jint, y: jint, z: ji
             _ => n.is_raining_at(p) as i32,
         };
     }
-    let Mano::Todo(h, l) = m else { return 0 };
-    let h: &dyn Host = unsafe { &*h };
+    let (h, l): (&dyn Host, _) = match m { Mano::Todo(h, l) => (unsafe { &*h }, l), Mano::Mira(h, l) => (unsafe { &*h }, l), _ => return 0 };
     let capa = |c| l.brightness(h, c, p).unwrap_or(0);
     match cual {
         0 => capa(LightLayer::Block),
@@ -1032,7 +1060,7 @@ extern "system" fn luz(_: JNIEnv, _: JClass, cual: jint, x: jint, y: jint, z: ji
 }
 
 /// Con todos los permisos se puede todo menos esto. Horizon solo deja programar dentro del tic de un
-/// bloque, así que se le pide que haga uno, en un bloque nuestro, y ahí adentro se programa.
+/// bloque, así que se le pide que haga uno en ese lugar, y ahí adentro se programa.
 extern "system" fn programar(mut env: JNIEnv, _: JClass, x: jint, y: jint, z: jint, estado: jint, liquido: JString, demora: jint) -> jboolean {
     let m = atiende!();
     let liquido = texto(&mut env, &liquido);
@@ -1042,14 +1070,14 @@ extern "system" fn programar(mut env: JNIEnv, _: JClass, x: jint, y: jint, z: ji
         Mano::Programa(h) => programar_uno(unsafe { &mut *h }, &t) as u8,
         Mano::Escribe(h) => programar_uno(unsafe { &mut *h }, &t) as u8,
         Mano::Todo(h, l) => {
-            let p = t.pos;
+            let (p, cual) = (t.pos, if t.liquido.is_empty() { t.bloque.id(unsafe { &*h }).to_string() } else { t.liquido.clone() });
             TICS.with(|v| v.borrow_mut().push(t));
             CEDER.set(true);
             l.block_tick(unsafe { &mut *h }, p);
             CEDER.set(false);
-            // Si en ese lugar no hay un bloque de un mod, el tic no llegó a nosotros.
+            // Si lo que hay en ese lugar no tiene turnos, o no está cargado, el tic no llegó a nosotros.
             let quedaron = TICS.with(|v| std::mem::take(&mut *v.borrow_mut()).len());
-            if quedaron > 0 { queja(&anyhow::anyhow!("no se pudo programar el tic de un bloque que no es de un mod")); }
+            if quedaron > 0 { queja(&anyhow::anyhow!("no se pudo programar un tic para {cual} en {p:?}: lo que hay ahí no tiene turnos")); }
             (quedaron == 0) as u8
         }
         _ => 0,

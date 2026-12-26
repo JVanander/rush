@@ -105,7 +105,9 @@ public final class Eventos {
     /** En el orden en que pasan: empieza el servidor, empieza el mundo, termina el mundo, termina el servidor. */
     static final List<String> TICS = List.of(VIDA + "ServerTickEvents.START_SERVER_TICK", VIDA + "ServerTickEvents.START_LEVEL_TICK", VIDA + "ServerTickEvents.END_LEVEL_TICK", VIDA + "ServerTickEvents.END_SERVER_TICK");
     private static final String JUGADOR = "net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.";
-    static final String ENTRA = JUGADOR + "JOIN", SALE = JUGADOR + "LEAVE";
+    private static final String RED = "net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.";
+    /** Los de quien entra y quien sale. Los dispara Fabric API desde lo que mete en Minecraft: ver Injertos. */
+    static final List<String> PARTIDA = List.of(JUGADOR + "JOIN", JUGADOR + "LEAVE", RED + "JOIN", RED + "DISCONNECT");
     static final String BOTIN = "net.fabricmc.fabric.api.loot.v3.LootTableEvents.MODIFY_DROPS";
     public static final String AYUDA = "net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback";
 }

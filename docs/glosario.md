@@ -12,6 +12,9 @@ Las palabras técnicas que aparecen en este repositorio, explicadas para alguien
 | **Block entity** | Un bloque que guarda datos y se actualiza solo, como un horno o un cofre |
 | **Sección** | Una caja de 16×16×16 bloques. Minecraft guarda el mundo en cajas de este tamaño |
 | **Servidor** | La mitad de Minecraft que decide lo que pasa en el mundo. También existe cuando juegas solo: corre por dentro |
+| **Cliente** | La otra mitad: la que ves. Dibuja el mundo, suena y le cuenta al servidor qué haces |
+| **Saturación** | Una reserva de comida que Minecraft no muestra. Se gasta antes de que baje el hambre |
+| **Globo de ayuda** | El recuadro que aparece al pasar el ratón sobre un objeto |
 | **`ServerLevel`** | El mundo visto por el servidor. Los animales y monstruos solo piensan ahí |
 | **Lógica del juego** | Las reglas: daño, movimiento, recetas, generación del mundo. Lo contrario es lo que solo dibuja o muestra pantallas |
 | **Vanilla** | Minecraft tal como lo publica Mojang, sin mods |
@@ -79,6 +82,7 @@ Las palabras técnicas que aparecen en este repositorio, explicadas para alguien
 | **Mod nativo** | Un mod de Horizon escrito en Rust. Puede meterse en funciones del juego, y se compila para una versión exacta |
 | **Enlace** | La parte de nuestro mod nativo que conoce los tipos internos de Horizon y los traduce a datos sencillos |
 | **Aviso** | Lo que hace Horizon justo antes de que pase algo, como mover una criatura o romper un bloque, para que un mod pueda opinar o hacerlo en su lugar. Fabric API tiene su propia lista de avisos para los mods |
+| **Mensaje** | Lo que una mitad de un mod le cuenta a la otra, entre el servidor y el cliente |
 | **Títere** | El jugador que creamos en Java. Es un jugador de Minecraft auténtico, pero Horizon decide todo lo que hace |
 | **Huésped** | Una copia de una criatura de Horizon que Java recibe por un momento, para que un mod la toque. Al terminar, solo vuelve lo que cambió |
 | **Lápiz falso** | Lo que le damos al código de un mod cuando quiere dibujar. No pinta: anota el pedido, y lo pinta Horizon |

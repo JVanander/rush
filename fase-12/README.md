@@ -60,7 +60,7 @@ Cargan sin romper nada, pero todavía no hacen lo suyo:
 
 | Mod | Qué le falta |
 |---|---|
-| **Armor Statues** | Manda mensajes propios entre cliente y servidor. Es lo primero del grupo 3 |
+| **Armor Statues** | Manda mensajes propios entre cliente y servidor. Ya existen desde la [fase 13](../fase-13/README.md), pero su pantalla todavía no se abre |
 | **Superflat World No Slimes** | Quiere que le avisen cuando va a aparecer una criatura |
 | **Bound!** (doble salto) | Usa encantamientos que actúan en cada tick. Horizon todavía no los ejecuta |
 
@@ -159,8 +159,7 @@ Con otros mods puede salir mal, o no pasar nada. Si lo intentas, nos sirve mucho
 
 ## Lo que todavía no cubre
 
-- **Mensajes, comandos, teclas y criaturas nuevas.** Son los [grupos que siguen](../docs/ruta.md#la-ruta).
-- **Mods que revisan a los jugadores en cada tick.** El aviso les llega, pero la lista de jugadores está vacía.
+- **Criaturas nuevas.** Son de los [grupos que siguen](../docs/ruta.md#la-ruta). Los mensajes, los comandos y las teclas llegaron en la [fase 13](../fase-13/README.md).
 - **Abrir sin que nadie abra.** Para saber qué hay en cada casilla, la capa abre por dentro la pantalla del bloque. Si un mod calcula algo al abrirla, lo hace antes que en Minecraft: por eso el pico de la foto flota aunque nadie tocó la mesa.
 - **Otras dimensiones.** Los mods solo actúan en el mundo principal. Si tu cama está en otra, la piedra de regreso te lleva al inicio del mundo.
 - **El total de experiencia.** El nivel cambia bien, pero el puntaje acumulado que se ve al morir, no.

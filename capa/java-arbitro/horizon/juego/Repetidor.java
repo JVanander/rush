@@ -85,6 +85,7 @@ public final class Repetidor {
                 Map<String, Integer> luz = new HashMap<>();
                 Testigo.criaturas.clear();
                 Testigo.cercanas.clear();
+                Testigo.jugadores.clear();
                 Huespedes.olvidar();
                 List<String> hechos = new ArrayList<>();
                 String sale = null;
@@ -100,6 +101,7 @@ public final class Repetidor {
                         case "criatura" -> Testigo.criaturas.put(Integer.parseInt(c[1]), HexFormat.of().parseHex(c[2]));
                         case "cerca" -> Testigo.cercanas.put(String.join(" ", Arrays.asList(c).subList(0, 8)), Arrays.stream(c).skip(8).mapToInt(Integer::parseInt).toArray());
                         case "luz" -> luz.put(l.substring(0, l.lastIndexOf(' ')), Integer.parseInt(c[6]));
+                        case "esta" -> Testigo.jugadores.put(c[1], Arrays.stream(c).skip(2).mapToDouble(Double::parseDouble).toArray());
                         case "casa" -> Testigo.casa = l;
                         case "sale" -> { sale = l; foto = despues; }
                         case "hizo" -> hechos.add(l.substring(5));
@@ -167,7 +169,7 @@ public final class Repetidor {
         // Lo que guardan.
         Map<BlockPos, CompoundTag> hay = new HashMap<>();
         for (BlockPos p : Testigo.lugares(centro)) {
-            BlockEntity e = nivel.getBlockState(p).hasBlockEntity() ? nivel.getBlockEntity(p) : null;
+            BlockEntity e = Testigo.seCompara(nivel.getBlockState(p)) ? nivel.getBlockEntity(p) : null;
             if (e == null) { vivas.remove(p); continue; }
             CompoundTag d = (CompoundTag) Entidades.leer(datos.datos(e));
             hay.put(p.immutable(), d);

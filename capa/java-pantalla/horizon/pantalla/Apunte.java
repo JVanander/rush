@@ -27,6 +27,13 @@ final class Apunte {
     Apunte f(float... v) { try { for (float x : v) d.writeFloat(x); } catch (IOException e) { throw new IllegalStateException(e); } return this; }
     Apunte s(String v) { byte[] b = v.getBytes(StandardCharsets.UTF_8); try { d.writeInt(b.length); d.write(b); } catch (IOException e) { throw new IllegalStateException(e); } return this; }
 
+    Apunte bytes(byte[] b) { bytes.writeBytes(b); return this; } // d no guarda nada por su cuenta
+    /** Unos trazos con su turno. Si no hay, no se manda nada. */
+    Apunte grupo(int turno, Apunte trazos) {
+        byte[] b = trazos.listo();
+        return b.length == 0 ? this : n(turno, b.length).bytes(b);
+    }
+
     /** Los textos con clave se mandan sin traducir: así salen en el idioma del jugador. */
     Apunte texto(Component c) {
         if (c.getContents() instanceof TranslatableContents t) {

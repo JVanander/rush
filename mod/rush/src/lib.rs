@@ -15,7 +15,7 @@ pub use capa::{Golpe, Hecho, Herida, Jugador, Mundo, Otra, Sonido, Trozo, Turno,
 pub use criaturas::{Prestada, V3};
 pub use pantalla::guardar;
 
-use bloques::toques;
+use bloques::toques::{self, comandos, tablero};
 
 #[derive(Default)]
 struct Mod;
@@ -31,6 +31,7 @@ impl mod_api::Hooks for Mod {
         if capa::encendido() && !capa::solo_medir() && std::env::var_os("RUSH_MODS").is_some() {
             bloques::registrar(r, include!("contenido.rs"));
             pantalla::registrar(r);
+            comandos::registrar(r, include!("contenido.rs"));
         }
         capa::arrancar();
     }
@@ -64,6 +65,7 @@ impl mod_api::Hooks for Mod {
     fn level_tick_pre(&self, h: mod_api::HostSide, e: &mut mod_api::LevelTickPreEvent) {
         if let mod_api::HostSide::Server(h) = h && h.level("minecraft:overworld") == Some(e.level) { toques::empieza_el_tic(h); }
     }
+    fn client_tick_post(&self, h: &mut dyn mod_api::ClientHost, _: &mut mod_api::ClientTickPostEvent) { toques::tic_del_cliente(h); }
     fn server_tick(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::ServerTickEvent<'_>) {
         toques::momento(h, if matches!(e.phase, mod_api::ServerTickPhase::ServerTickStart { .. }) { 0 } else { 3 });
     }
@@ -88,6 +90,22 @@ impl mod_api::Hooks for Mod {
     fn attack_entity(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::AttackEntityEvent<'_>) -> mod_api::Flow { toques::golpe_a_criatura(h, e) }
     fn player_logged_in(&self, _: &mut dyn mod_api::ServerHost, e: &mut mod_api::PlayerLoggedInEvent<'_>) { toques::entra(e.player); }
     fn player_logged_out(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::PlayerLoggedOutEvent<'_>) { toques::sale(h, e.player); }
+    fn register_commands(&self, _: &mut dyn mod_api::ServerHost, e: &mut mod_api::RegisterCommandsEvent<'_>) { comandos::agregar(false, e.commands); }
+    fn run_mod_command(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::RunModCommandEvent<'_>) -> mod_api::Flow { comandos::correr(h, e) }
+    fn register_client_commands(&self, _: &mut dyn mod_api::ClientHost, e: &mut mod_api::RegisterClientCommandsEvent<'_>) { comandos::agregar(true, e.commands); }
+    fn command(&self, h: &mut dyn mod_api::ClientHost, e: &mut mod_api::CommandEvent<'_>) -> mod_api::Flow { comandos::del_cliente(h, e) }
+    fn neighbor_notify(&self, h: &dyn mod_api::LevelHost, e: &mut mod_api::NeighborNotifyEvent) -> mod_api::Flow { toques::avisa_vecinos(h, e); mod_api::Flow::Continue }
+    fn player_break_speed(&self, h: mod_api::HostSide, e: &mut mod_api::PlayerBreakSpeedEvent) -> mod_api::Flow { toques::velocidad(h, e); mod_api::Flow::Continue }
+    // Lo que los mods dibujan encima del juego: src/tablero.rs.
+    fn render_gui_pre(&self, _: &dyn mod_api::ClientHost, _: &mut mod_api::RenderGuiPreEvent) -> mod_api::Flow { tablero::empieza(); mod_api::Flow::Continue }
+    fn health_hud(&self, h: &mut dyn mod_api::ClientHost, e: &mut mod_api::HealthHudEvent<'_>) -> Option<Vec<mod_api::client::hud_layout::GuiDraw>> { tablero::salud(h, e.inputs, e.wi, e.hi); None }
+    fn gui_layer_pre(&self, h: &dyn mod_api::ClientHost, e: &mut mod_api::GuiLayerPreEvent<'_>) -> mod_api::Flow { tablero::antes(h, e) }
+    fn gui_layer_post(&self, h: &dyn mod_api::ClientHost, e: &mut mod_api::GuiLayerPostEvent<'_>) { tablero::despues(h, e); }
+    fn render_gui_post(&self, h: &dyn mod_api::ClientHost, e: &mut mod_api::RenderGuiPostEvent<'_>) { tablero::termina(h, e); }
+
+    fn input_key(&self, _: &mut dyn mod_api::ClientHost, e: &mut mod_api::InputKeyEvent<'_>) { if e.action != mod_api::KeyAction::Repeat { toques::aprieta(Some(e.key), 0, e.action == mod_api::KeyAction::Press); } }
+    fn mouse_button_post(&self, _: &mut dyn mod_api::ClientHost, e: &mut mod_api::MouseButtonPostEvent) { toques::aprieta(None, e.button, e.pressed); }
+    fn pickup_xp(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::PickupXpEvent<'_>) -> mod_api::Flow { toques::orbe(h, e) }
     fn block_step_on(&self, e: &mut mod_api::BlockStepOnEvent<'_>) { toques::pisar(e); }
     fn dispenser_acts(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::DispenserActsEvent<'_>) -> Option<mod_api::Dispensed> { toques::dispensador(h, e) }
     fn loot_drops(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::LootDropsEvent<'_>) { toques::botin(h, e); }
@@ -97,6 +115,7 @@ impl mod_api::Hooks for Mod {
     fn apply_effect_tick(&self, h: &dyn mod_api::Host, e: &mut mod_api::ApplyEffectTickEvent<'_>) { toques::efecto_tic(h, e); }
     fn can_eat_with_player(&self, h: &dyn mod_api::Host, e: &mut mod_api::CanEatWithPlayerEvent<'_>) -> Option<bool> { toques::puede_comer(h, e) }
     fn item_tooltip(&self, h: &dyn mod_api::ClientHost, e: &mut mod_api::ItemTooltipEvent<'_>) { toques::retocar_globo(h, e); }
+    fn render_tooltip_gather_components(&self, h: &dyn mod_api::ClientHost, e: &mut mod_api::RenderTooltipGatherComponentsEvent<'_>) -> mod_api::Flow { toques::armar_globo(h, e); mod_api::Flow::Continue }
 
     fn player_container_close(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::PlayerContainerCloseEvent<'_>) { bloques::al_cerrar(h, e); }
 

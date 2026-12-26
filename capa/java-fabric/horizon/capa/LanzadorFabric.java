@@ -73,11 +73,12 @@ final class LanzadorFabric extends FabricLauncherBase {
     /**
      * Las librerías que Mojang hace para Minecraft. Los mods también las cambian (Fabric
      * API toca la que convierte mundos viejos), así que tienen que pasar por el cargador.
+     * Y también la del teclado y el ratón, que aquí contesta Horizon (RatonMixin).
      * Las demás se quedan en el classpath de siempre.
      */
     private static List<Path> libreriasDelJuego() {
         return Arrays.stream(System.getProperty("java.class.path").split(File.pathSeparator)).map(Path::of)
-                .filter(p -> p.toString().replace('\\', '/').contains("/com/mojang/")).toList();
+                .filter(p -> p.toString().replace('\\', '/').matches(".*/(com/mojang|org/lwjgl/lwjgl-sdl)/.*")).toList();
     }
 
     /** Se crea la primera vez que alguien lo pide: para entonces ya se sabe cuáles son los mods. */

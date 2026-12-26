@@ -6,6 +6,7 @@ import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.CommandBlock;
 import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -103,7 +104,7 @@ final class Testigo {
         guion.println("caja" + caja(n, centro));
         for (BlockPos p : lugares(centro)) {
             BlockState s = n.getBlockState(p);
-            if (!s.hasBlockEntity()) continue;
+            if (!seCompara(s)) continue;
             // Si Java todavía no pudo entregar sus datos, los que valen son los suyos.
             byte[] d = en.sinEntregar(p) ? en.datos(en.en(p, s)) : Salidas.leerEntidad(p.getX(), p.getY(), p.getZ());
             if (d != null) guion.println("entidad " + p.getX() + ' ' + p.getY() + ' ' + p.getZ() + ' ' + HexFormat.of().formatHex(d));
@@ -113,6 +114,9 @@ final class Testigo {
         for (JugadorRust j : JugadorRust.mirando()) if (j.mira.distChessboard(centro) <= RADIO)
             guion.println("mira " + j.mira.getX() + ' ' + j.mira.getY() + ' ' + j.mira.getZ() + ' ' + j.getUUID() + ' ' + j.getX() + ' ' + j.getY() + ' ' + j.getZ());
     }
+
+    /** ¿Guarda algo que deba quedar igual? En los bloques de comandos, Horizon anota por su cuenta lo que contestó el último. */
+    static boolean seCompara(BlockState s) { return s.hasBlockEntity() && !(s.getBlock() instanceof CommandBlock); }
 
     private static void jugador(Entidades en, JugadorRust j) {
         guion.println("jugador " + j.anotar());
@@ -125,6 +129,9 @@ final class Testigo {
     // ---- Lo que los bloques le piden a Horizon ----
 
     private static void hizo(String que) { if (guion != null || puro) hechos.add(que); }
+
+    /** Un mensaje de un mod para el cliente, con sus bytes. */
+    static void mensaje(String cual, byte[] b) { if (guion != null || puro) hizo("mensaje " + cual + ' ' + Correo.hex(b)); }
 
     static void contesto(String que) { hizo("contesta " + que); }
 
@@ -184,6 +191,15 @@ final class Testigo {
         int[] v = Salidas.cerca(c.minX, c.minY, c.minZ, c.maxX, c.maxY, c.maxZ, soloCosas);
         if (guion != null) luces.add(que + java.util.Arrays.stream(v).mapToObj(i -> " " + i).collect(java.util.stream.Collectors.joining()));
         return v;
+    }
+
+    /** Dónde está cada jugador: x, y, z, giro e inclinación. */
+    static final Map<String, double[]> jugadores = new java.util.HashMap<>();
+    static double[] donde(java.util.UUID quien) {
+        if (puro) return jugadores.get(quien.toString());
+        double[] d = Salidas.donde(quien.getMostSignificantBits(), quien.getLeastSignificantBits());
+        if (guion != null && d != null) luces.add("esta " + quien + java.util.Arrays.stream(d).mapToObj(x -> " " + x).collect(java.util.stream.Collectors.joining()));
+        return d;
     }
 
     static void herir(int id, String tipo, float cuanto, int directo, int quien) {

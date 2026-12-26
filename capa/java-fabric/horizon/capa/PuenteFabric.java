@@ -66,15 +66,20 @@ public final class PuenteFabric {
         if (entorno == EnvType.CLIENT) juego("net.minecraft.client.ClientBootstrap", "bootstrap");
         fabric.prepareModInit(fabric.getGameDir(), null);
         fabric.invokeEntrypoints("main", ModInitializer.class, ModInitializer::onInitialize);
-        if (entorno == EnvType.CLIENT) fabric.invokeEntrypoints("client", ClientModInitializer.class, ClientModInitializer::onInitializeClient);
-        else fabric.invokeEntrypoints("server", DedicatedServerModInitializer.class, DedicatedServerModInitializer::onInitializeServer);
+        if (entorno == EnvType.CLIENT) {
+            // En Minecraft los mods arrancan cuando el cliente ya existe, pero sin sus opciones: así todavía pueden agregar teclas.
+            juego("horizon.juego.Cliente", "mudo");
+            fabric.invokeEntrypoints("client", ClientModInitializer.class, ClientModInitializer::onInitializeClient);
+        } else fabric.invokeEntrypoints("server", DedicatedServerModInitializer.class, DedicatedServerModInitializer::onInitializeServer);
         // Fabric API deja abiertas las listas de Minecraft hasta la segunda llamada.
         if (fabric.isModLoaded("fabric-registry-sync-v0")) {
             juego("net.minecraft.core.registries.BuiltInRegistries", "bootStrap");
             if (entorno == EnvType.CLIENT) juego("net.minecraft.client.core.registries.BuiltInClientRegistries", "bootStrap");
         }
-        if (entorno == EnvType.CLIENT) Arranque.correr(Puente.cargador, Arranque.CLIENTE, "<init>", PuenteFabric::clienteMudo);
-        else Arranque.correr(Puente.cargador, Arranque.SERVIDOR, "main", () -> null);
+        // Algunos mods terminan de prepararse cuando Minecraft acaba de arrancar. Aquí ese arranque nunca corre: no hay
+        // ventana que preparar. Lo de registry-sync cierra las listas de Minecraft, y eso ya se hizo.
+        if (entorno == EnvType.CLIENT) Injertos.correr(PuenteFabric::clienteMudo, Injertos.CLIENTE, "<init>", "$fabric-registry-sync-v0$", () -> { });
+        else Injertos.correr(() -> null, Injertos.SERVIDOR, "main", "$fabric-registry-sync-v0$", () -> { });
     }
 
     /** El cliente sin ventana de java-pantalla. */

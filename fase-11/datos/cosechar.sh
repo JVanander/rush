@@ -40,7 +40,7 @@ fi
 mkdir -p "$(dirname "$SALIDA")" "$carpeta/juego"
 [ -z "${CONFIG:-}" ] || cp -r "$CONFIG" "$carpeta/juego/config"
 lista=$(IFS=';'; echo "${mods[*]}")
-B="$PWD/$B"; cd "$carpeta" # para que los registros (logs/) queden en la carpeta temporal
+B="$PWD/$B"; cd "$carpeta/juego" # como en Minecraft: el programa corre en la carpeta del juego
 java -Xmx1500m -XX:TieredStopAtLevel=1 -XX:+UseSerialGC --enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow \
   -cp "$B/capa:$CP" horizon.datos.Cosechar "$MC_JAR" "$B/cosecha.jar" "$lista" "$carpeta/juego" "${lista#*;}" "$SALIDA"
 echo "Listo: $SALIDA"

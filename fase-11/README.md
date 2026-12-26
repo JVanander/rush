@@ -231,7 +231,7 @@ Para repetir las pruebas de esta página:
 
 - **El libro de recetas** de la olla. Se quita el botón.
 - **La sartén pierde sus encantamientos** al romperla, y en la mano no hace la voltereta ni cambia la pose del brazo.
-- **Los íconos sobre la barra de comida** que avisan que estás nutrido o reconfortado. Los efectos sí funcionan.
+- **Los íconos sobre la barra de comida** que avisan que estás nutrido o reconfortado. Los efectos sí funcionan. [Por qué faltan](../fase-13/README.md#lo-que-todavía-no-cubre).
 - **Algunos cambios del mod al combate**, como el golpe por la espalda con cuchillo.
 - **Aldeanos, aldeas y plantas silvestres.** Se cargan sin errores, pero no comparamos el resultado con Minecraft puro.
 
@@ -243,7 +243,6 @@ Para repetir las pruebas de esta página:
 - **Las reglas del juego y la dificultad** de Horizon no llegan a Java.
 - **Mods que cambian criaturas o bloques de Minecraft** con Mixin. Fuera de las vacas, esos cambios no se notan.
 - **Las partículas con color propio**, como el polvo de colores. Salen, pero sin su color.
-- **Los mensajes propios de un mod** entre servidor y cliente. Farmer's Delight casi no los usa; otros sí.
 - **Instalarlo sin compilar.** Sigue siendo un script.
 
 ## Qué hace cada archivo
