@@ -4,6 +4,7 @@
 # Minecraft 26.4.1. Indica dónde está con:
 #   MINECRAFT_DIR=/ruta/a/.minecraft   (con una instancia de Fabric, que trae Mixin)
 #   SERVER_JAR=/ruta/al/server.jar     (el oficial de la 26.4.1; Horizon lo exige)
+#   ASSETS_DIR=/ruta/a/assets          (solo si tu launcher guarda los sonidos en otra carpeta)
 set -euo pipefail
 cd "$(dirname "$0")"
 : "${MINECRAFT_DIR:=$PWD/../local/minecraft}"; : "${MC_VERSION:=26.4.1}"
@@ -22,6 +23,7 @@ cargo build --profile fast -p rush-horizon
 echo "==> 4/4 Los datos del juego, sacados de tu copia"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 export HORIZON_HOME=$T HORIZON_LAUNCHER_HOME=$T XDG_DATA_HOME=$T XDG_CONFIG_HOME=$T
-[ -f ".local/horizon-client/$MC_VERSION/horizon-prepare.json" ] ||
-  target/fast/horizon-prepare --prepare --minecraft-dir "$MINECRAFT_DIR" --server-jar "$SERVER_JAR"
+# --complete copia también los sonidos, las letras y los idiomas. Sin eso el juego abre, pero mudo.
+target/fast/horizon-prepare --check --root . > /dev/null 2>&1 ||
+  target/fast/horizon-prepare --prepare --complete --minecraft-dir "$MINECRAFT_DIR" --server-jar "$SERVER_JAR" --assets-dir "${ASSETS_DIR:-$MINECRAFT_DIR/assets}"
 echo; echo "Listo. Ahora corre:  bash run.sh --mod"

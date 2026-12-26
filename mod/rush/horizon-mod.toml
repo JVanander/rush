@@ -1,7 +1,7 @@
 id = "rush"
 name = "rush"
 version = "0.1.0"
-description = "Mods de Java que cambian criaturas de Horizon (por ahora, vacas)"
+description = "Mods de Java en Horizon: sus bloques, objetos, recetas y pantallas, y las vacas"
 authors = []
 api = "0.2"
 side = "both"
@@ -27,6 +27,23 @@ bindings = [
   { name = "id", ty = "u32", value = "entity" },
   { name = "tipo", ty = "&str", value = "kind" },
   { name = "cancelado", ty = "&mut bool", value = "&mut *canceled" },
+]
+
+# Shift + clic en el menú de un mod: a qué casilla va lo decide su código (src/pantalla.rs).
+[[native.mixin]]
+id = "guardar"
+target = "horizon_client::game::api_values::super::Game::api_menu_quick_move"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/guardar.rs"
+bindings = [
+  { name = "juego", ty = "&mut super::Game<'_>", value = "&mut *self" },
+  { name = "pos", ty = "[i32; 3]", value = "pos" },
+  { name = "entidad", ty = "&mut horizon_client::containers::ModBlockEntity", value = "&mut *entity" },
+  { name = "casillas", ty = "usize", value = "container_slots" },
+  { name = "slot", ty = "usize", value = "slot" },
+  { name = "pila", ty = "&mut horizon_client::items::ItemStack", value = "&mut *stack" },
+  { name = "hecho", ty = "&mut bool", value = "&mut *handled" },
 ]
 
 # Nuestro código que necesita ver los tipos internos del juego.

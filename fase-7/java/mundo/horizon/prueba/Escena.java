@@ -74,8 +74,8 @@ public final class Escena {
 
     static void jugador(NivelServidor n, int id, String estado) { ((JugadorRust) n.getEntity(id)).estado(estado); }
 
-    static void golpe(NivelServidor n, int id, String tipo, int quien, boolean conLaMano, double x, double y, double z, int inmune, double cuanto) {
-        n.golpe((LivingEntity) n.getEntity(id), Identifier.parse(tipo), quien < 0 ? null : n.getEntity(quien), conLaMano, new Vec3(x, y, z), inmune, (float) cuanto);
+    static void golpe(NivelServidor n, int id, String tipo, int quien, boolean conLaMano, double x, double y, double z, int inmune, double cuanto, long hora) {
+        n.golpe((LivingEntity) n.getEntity(id), Identifier.parse(tipo), quien < 0 ? null : n.getEntity(quien), conLaMano, new Vec3(x, y, z), inmune, (float) cuanto, hora);
     }
 
     /** Lo que salió del turno de una criatura, además de sus números: sus sonidos y si algo la hirió. */

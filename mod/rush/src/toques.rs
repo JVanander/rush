@@ -1,0 +1,871 @@
+//! La continuación de `bloques.rs`: lo que pasa entre un mod y las criaturas, los objetos que se
+//! usan poco a poco, los efectos, los dispensadores, los comparadores y los globos de ayuda.
+//!
+//! Funciona igual: Horizon avisa, el código del mod corre en Java (`horizon.juego.Toques`), y lo
+//! que ese código cambia vuelve por las funciones del final (`horizon.juego.Salidas`).
+
+use super::*;
+use crate::pantalla;
+use jni::sys::jintArray;
+use mod_api::serde_json::Value;
+use std::sync::Mutex;
+use std::time::Duration;
+
+// ---- Lo que hay que saber una sola vez ----
+
+/// Qué escuchan los mods; ver Toques.queEscuchan().
+static ESCUCHAN: OnceLock<u32> = OnceLock::new();
+const CLIC_BLOQUE: u32 = 1;
+const CLIC_CRIATURA: u32 = 2;
+const BOTIN: u32 = 4;
+const DISPENSADOR: u32 = 8;
+const CUALQUIER_OBJETO: u32 = 16;
+const COMER: u32 = 32;
+const CLIC_OBJETO: u32 = 1 << 6;
+const ANTES_DE_ROMPER: u32 = 1 << 7;
+const ROTO: u32 = 1 << 8;
+const GOLPE_BLOQUE: u32 = 1 << 9;
+const GOLPE_CRIATURA: u32 = 1 << 10;
+/// Los cuatro momentos del tic, en el orden en que pasan.
+const TICS: u32 = 1 << 11;
+const ENTRA: u32 = 1 << 15;
+const SALE: u32 = 1 << 16;
+
+/// Lo raro de cada estado de bloque, por su número.
+#[derive(Default)]
+struct Rarezas { camino: HashMap<i32, PathType>, humo: HashSet<i32>, fuego: HashMap<i32, (i32, i32)> }
+static RAREZAS: OnceLock<Rarezas> = OnceLock::new();
+/// Los proyectiles que inventó un mod.
+pub static PROYECTILES: OnceLock<HashSet<String>> = OnceLock::new();
+
+/// Las clases de Java que solo se usan aquí, con el candado del cliente adentro.
+struct Cliente { vista: GlobalRef, globos: GlobalRef, modelo: GlobalRef }
+#[derive(Clone, Copy)]
+enum De { Vista, Globos, Modelo }
+static CLIENTE: OnceLock<Cliente> = OnceLock::new();
+
+pub(super) fn conectar(j: &Java, clase: &impl Fn(&str) -> Result<GlobalRef>) -> Result<()> {
+    let _ = ESCUCHAN.set(j.entero(M::QueEscuchan, &[])? as u32);
+    let mut r = Rarezas::default();
+    for linea in j.texto(M::Rarezas, &[])?.lines() {
+        let p: Vec<&str> = linea.split(' ').collect();
+        let n: i32 = p[0].parse()?;
+        match p[1] {
+            "humo" => { r.humo.insert(n); }
+            "fuego" => { r.fuego.insert(n, (p[2].parse()?, p[3].parse()?)); }
+            _ => if let Some(c) = camino(p[2]) { r.camino.insert(n, c); },
+        }
+    }
+    let _ = RAREZAS.set(r);
+    // Los globos son de la parte de cliente de los mods, que solo está cuando hay mods de Fabric.
+    if std::env::var_os("RUSH_MODS").is_some() { let _ = CLIENTE.set(Cliente { vista: clase("horizon.juego.Vista")?, globos: clase("horizon.pantalla.Globos")?, modelo: clase("horizon.pantalla.ModeloDeObjeto")? }); }
+    Ok(())
+}
+
+/// Los nombres de Minecraft (DAMAGE_FIRE) no son los de Horizon en todos los casos.
+fn camino(n: &str) -> Option<PathType> {
+    use PathType as P;
+    Some(match n {
+        "BLOCKED" => P::Blocked, "OPEN" => P::Open, "WALKABLE" => P::Walkable, "TRAPDOOR" => P::Trapdoor, "POWDER_SNOW" => P::PowderSnow, "FENCE" => P::Fence,
+        "LAVA" => P::Lava, "WATER" => P::Water, "RAIL" => P::Rail, "FIRE_IN_NEIGHBOR" | "DANGER_FIRE" => P::FireInNeighbor, "FIRE" | "DAMAGE_FIRE" => P::Fire,
+        "DAMAGING_IN_NEIGHBOR" | "DANGER_OTHER" => P::DamagingInNeighbor, "DAMAGING" | "DAMAGE_OTHER" => P::Damaging, "LEAVES" => P::Leaves, "STICKY_HONEY" => P::StickyHoney,
+        "COCOA" => P::Cocoa, "DAMAGE_CAUTIOUS" => P::DamageCautious,
+        otro => { eprintln!("[rush] un mod marcó un bloque como camino {otro}, y Horizon no lo tiene"); return None; }
+    })
+}
+
+fn escuchan(bit: u32) -> bool { JAVA.wait(); ESCUCHAN.get().is_some_and(|e| e & bit != 0) }
+
+impl Java {
+    fn texto(&self, m: M, a: &[jvalue]) -> Result<String> {
+        let mut env = jvm::entrar(self.vm)?;
+        let r = JString::from(self.llamar_(m, ReturnType::Object, a)?.l()?);
+        let t = env.get_string(&r)?.into();
+        env.delete_local_ref(r)?;
+        Ok(t)
+    }
+    fn bytes(&self, m: M, a: &[jvalue]) -> Result<Option<Vec<u8>>> {
+        let env = jvm::entrar(self.vm)?;
+        let r = JByteArray::from(self.llamar_(m, ReturnType::Array, a)?.l()?);
+        Ok(if r.is_null() { None } else { Some(env.convert_byte_array(&r)?) })
+    }
+}
+
+fn cadena(j: &Java, s: &str) -> Result<JObject<'static>> { Ok(jvm::entrar(j.vm)?.new_string(s).map(|s| unsafe { JObject::from_raw(s.into_raw()) })?) }
+fn cadena_o_nada(j: &Java, s: Option<&str>) -> Result<JObject<'static>> { s.map_or_else(|| Ok(JObject::null()), |s| cadena(j, s)) }
+fn en_java(j: &Java, h: &dyn Host, s: Option<&ItemStack>) -> Result<JObject<'static>> { bytes(j.vm, s.and_then(|s| s.to_nbt(h)).and_then(|t| a_bytes(&t)).as_deref()) }
+
+const SUPERFICIE: &str = "minecraft:overworld";
+
+fn jugador_con(h: &dyn ServerHost, nivel: LevelRef, entidad: u32) -> Option<u128> {
+    nivel.online_players(h)?.into_iter().find(|p| p.entity().id() == entidad).map(|p| p.uuid())
+}
+
+// ---- Clics que un mod escucha ----
+
+/// `Hooks::right_click_block`: antes que el bloque y que el objeto.
+pub fn clic_en_bloque(h: HostSide, e: &mut RightClickBlockEvent<'_>) -> Flow {
+    let c = e.click;
+    // El cliente no espera a que Java arranque.
+    if matches!(h, HostSide::Client(_)) && JAVA.get().is_none_or(Option::is_none) { return Flow::Continue; }
+    if !escuchan(CLIC_BLOQUE) || !aqui(&c.dimension) { return Flow::Continue; }
+    contestar(match h {
+        HostSide::Server(h) => usar_(h, 4, None, c.player, c.hand, c.pos, c.hit.face, c.hit),
+        HostSide::Client(h) => predecir(h, 4, c.hand, c.stack, c.pos, c.hit).and_then(resultado),
+    }, e.cancellation_result)
+}
+
+fn contestar(r: Option<InteractionResult>, donde: &mut InteractionResult) -> Flow {
+    match r { None | Some(InteractionResult::Pass) => Flow::Continue, Some(r) => { *donde = r; Flow::Cancel } }
+}
+
+/// `Hooks::right_click_item`: va a usar lo que lleva en la mano, sin apuntar a un bloque.
+pub fn clic_con_objeto(h: HostSide, e: &mut RightClickItemEvent<'_>) -> Flow {
+    let c = e.click;
+    if matches!(h, HostSide::Client(_)) && JAVA.get().is_none_or(Option::is_none) { return Flow::Continue; }
+    if !escuchan(CLIC_OBJETO) || !aqui(&c.dimension) { return Flow::Continue; }
+    let nada = BlockHit::new([0.0; 3], [0, 1, 0], false);
+    contestar(match h {
+        HostSide::Server(h) => usar_(h, 5, None, c.player, c.hand, [0; 3], [0, 1, 0], nada),
+        HostSide::Client(h) => predecir(h, 5, c.hand, Some(c.stack), [0; 3], nada).and_then(resultado),
+    }, e.cancellation_result)
+}
+
+/// `Hooks::break_block`, justo antes de romperlo.
+pub fn antes_de_romper(h: &mut dyn ServerHost, e: &mut BreakBlockEvent<'_>) -> Flow {
+    if !escuchan(ANTES_DE_ROMPER) { return Flow::Continue; }
+    let [x, y, w] = e.pos;
+    let n = numero(e.state);
+    if con_jugador(h, |j, hora, azar| j.largo(M::AntesDeRomper, &[i(x), i(y), i(w), i(n), l(hora), l(azar)])) == Some(1) { Flow::Cancel } else { Flow::Continue }
+}
+
+/// `Hooks::player_destroyed_block`. De los bloques de los mods no avisa Horizon: esos los rompe Java, y avisa ahí mismo.
+pub fn roto(h: &mut dyn ServerHost, e: &mut PlayerDestroyedBlockEvent) {
+    if !escuchan(ROTO) { return; }
+    let [x, y, w] = e.pos;
+    let (n, guarda) = (numero(e.state), e.block_entity.as_ref().and_then(a_bytes));
+    con_jugador(h, |j, hora, azar| j.largo(M::Roto, &[i(x), i(y), i(w), i(n), obj(&bytes(j.vm, guarda.as_deref())?), l(hora), l(azar)]));
+}
+
+pub fn golpe_a_bloque(h: &mut dyn ServerHost, e: &mut LeftClickBlockEvent) -> Flow {
+    if !escuchan(GOLPE_BLOQUE) { return Flow::Continue; }
+    let ([x, y, w], cara) = (e.pos, lado_de(e.face));
+    let r = con_jugador(h, |j, hora, azar| j.largo(M::GolpearBloque, &[i(x), i(y), i(w), i(cara), l(hora), l(azar)]));
+    if r == Some(1) { Flow::Cancel } else { Flow::Continue }
+}
+
+pub fn golpe_a_criatura(h: &mut dyn ServerHost, e: &mut AttackEntityEvent<'_>) -> Flow {
+    if !escuchan(GOLPE_CRIATURA) { return Flow::Continue; }
+    let id = e.entity;
+    let r = con_jugador(h, |j, hora, azar| j.largo(M::GolpearCriatura, &[i(id), l(hora), l(azar)]));
+    if r == Some(1) { Flow::Cancel } else { Flow::Continue }
+}
+
+/// Los que acaban de entrar. Horizon avisa antes de tenerles un cuerpo, así que el mod se entera en el primer tic que lo tengan.
+static ENTRAN: Mutex<Vec<u128>> = Mutex::new(Vec::new());
+
+pub fn entra(quien: u128) { ENTRAN.lock().unwrap().push(quien); }
+
+/// `Hooks::level_tick_pre`.
+pub fn empieza_el_tic(h: &mut dyn ServerHost) {
+    if !ENTRAN.lock().unwrap().is_empty() && JAVA.get().is_some_and(Option::is_some) { recibir(h); }
+    momento(h, 1);
+}
+
+fn recibir(h: &mut dyn ServerHost) {
+    if !escuchan(ENTRA) { ENTRAN.lock().unwrap().clear(); return; }
+    let Some(nivel) = h.level("minecraft:overworld") else { return };
+    let listos: Vec<u128> = ENTRAN.lock().unwrap().extract_if(.., |q| h.player(*q).is_some_and(|p| p.food(&*h).is_some() && p.level(&*h) == Some(nivel))).collect();
+    for quien in listos {
+        let m = mano_todo(h, nivel);
+        mover(m, |j, hora, azar| {
+            if !presentar(j, h_de(m), quien)? { bail!("no se encontró al jugador que entró"); }
+            j.largo(M::Entra, &[l(hora), l(azar)])
+        });
+    }
+}
+
+/// Se fue: Horizon ya no lo tiene.
+pub fn sale(h: &mut dyn ServerHost, quien: u128) {
+    ENTRAN.lock().unwrap().retain(|q| *q != quien);
+    MOCHILAS.with(|m| m.borrow_mut().remove(&quien));
+    if JAVA.get().is_none_or(Option::is_none) || !escuchan(SALE) { return; }
+    let Some(nivel) = h.level("minecraft:overworld") else { return };
+    mover(mano_todo(h, nivel), |j, hora, azar| j.largo(M::Sale, &[l((quien >> 64) as i64), l(quien as i64), l(hora), l(azar)]));
+}
+
+/// Uno de los cuatro momentos del tic: 0 y 3 son del servidor, 1 y 2 del mundo.
+pub fn momento(h: &mut dyn ServerHost, cual: u32) {
+    // No espera a Java: el mundo puede avanzar antes de que alguien lo necesite.
+    if JAVA.get().is_none_or(Option::is_none) || !escuchan(TICS << cual) { return; }
+    let Some(nivel) = h.level("minecraft:overworld") else { return };
+    mover(mano_todo(h, nivel), |j, hora, azar| j.largo(M::TicGeneral, &[i(cual as i32), l(hora), l(azar)]));
+}
+
+/// Un mod puede cambiar lo que hace cualquier objeto sobre un bloque, también los de Minecraft (un mixin en Item.useOn).
+/// Solo se nota en los que no tienen un uso propio.
+pub fn cualquier_objeto(h: HostSide, e: &mut UseItemOnBlockEvent<'_>) -> Flow {
+    static USOS: Mutex<Option<HashMap<ItemKey, bool>>> = Mutex::new(None);
+    let c = e.click;
+    let (Some(j), Some(s)) = (JAVA.get().and_then(Option::as_ref), c.stack) else { return Flow::Continue };
+    if !escuchan(CUALQUIER_OBJETO) || !aqui(&c.dimension) { return Flow::Continue; }
+    let host: &dyn Host = match &h { HostSide::Server(h) => &**h, HostSide::Client(h) => &**h };
+    let sin_uso = *USOS.lock().unwrap().get_or_insert_default().entry(s.item()).or_insert_with(|| {
+        cadena(j, &s.item().id(host)).and_then(|t| j.entero(M::GanchosObjeto, &[obj(&t)])).is_ok_and(|b| b & 1 == 0)
+    });
+    if !sin_uso { return Flow::Continue; }
+    contestar(match h {
+        HostSide::Server(h) => usar_(h, 2, None, c.player, c.hand, c.pos, c.hit.face, c.hit),
+        HostSide::Client(h) => predecir(h, 2, c.hand, c.stack, c.pos, c.hit).and_then(resultado),
+    }, e.cancellation_result)
+}
+
+/// Algo que hace el jugador que tiene el turno.
+fn con_jugador(h: &mut dyn ServerHost, f: impl FnOnce(&Java, i64, i64) -> Result<i64>) -> Option<i32> {
+    let (m, quien) = el_que_actua(h)?;
+    mover(m, |j, hora, azar| {
+        if !presentar(j, h_de(m), quien)? { bail!("no se encontró al jugador"); }
+        f(j, hora, azar)
+    })
+}
+
+/// `Hooks::entity_interact` y `ItemPart::item_interact_mob`. El cliente no conoce los datos de la criatura, así que no adivina.
+pub fn clic_en_criatura(h: HostSide, que: i32, mano: Hand, entidad: i32, item: Option<&ItemStack>) -> Option<InteractionResult> {
+    let HostSide::Server(h) = h else { return None };
+    if que == 0 && !escuchan(CLIC_CRIATURA) || que == 1 && !item.is_some_and(|s| objeto_importa(s, TOCAR)) { return None; }
+    let r = con_jugador(h, |j, hora, azar| j.largo(M::TocarCriatura, &[i(que), i(entidad), z(mano == Hand::Off), l(hora), l(azar)]))?;
+    resultado(r).filter(|r| *r != InteractionResult::Pass)
+}
+
+pub fn pegar(h: &mut dyn ServerHost, e: &HurtEnemyEvent<'_>) {
+    if objeto_importa(e.stack, PEGAR) { con_jugador(h, |j, hora, azar| j.largo(M::Pegar, &[i(e.entity as i32), l(hora), l(azar)])); }
+}
+
+// ---- Los objetos ----
+// Los bits de Bloques.ganchosObjeto(), después de los tres de bloques.rs.
+
+const DURACION: u32 = 1 << 3;
+const USO_TIC: u32 = 1 << 4;
+const SOLTAR: u32 = 1 << 5;
+const BARRA: u32 = 1 << 6;
+const LINEAS: u32 = 1 << 7;
+const DIBUJO: u32 = 1 << 8;
+const TOCAR: u32 = 1 << 9;
+const PEGAR: u32 = 1 << 10;
+
+/// Lo que ya contestó Java de un objeto. Horizon pregunta en cada cuadro, y casi siempre es el mismo.
+struct Memoria<T>(Mutex<Vec<(ItemStack, u64, Instant, T)>>);
+
+impl<T: Clone> Memoria<T> {
+    const fn nueva() -> Self { Memoria(Mutex::new(Vec::new())) }
+    /// `ademas` es lo otro de lo que depende la respuesta, y `vale` cuánto dura.
+    fn pedir(&self, s: &ItemStack, ademas: u64, vale: Duration, f: impl FnOnce() -> Option<T>) -> Option<T> {
+        let mut v = self.0.lock().unwrap();
+        if let Some(n) = v.iter().position(|(t, a, cuando, _)| *a == ademas && cuando.elapsed() < vale && t == s) { return Some(v[n].3.clone()); }
+        let r = f()?;
+        v.retain(|(t, a, ..)| *a != ademas || t != s);
+        if v.len() >= 64 { v.remove(0); }
+        v.push((s.clone(), ademas, Instant::now(), r.clone()));
+        Some(r)
+    }
+}
+const SIEMPRE: Duration = Duration::from_secs(3600);
+const UN_RATO: Duration = Duration::from_millis(300);
+
+/// Llama a una función de esas clases. Se sueltan sus objetos al salir: el hilo que dibuja no vuelve nunca a Java.
+fn cliente<T>(de: De, que: &str, firma: &str, f: impl FnOnce(&Java, &dyn Fn(&[jvalue]) -> Result<jni::objects::JValueOwned<'static>>) -> Result<T>) -> Option<T> {
+    let (j, c) = (JAVA.get()?.as_ref()?, CLIENTE.get()?);
+    let clase = match de { De::Vista => &c.vista, De::Globos => &c.globos, De::Modelo => &c.modelo };
+    let r = (|| {
+        let mut env = jvm::entrar(j.vm)?;
+        env.push_local_frame(16)?;
+        let r = (|| {
+            let clase = <&JClass>::from(clase.as_obj());
+            let m = env.get_static_method_id(clase, que, firma).with_context(|| { let _ = env.exception_clear(); format!("falta {que}{firma}") })?;
+            let tipo = jni::signature::TypeSignature::from_str(firma)?;
+            f(j, &|args| {
+                let mut env = jvm::entrar(j.vm)?;
+                let r = unsafe { env.call_static_method_unchecked(clase, m, tipo.ret.clone(), args) };
+                jvm::revisar(&mut env, r)
+            })
+        })();
+        unsafe { env.pop_local_frame(&JObject::null())? };
+        r
+    })();
+    r.map_err(|e: anyhow::Error| queja(&e.context(format!("en {que}")))).ok()
+}
+
+fn a_vec(j: &Java, o: JObject) -> Result<Vec<u8>> {
+    let r = JByteArray::from(o);
+    Ok(if r.is_null() { Vec::new() } else { jvm::entrar(j.vm)?.convert_byte_array(&r)? })
+}
+
+fn cuanto_dura(h: &dyn Host, s: &ItemStack) -> Option<i32> {
+    static MEMORIA: Memoria<i32> = Memoria::nueva();
+    MEMORIA.pedir(s, 0, SIEMPRE, || cliente(De::Vista, "cuantoDura", "([B)I", |j, f| Ok(f(&[obj(&en_java(j, h, Some(s))?)])?.i()?)))
+}
+
+/// Al cliente no le contesta nadie si Java todavía está arrancando.
+fn ya_importa(s: &ItemStack, bit: u32) -> bool { OBJETOS.get().and_then(|o| o.get(&s.item())).is_some_and(|b| b & bit != 0) }
+
+pub fn duracion(h: &dyn Host, e: &mut UseDurationEvent<'_>) {
+    if ya_importa(e.stack, DURACION) && let Some(n) = cuanto_dura(h, e.stack) { e.duration = n; }
+}
+
+/// El mod dijo "empieza a usarlo". Horizon lleva el reloj, y desde ahí avisa en cada tic.
+pub(super) fn empezar(h: &mut dyn ServerHost, quien: u128, mano: Hand) -> Option<InteractionResult> {
+    let vivo = h.player(quien).and_then(|p| h.living(p.entity()))?;
+    vivo.start_using_item(h, mano);
+    Some(InteractionResult::Consume)
+}
+
+/// Lo mismo en el cliente. Si ya se sabe cuánto dura, lo empieza Horizon solo; si no, lo dirá el servidor, y
+/// mientras tanto hay que contestar que sí para que no pruebe con la otra mano.
+pub(super) fn empezar_en_cliente(h: &dyn Host, s: &ItemStack) -> Option<InteractionResult> {
+    if cuanto_dura(h, s).unwrap_or(0) > 0 { None } else { Some(InteractionResult::Consume) }
+}
+
+pub fn uso_tic(h: HostSide, e: &OnUseTickEvent<'_>) {
+    if e.entity.is_some() || !ya_importa(e.stack, USO_TIC) { return; }
+    match h {
+        HostSide::Server(h) => {
+            let otra = mano_en_uso(h);
+            con_jugador(h, |j, hora, azar| j.largo(M::UsoTic, &[z(otra), i(e.remaining), l(hora), l(azar)]));
+        }
+        HostSide::Client(h) => {
+            let Some(p) = h.local_player() else { return };
+            let (de, hora) = (p.entity(), h.client_session().client_level().and_then(|n| n.game_time(&*h)).unwrap_or(0));
+            let (donde, giro) = (de.position(&*h).unwrap_or_default(), de.rotation(&*h).unwrap_or_default());
+            let notas = cliente(De::Vista, "usoTic", "([BZIDDDFFJ)[B", |j, llamar| {
+                a_vec(j, llamar(&[obj(&en_java(j, &*h, Some(e.stack))?), z(false), i(e.remaining), d(donde[0]), d(donde[1]), d(donde[2]), f(giro[0]), f(giro[1]), l(hora)])?.l()?)
+            });
+            if let Some(n) = notas && let Err(x) = crate::vista::hacer(h, &n) { queja(&x.context("al usar algo poco a poco")); }
+        }
+    }
+}
+
+fn mano_en_uso(h: &dyn ServerHost) -> bool { h.acting_player().and_then(|p| h.living(p.entity())).and_then(|v| v.used_item_hand(h)) == Some(Hand::Off) }
+
+pub fn soltar_uso(h: HostSide, e: &mut ReleaseUsingEvent<'_>) {
+    let HostSide::Server(h) = h else { return };
+    if e.entity.is_some() || !objeto_importa(e.stack, SOLTAR) { return; }
+    let otra = mano_en_uso(h);
+    if con_jugador(h, |j, hora, azar| j.largo(M::SoltarUso, &[z(otra), i(e.time_left), l(hora), l(azar)])) == Some(1) { e.used = true; }
+}
+
+pub fn barra(h: &dyn ClientHost, e: &mut ItemBarEvent<'_>) {
+    static MEMORIA: Memoria<i64> = Memoria::nueva();
+    if !ya_importa(e.stack, BARRA) { return; }
+    // Algunas cuentan cuánto falta para terminar de usarlo, como la de la sartén.
+    let quedan = h.local_player().and_then(|p| h.living(p.entity())?.item_use_remaining(h)).unwrap_or(0);
+    let n = MEMORIA.pedir(e.stack, quedan as u64, SIEMPRE, || cliente(De::Globos, "barra", "([BI)J", |j, f| Ok(f(&[obj(&en_java(j, h, Some(e.stack))?), i(quedan)])?.j()?)));
+    if let Some(n) = n { *e.bar = (n >= 0).then_some(((n >> 32) as i32, n as u32)); }
+}
+
+/// La respuesta de un mod a una pregunta de sí o no sobre el dibujo de su objeto. Se hace en cada cuadro.
+pub fn pregunta(h: &dyn ClientHost, e: &mut ItemModelPropertyEvent<'_>) {
+    static MEMORIA: Memoria<bool> = Memoria::nueva();
+    if e.property.starts_with("minecraft:") || !JAVA.get().is_some_and(Option::is_some) { return; }
+    let cual = { use std::hash::{DefaultHasher, Hash, Hasher}; let mut x = DefaultHasher::new(); e.property.hash(&mut x); x.finish() };
+    if let Some(si) = MEMORIA.pedir(e.stack, cual, UN_RATO, || cliente(De::Modelo, "pregunta", "(Ljava/lang/String;[B)Z", |j, f| Ok(f(&[obj(&cadena(j, e.property)?), obj(&en_java(j, h, Some(e.stack))?)])?.z()?))) { e.value = si; }
+}
+
+/// Un objeto que el mod dibuja con código. Horizon guarda la respuesta mientras el objeto no cambie.
+pub struct ModeloDeJava;
+pub const MODELO_DE_JAVA: &str = "rush:dibujo";
+impl SpecialModelRenderer for ModeloDeJava {
+    fn extract(&self, h: &dyn ClientHost, s: &ItemStack, config: &Tag) -> Result<Vec<SpecialModelPart>, String> {
+        let Tag::Compound(c) = config else { return Err("sin datos".into()) };
+        let Some(original) = c.iter().find_map(|(k, v)| match v { Tag::String(v) if k.to_string().is_ok_and(|k| k == "original") => v.to_string().ok(), _ => None }) else { return Err("falta \"original\"".into()) };
+        let hora = h.client_session().client_level().and_then(|n| n.game_time(h)).unwrap_or(0);
+        let trazos = cliente(De::Modelo, "dibujar", "(Ljava/lang/String;[BJ)[B", |j, f| a_vec(j, f(&[obj(&cadena(j, &original)?), obj(&en_java(j, h, Some(s))?), l(hora)])?.l()?));
+        crate::vista::piezas(h, &trazos.unwrap_or_default()).map_err(|e| format!("{e:#}"))
+    }
+}
+
+/// Las líneas que el objeto agrega a su globo.
+pub fn globo(h: &dyn ClientHost, e: &mut TooltipEvent<'_>) {
+    static MEMORIA: Memoria<Vec<Text>> = Memoria::nueva();
+    if !ya_importa(e.stack, LINEAS) { return; }
+    let v = MEMORIA.pedir(e.stack, al_dia(h), UN_RATO, || cliente(De::Globos, "lineas", "([BZ)[B", |j, f| {
+        let r = a_vec(j, f(&[obj(&en_java(j, h, Some(e.stack))?), z(false)])?.l()?)?;
+        let mut t = pantalla::Lector(&r);
+        (0..t.n()?).map(|_| t.texto()).collect()
+    }));
+    e.lines.extend(v.into_iter().flatten().map(|t| (t, u32::MAX)));
+}
+
+/// El globo de cualquier objeto, ya completo. Un mod le explica, por ejemplo, que esa comida les gusta a los perros.
+pub fn retocar_globo(h: &dyn ClientHost, e: &mut ItemTooltipEvent<'_>) {
+    static MEMORIA: Memoria<Vec<(i32, Option<Text>)>> = Memoria::nueva();
+    static HAY: OnceLock<bool> = OnceLock::new();
+    if JAVA.get().is_none_or(Option::is_none) { return; }
+    if !*HAY.get_or_init(|| cliente(De::Globos, "hayRetoques", "()Z", |_, f| Ok(f(&[])?.z()?)).unwrap_or(false)) { return; }
+    let van: Vec<String> = e.lines.iter().map(|(t, _)| pantalla::en_palabras(t, h).replace('\n', " ")).collect();
+    let van = van.join("\n");
+    let huella = { use std::hash::{DefaultHasher, Hash, Hasher}; let mut x = DefaultHasher::new(); (&van, e.advanced, e.creative, al_dia(h)).hash(&mut x); x.finish() };
+    let v = MEMORIA.pedir(e.stack, huella, UN_RATO, || cliente(De::Globos, "retocar", "([BLjava/lang/String;ZZ)[B", |j, f| {
+        let r = a_vec(j, f(&[obj(&en_java(j, h, Some(e.stack))?), obj(&cadena(j, &van)?), z(e.advanced), z(e.creative)])?.l()?)?;
+        if r.is_empty() { return Ok(Vec::new()); }
+        let mut t = pantalla::Lector(&r);
+        (0..t.n()?).map(|_| { let n = t.n()?; Ok((n, if n < 0 { Some(t.texto()?) } else { None })) }).collect()
+    }));
+    let Some(v) = v.filter(|v| !v.is_empty()) else { return };
+    let eran = std::mem::take(e.lines);
+    *e.lines = v.into_iter().filter_map(|(n, t)| t.map(|t| (t, u32::MAX)).or_else(|| eran.get(n as usize).cloned())).collect();
+}
+
+/// Le cuenta a Java en qué idioma juega y si tiene apretada Mayúsculas, Control o Alt, cuando cambian.
+/// Devuelve un número para cada situación: lo que un mod contestó en una no sirve en otra.
+pub fn al_dia(h: &dyn ClientHost) -> u64 {
+    static ANTES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let teclas = h.modifiers().bits & 15;
+    if CLIENTE.get().is_some() && ANTES.swap(teclas, Ordering::Relaxed) != teclas { cliente(De::Globos, "teclas", "(I)V", |_, f| f(&[i(teclas as i32)]).map(drop)); }
+    idioma(h) << 4 | u64::from(teclas)
+}
+
+fn idioma(h: &dyn ClientHost) -> u64 {
+    static ULTIMO: Mutex<(String, u64)> = Mutex::new((String::new(), 0));
+    let mut u = ULTIMO.lock().unwrap();
+    if CLIENTE.get().is_some() && let Some(c) = h.client_session().client_language().filter(|c| *c != u.0) {
+        cliente(De::Globos, "idioma", "(Ljava/lang/String;)V", |j, f| f(&[obj(&cadena(j, &c)?)]).map(drop));
+        *u = (c, u.1 + 1);
+    }
+    u.1
+}
+
+pub fn tamano_del_dibujo(h: &dyn ClientHost, s: &ItemStack) -> Option<[f32; 2]> {
+    static MEMORIA: Memoria<i64> = Memoria::nueva();
+    if !ya_importa(s, DIBUJO) { return None; }
+    let n = MEMORIA.pedir(s, al_dia(h), SIEMPRE, || cliente(De::Globos, "tamano", "([B)J", |j, f| Ok(f(&[obj(&en_java(j, h, Some(s))?)])?.j()?)))?;
+    let t = [(n >> 32) as f32, n as i32 as f32];
+    (n >= 0 && t[0] > 0.0 && t[1] > 0.0).then_some(t)
+}
+
+pub fn dibujar_en_globo(h: &dyn ClientHost, e: &mut TooltipComponentDrawEvent<'_>) {
+    static MEMORIA: Memoria<Vec<u8>> = Memoria::nueva();
+    if !ya_importa(e.stack, DIBUJO) { return; }
+    let trazos = MEMORIA.pedir(e.stack, al_dia(h), SIEMPRE, || cliente(De::Globos, "dibujar", "([BII)[B", |j, f| {
+        a_vec(j, f(&[obj(&en_java(j, h, Some(e.stack))?), i(e.size[0] as i32), i(e.size[1] as i32)])?.l()?)
+    }));
+    if let Some(t) = trazos && let Err(x) = pantalla::pintar(&t, h, &mut *e.draw, e.origin, &mut Vec::new()) { queja(&x.context("al dibujar en un globo de ayuda")); }
+}
+
+/// ¿Puede comer sin hambre? Un efecto de un mod puede permitirlo.
+pub fn puede_comer(h: &dyn Host, e: &CanEatWithPlayerEvent<'_>) -> Option<bool> {
+    if e.vanilla_can_eat || ESCUCHAN.get().is_none_or(|b| b & COMER == 0) { return None; }
+    let efectos: Vec<String> = h.living(e.player.entity())?.effects(h)?.iter().map(|x| x.id.id(h).to_string()).filter(|x| !x.starts_with("minecraft:")).collect();
+    if efectos.is_empty() { return None; }
+    cliente(De::Vista, "puedeComer", "(Ljava/lang/String;Z)Z", |j, f| Ok(f(&[obj(&cadena(j, &efectos.join(" "))?), z(false)])?.z()?)).filter(|si| *si)
+}
+
+// ---- Los bloques ----
+
+pub fn comparador(h: &dyn LevelHost, e: &mut AnalogOutputEvent) {
+    if !aqui(&e.dimension) || !le_importa(e.state, COMPARADOR) { return; }
+    if let Some(n) = entrar(mano_lee(h), false, |j, hora| j.entero(M::Comparador, &[i(e.pos.x), i(e.pos.y), i(e.pos.z), i(numero(e.state)), i(lado(e.face)), l(hora)])) { e.output = n; }
+}
+
+pub fn copiar(h: &dyn Host, e: &CloneItemStackEvent<'_>) -> Option<ItemStack> {
+    if !aqui(&e.dimension) || !le_importa(e.state, COPIAR) { return None; }
+    let nivel = h.level(SUPERFICIE)?;
+    entrar(mano_mira(h, nivel), false, |j, hora| j.bytes(M::Copiar, &[i(e.pos.x), i(e.pos.y), i(e.pos.z), i(numero(e.state)), z(e.include_data), l(hora)]))?
+        .and_then(|b| de_bytes(&b)).and_then(|c| ItemStack::from_nbt(h, &c))
+}
+
+/// El daño de la caída llega calculado, y el bloque lo cambia. Lo que el bloque le haga al mundo queda para el final del tic.
+pub fn caer(h: &mut dyn LevelRandomHost, e: &mut FallOnEvent<'_>) {
+    if e.dimension != SUPERFICIE || !le_importa(e.state, CAER) { return; }
+    let r = entrar(mano_azar(h), false, |j, hora| {
+        let quien = cadena(j, e.kind)?;
+        Ok(j.llamar(M::Caer, Primitive::Float, &[i(e.pos.x), i(e.pos.y), i(e.pos.z), i(numero(e.state)), obj(&quien), d(e.distance), f(e.damage), l(hora)])?.f()?)
+    });
+    if let Some(n) = r { e.damage = n; }
+}
+
+pub fn dentro(h: &mut dyn LevelRandomHost, e: &mut EntityInsideEvent<'_>) {
+    if e.dimension != SUPERFICIE || !le_importa(e.state, DENTRO) { return; }
+    let r = entrar(mano_azar(h), false, |j, hora| {
+        let env = jvm::entrar(j.vm)?;
+        let quien = cadena(j, e.kind)?;
+        let r = jni::objects::JFloatArray::from(j.llamar_(M::Dentro, ReturnType::Array, &[i(e.pos.x), i(e.pos.y), i(e.pos.z), i(numero(e.state)), obj(&quien), z(e.precise), l(hora)])?.l()?);
+        if r.is_null() { return Ok(Vec::new()); }
+        let mut v = vec![0.0; env.get_array_length(&r)? as usize];
+        env.get_float_array_region(&r, 0, &mut v)?;
+        Ok(v)
+    });
+    for v in r.unwrap_or_default().chunks_exact(4) {
+        let tres = [v[1] as f64, v[2] as f64, v[3] as f64];
+        e.effects.run_before(InsideEffect::Freeze, match v[0] as i32 {
+            1 => EntityWrite::StuckIn(tres),
+            2 => EntityWrite::Hurt { source: None, amount: v[1] },
+            3 => EntityWrite::SetMovement(tres),
+            _ => EntityWrite::ResetFallDistance,
+        });
+    }
+}
+
+/// Alguien parado sobre un bloque. Ese aviso llega con el juego ocupado moviéndolo, así que se atiende al final del tic.
+static PISADAS: Mutex<Vec<(i32, bool, BlockState, [i32; 3])>> = Mutex::new(Vec::new());
+pub fn pisar(e: &BlockStepOnEvent<'_>) {
+    if e.dimension == SUPERFICIE && le_importa(e.state, PISAR) { PISADAS.lock().unwrap().push((e.entity, e.kind == "minecraft:player", e.state, e.position)); }
+}
+
+pub(super) fn fin_del_tick(h: &mut dyn ServerHost, nivel: LevelRef) {
+    recordar_efectos(h, nivel);
+    for (id, es_jugador, s, p) in std::mem::take(&mut *PISADAS.lock().unwrap()) {
+        let quien = if es_jugador { let Some(q) = jugador_con(h, nivel, id as u32) else { continue }; Some(q) } else { None };
+        let m = mano_todo(h, nivel);
+        mover(m, |j, hora, azar| {
+            if let Some(q) = quien && !presentar(j, h_de(m), q)? { bail!("no se encontró al jugador"); }
+            j.largo(M::Pisar, &[i(p[0]), i(p[1]), i(p[2]), i(numero(s)), i(if es_jugador { -1 } else { id }), l(hora), l(azar)])
+        });
+    }
+}
+
+fn rareza<T>(s: BlockState, f: impl FnOnce(&Rarezas, i32) -> Option<T>) -> Option<T> {
+    JAVA.wait();
+    f(RAREZAS.get()?, TABLA.get()?.a_minecraft.get(&s.block())?.get(s.ordinal() as usize).copied()?)
+}
+pub fn fuego(e: &FireOddsEvent) -> Option<(i32, i32)> { rareza(e.state, |r, n| r.fuego.get(&n).copied()) }
+pub fn por_donde(e: &BlockPathTypeEvent) -> Option<PathType> { rareza(e.state, |r, n| r.camino.get(&n).copied()) }
+pub fn humo(e: &SmokeSourceEvent) -> Option<bool> { rareza(e.state, |r, n| r.humo.contains(&n).then_some(true)) }
+
+/// ¿Se une esa cerca al bloque? No depende del lugar, así que se pregunta una vez por cada combinación.
+pub fn se_une(e: &CanBeConnectedToEvent) -> Option<bool> {
+    static SABIDAS: Mutex<Option<HashMap<(i32, i32, i32, bool), i32>>> = Mutex::new(None);
+    let j = JAVA.wait().as_ref()?;
+    TABLA.get()?;
+    let k = (numero(e.connector), numero(e.state), lado(e.direction), e.face_solid);
+    let n = *SABIDAS.lock().unwrap().get_or_insert_default().entry(k)
+        .or_insert_with(|| j.entero(M::SeUne, &[i(k.0), i(k.1), i(k.2), z(k.3)]).unwrap_or_else(|x| { queja(&x); -1 }));
+    (n >= 0).then_some(n == 1)
+}
+
+pub fn dispensador(h: &mut dyn ServerHost, e: &DispenserActsEvent<'_>) -> Option<Dispensed> {
+    if !escuchan(DISPENSADOR) || e.dimension != SUPERFICIE { return None; }
+    let nivel = h.level(SUPERFICIE)?;
+    let m = mano_todo(h, nivel);
+    let r = entrar(m, true, |j, hora| { let s = en_java(j, h_de(m), Some(e.stack))?; j.bytes(M::Dispensador, &[i(e.pos[0]), i(e.pos[1]), i(e.pos[2]), obj(&s), l(hora)]) })??;
+    // Lo que haya sonado ya lo mandó el código del mod.
+    Some((if r.len() > 1 { de_bytes(&r[1..]).and_then(|c| ItemStack::from_nbt(&*h_de(m), &c)) } else { None }, 0))
+}
+
+pub fn botin(h: &mut dyn ServerHost, e: &mut LootDropsEvent<'_>) {
+    let c = e.context;
+    if !escuchan(BOTIN) || c.dimension != SUPERFICIE { return; }
+    let Some(nivel) = h.level(SUPERFICIE) else { return };
+    let m = mano_todo(h, nivel);
+    let r = entrar(m, true, |j, hora| {
+        let h = h_de(m);
+        let conocido = match c.player { Some(q) => presentar(j, h, q)?, None => false };
+        let mut cosas = Vec::new();
+        for s in e.drops.iter() { let b = s.to_nbt(&*h).and_then(|t| a_bytes(&t)).context("un botín que Java no entiende")?; cosas.extend((b.len() as i32).to_be_bytes()); cosas.extend(b); }
+        let args = [cadena(j, c.table)?, cadena_o_nada(j, c.entity.map(|x| x.1))?, cadena_o_nada(j, c.damage_source.as_ref().map(|x| x.damage_type))?,
+            en_java(j, &*h, c.tool.or(c.weapon))?, bytes(j.vm, Some(&cosas))?];
+        j.bytes(M::Botin, &[obj(&args[0]), obj(&args[1]), i(c.block.map_or(0, |b| numero(b.1))), z(conocido), obj(&args[2]),
+            d(c.origin[0]), d(c.origin[1]), d(c.origin[2]), obj(&args[3]), obj(&args[4]), l(hora)])
+    });
+    let Some(Some(r)) = r else { return };
+    let (mut resto, mut v) = (&r[..], Vec::new());
+    while let Some((n, r)) = resto.split_first_chunk::<4>() {
+        let Some((b, r)) = r.split_at_checked(i32::from_be_bytes(*n) as usize) else { break };
+        v.extend(de_bytes(b).and_then(|c| ItemStack::from_nbt(&*h_de(m), &c)));
+        resto = r;
+    }
+    *e.drops = v;
+}
+
+// ---- Los proyectiles ----
+
+pub fn escuchar_proyectiles(e: &mut HearsProjectileImpactsEvent) { e.hears |= PROYECTILES.get().is_some_and(|p| !p.is_empty()); }
+
+pub fn impacto(h: &mut dyn ServerHost, e: &ProjectileImpactEvent<'_>) {
+    if e.dimension != SUPERFICIE || !PROYECTILES.get().is_some_and(|p| p.contains(e.kind)) { return; }
+    let Some(nivel) = h.level(SUPERFICIE) else { return };
+    let victima = e.entity.filter(|_| e.entity_kind == "minecraft:player").and_then(|n| jugador_con(h, nivel, n));
+    let lanzo = jugador_con(h, nivel, e.owner);
+    let m = mano_todo(h, nivel);
+    mover(m, |j, hora, azar| {
+        // Java recibe a un solo jugador. Si uno le pegó a otro, importa a quién.
+        if let Some(q) = victima.or(lanzo) && !presentar(j, h_de(m), q)? { bail!("no se encontró al jugador"); }
+        let clase = cadena(j, e.kind)?;
+        j.largo(M::Impacto, &[obj(&clase), i(e.entity.map_or(0, |n| n as i32)), z(victima.is_some()), z(lanzo.is_some() && (victima.is_none() || victima == lanzo)),
+            i(e.block[0]), i(e.block[1]), i(e.block[2]), i(lado_de(e.face)), d(e.at[0]), d(e.at[1]), d(e.at[2]), l(hora), l(azar)])
+    });
+}
+
+// ---- Los efectos ----
+
+struct Efecto { id: String, dura: i32, fuerza: i32, ambiente: bool, se_ve: bool, icono: bool }
+thread_local! {
+    /// Los efectos de cada jugador, como estaban al final del tic anterior: en el turno de un efecto no se pueden leer.
+    static TIENEN: RefCell<HashMap<u128, Vec<Efecto>>> = RefCell::new(HashMap::new());
+    static CAMBIOS: RefCell<Vec<(i32, String, f32, f32)>> = const { RefCell::new(Vec::new()) };
+}
+
+fn recordar_efectos(h: &dyn ServerHost, nivel: LevelRef) {
+    let mut todos = HashMap::new();
+    for p in nivel.online_players(h).unwrap_or_default() {
+        let v = h.living(p.entity()).and_then(|v| v.effects(h)).unwrap_or_default();
+        if v.is_empty() { continue; }
+        todos.insert(p.uuid(), v.iter().map(|e| Efecto { id: e.id.id(h).to_string(), dura: e.duration, fuerza: e.amplifier, ambiente: e.ambient, se_ve: e.visible, icono: e.show_icon }).collect());
+    }
+    TIENEN.set(todos);
+}
+
+pub fn efecto_toca(h: &dyn Host, e: &mut ShouldApplyEffectTickThisTickEvent) {
+    let Some(j) = JAVA.wait() else { return };
+    let r = cadena(j, &e.effect.id(h)).and_then(|id| {
+        let r = j.sino(M::EfectoToca, &[obj(&id), i(e.tick_count), i(e.amplifier)]);
+        jvm::entrar(j.vm)?.delete_local_ref(id)?;
+        r
+    });
+    match r { Ok(si) => e.apply |= si, Err(x) => queja(&x) }
+}
+
+pub fn efecto_tic(h: &dyn Host, e: &mut ApplyEffectTickEvent<'_>) {
+    if e.dimension != SUPERFICIE { return; }
+    let Some(nivel) = h.level(SUPERFICIE) else { return };
+    let jugador = if e.entity.is_none() { let Some(p) = h.acting_player() else { return }; Some(p) } else { None };
+    let clase = match e.entity { Some(n) => match h.entity(n as u32).and_then(|x| x.kind(h)) { Some(k) => Some(k.id(h).to_string()), None => return }, None => None };
+    CAMBIOS.with(|c| c.borrow_mut().clear());
+    let r = entrar(mano_mira(h, nivel), true, |j, hora| {
+        if let Some(p) = jugador {
+            let (q, c) = (p.uuid(), e.food.map_or((20, 5.0, 0.0), |c| (c.level, c.saturation, c.exhaustion)));
+            let donde = p.entity().position(h).unwrap_or_default();
+            let modo = cadena(j, modo(p.game_mode(h)))?;
+            j.nada(M::Jugador, &[l((q >> 64) as i64), l(q as i64), d(donde[0]), d(donde[1]), d(donde[2]), f(0.0), f(0.0), z(false), obj(&modo), i(0),
+                i(c.0), f(c.1), f(c.2), f(e.health)])?;
+            TIENEN.with(|t| -> Result<()> {
+                for x in t.borrow().get(&q).into_iter().flatten() {
+                    let id = cadena(j, &x.id)?;
+                    j.nada(M::Efecto, &[obj(&id), i(x.dura), i(x.fuerza), z(x.ambiente), z(x.se_ve), z(x.icono)])?;
+                }
+                Ok(())
+            })?;
+        }
+        let (cual, clase) = (cadena(j, &e.effect.id(h))?, cadena_o_nada(j, clase.as_deref())?);
+        j.sino(M::EfectoTic, &[obj(&cual), i(e.amplifier), obj(&clase), f(e.health), l(hora)])
+    });
+    if r == Some(false) { e.keep = false; }
+    for (que, tipo, a, b) in CAMBIOS.take() {
+        match que { 0 => e.heal(a), 1 => e.hurt(&tipo, a), 2 => e.add_exhaustion(a), _ => e.eat(a as i32, b) }
+    }
+}
+
+// ---- Lo que hace Java (horizon.juego.Salidas) ----
+
+fn todo() -> Option<(&'static mut dyn ServerHost, LevelRef)> { match mano()? { Mano::Todo(h, l) => Some((unsafe { &mut *h }, l)), _ => None } }
+
+/// -1 es el jugador que está usando algo, y 0 nadie.
+fn cual(h: &dyn ServerHost, id: i32) -> Option<EntityRef> { if id < 0 { h.player(QUIEN.get()).map(|p| p.entity()) } else if id == 0 { None } else { h.entity(id as u32) } }
+
+extern "system" fn criatura(env: JNIEnv, _: JClass, id: jint) -> jbyteArray {
+    let r = todo().and_then(|(h, _)| {
+        let e = h.entity(id as u32)?;
+        let clase = e.kind(&*h)?.id(&*h).to_string();
+        let mut c = e.nbt(h)?;
+        c.insert("id".into(), Tag::String(clase.as_str().into()));
+        Some(c)
+    });
+    r.map_or(std::ptr::null_mut(), |c| a_java(&env, &c))
+}
+
+extern "system" fn cerca(env: JNIEnv, _: JClass, x0: jdouble, y0: jdouble, z0: jdouble, x1: jdouble, y1: jdouble, z1: jdouble, solo_cosas: jboolean) -> jintArray {
+    let v: Vec<i32> = todo().and_then(|(h, n)| {
+        let v = n.entities_in(&*h, [x0, y0, z0], [x1, y1, z1])?;
+        Some(v.into_iter().filter(|e| if solo_cosas != 0 { h.item_entity(*e).is_some() } else { e.kind(&*h).is_some_and(|k| k.id(&*h) != "minecraft:player") }).map(|e| e.id() as i32).collect())
+    }).unwrap_or_default();
+    let Ok(a) = env.new_int_array(v.len() as i32) else { return std::ptr::null_mut() };
+    let _ = env.set_int_array_region(&a, 0, &v);
+    a.into_raw()
+}
+
+extern "system" fn herir(mut env: JNIEnv, _: JClass, id: jint, tipo: JString, cuanto: jfloat, directo: jint, quien: jint) {
+    let (tipo, Some((h, _))) = (texto(&mut env, &tipo), todo()) else { return };
+    let (directo, quien) = (cual(h, directo), cual(h, quien));
+    if let Some(e) = cual(h, id) { e.hurt(h, &tipo, cuanto, directo, quien); }
+}
+
+extern "system" fn vida(_: JNIEnv, _: JClass, id: jint, cuanta: jfloat) {
+    let Some((h, _)) = todo() else { return };
+    if let Some(v) = cual(h, id).and_then(|e| h.living(e)) { v.set_health(h, cuanta); }
+}
+
+extern "system" fn empujar(_: JNIEnv, _: JClass, id: jint, x: jdouble, y: jdouble, z: jdouble) {
+    let Some((h, _)) = todo() else { return };
+    if let Some(e) = cual(h, id) { e.set_velocity(h, [x, y, z]); }
+}
+
+extern "system" fn efecto_en(mut env: JNIEnv, _: JClass, id: jint, nombre: JString, dura: jint, fuerza: jint, ambiente: jboolean, se_ve: jboolean, icono: jboolean) {
+    let (nombre, Some((h, _))) = (texto(&mut env, &nombre), todo()) else { return };
+    let (Some(k), Some(v)) = (h.effect_key(&nombre), cual(h, id).and_then(|e| h.living(e))) else { return };
+    if dura == 0 { v.remove_effect(h, k); } else { v.add_effect(h, &ActiveEffect::new(k, dura, fuerza, ambiente != 0, se_ve != 0, icono != 0)); }
+}
+
+extern "system" fn datos_de(env: JNIEnv, _: JClass, id: jint, datos: JByteArray) {
+    let Some((h, _)) = todo() else { return };
+    let Some(c) = env.convert_byte_array(&datos).ok().and_then(|b| de_bytes(&b)) else { return };
+    if let Some(e) = cual(h, id) { e.merge_nbt(h, c); }
+}
+
+extern "system" fn desaparecer(_: JNIEnv, _: JClass, id: jint) {
+    let Some((h, _)) = todo() else { return };
+    if let Some(e) = cual(h, id) { e.discard(h); }
+}
+
+extern "system" fn en_el_suelo(mut env: JNIEnv, _: JClass, id: jint, item: JByteArray) {
+    let Some((h, _)) = todo() else { return };
+    let Some(e) = cual(h, id) else { return };
+    match objeto(&mut env, &item, Some(&*h)) {
+        Some(s) => if let Some(i) = h.item_entity(e) && let Err(x) = i.set_stack(h, s) { queja(&anyhow::anyhow!("no se pudo cambiar una cosa del suelo: {x:?}")); },
+        None => { e.discard(h); }
+    }
+}
+
+extern "system" fn lanzar(mut env: JNIEnv, _: JClass, clase: JString, item: JByteArray, x: jdouble, y: jdouble, z: jdouble) -> jboolean {
+    let (clase, Some((h, _))) = (texto(&mut env, &clase), todo()) else { return 0 };
+    let (Some(s), Ok(clase)) = (objeto(&mut env, &item, Some(&*h)), Identifier::parse(&clase)) else { return 0 };
+    let Some(v) = h.player(QUIEN.get()).and_then(|p| h.living(p.entity())) else { return 0 };
+    let Some(p) = h.spawn_projectile_from_rotation(v, &clase, &s, 0.0, (x * x + y * y + z * z).sqrt() as f32, 0.0) else { return 0 };
+    p.entity().set_velocity(h, [x, y, z]); // el azar del tiro ya lo puso el mod
+    1
+}
+
+extern "system" fn cambio_de_efecto(mut env: JNIEnv, _: JClass, que: jint, tipo: JString, a: jfloat, b: jfloat) {
+    let tipo = texto(&mut env, &tipo);
+    CAMBIOS.with(|c| c.borrow_mut().push((que, tipo, a, b)));
+}
+
+extern "system" fn avisar_comparadores(_: JNIEnv, _: JClass, x: jint, y: jint, z: jint, estado: jint) {
+    if let (Some((h, l)), Some(s)) = (todo(), de_numero(estado)) { let _ = l.update_neighbors(h, [x, y, z], s, NeighbourUpdate::OutputSignal); }
+}
+
+extern "system" fn aviso(mut env: JNIEnv, _: JClass, json: JString, sobre_la_barra: jboolean) {
+    let (json, Some((h, _))) = (texto(&mut env, &json), todo()) else { return };
+    let Some(p) = h.player(QUIEN.get()) else { return };
+    let t = mod_api::serde_json::from_str(&json).map(|v| de_json(&v)).unwrap_or_else(|_| Text::literal(json));
+    let _ = if sobre_la_barra != 0 { p.action_bar(h, t) } else { p.tell(h, t) };
+}
+
+/// Un texto de Minecraft escrito en JSON.
+fn de_json(v: &Value) -> Text {
+    let s = |k: &str| v[k].as_str().map(str::to_owned);
+    if let Some(t) = v.as_str() { return Text::literal(t); }
+    if let Some(l) = v.as_array() { return l.iter().map(de_json).reduce(Text::append).unwrap_or_else(|| Text::literal("")); }
+    let mut t = match s("translate") {
+        Some(k) => {
+            let args = v["with"].as_array().into_iter().flatten().map(|a| if a.is_object() || a.is_string() { de_json(a) } else { Text::literal(a.to_string()) }).collect();
+            match s("fallback") { Some(f) => Text::translate_with_fallback(k, f, args), None => Text::translate(k, args) }
+        }
+        None => Text::literal(s("text").unwrap_or_default()),
+    };
+    t.style.color = s("color");
+    let si = |k: &str| v[k].as_bool();
+    (t.style.bold, t.style.italic, t.style.underlined, t.style.strikethrough, t.style.obfuscated) = (si("bold"), si("italic"), si("underlined"), si("strikethrough"), si("obfuscated"));
+    v["extra"].as_array().into_iter().flatten().map(de_json).fold(t, Text::append)
+}
+
+pub(super) fn funciones() -> Vec<NativeMethod> {
+    let n = |nombre: &str, firma: &str, f: *mut c_void| NativeMethod { name: nombre.into(), sig: firma.into(), fn_ptr: f };
+    vec![
+        n("criatura", "(I)[B", criatura as *mut c_void),
+        n("cerca", "(DDDDDDZ)[I", cerca as *mut c_void),
+        n("herir", "(ILjava/lang/String;FII)V", herir as *mut c_void),
+        n("vida", "(IF)V", vida as *mut c_void),
+        n("empujar", "(IDDD)V", empujar as *mut c_void),
+        n("efectoEn", "(ILjava/lang/String;IIZZZ)V", efecto_en as *mut c_void),
+        n("datosDe", "(I[B)V", datos_de as *mut c_void),
+        n("desaparecer", "(I)V", desaparecer as *mut c_void),
+        n("enElSuelo", "(I[B)V", en_el_suelo as *mut c_void),
+        n("lanzar", "(Ljava/lang/String;[BDDD)Z", lanzar as *mut c_void),
+        n("cambioDeEfecto", "(ILjava/lang/String;FF)V", cambio_de_efecto as *mut c_void),
+        n("avisarComparadores", "(IIII)V", avisar_comparadores as *mut c_void),
+        n("aviso", "(Ljava/lang/String;Z)V", aviso as *mut c_void),
+    ]
+}
+
+// ---- Recetas de la mesa que un mod resuelve con código ----
+
+/// A una receta Horizon no le dice en qué partida está, así que los nombres de los objetos se aprenden al empezar.
+static NOMBRES: OnceLock<(HashMap<ItemKey, String>, HashMap<String, ItemKey>)> = OnceLock::new();
+pub fn aprender_nombres(h: &dyn Host) {
+    NOMBRES.get_or_init(|| {
+        let v: Vec<_> = h.item_keys().into_iter().map(|k| (k, k.id(h))).collect();
+        (v.iter().cloned().collect(), v.into_iter().map(|(k, n)| (n, k)).collect())
+    });
+}
+
+fn escribir_objeto(s: &ItemStack) -> Option<Vec<u8>> {
+    let mut c = Compound::new();
+    c.insert("id".into(), Tag::String(NOMBRES.get()?.0.get(&s.item())?.as_str().into()));
+    c.insert("count".into(), Tag::Int(s.count() as i32));
+    let mut p = s.components().map(|p| p.as_nbt().clone()).unwrap_or_default();
+    if let Some(d) = s.damage_component() { p.insert("minecraft:damage".into(), Tag::Int(d as i32)); }
+    if !p.is_empty() { c.insert("components".into(), Tag::Compound(p)); }
+    a_bytes(&c)
+}
+fn leer_objeto(b: &[u8]) -> Option<ItemStack> {
+    let c = de_bytes(b)?;
+    let Tag::String(id) = c.get(&"id".into())? else { return None };
+    let cuantos = match c.get(&"count".into()) { Some(Tag::Int(n)) => *n as u32, Some(Tag::Byte(n)) => *n as u32, _ => 1 };
+    let mut s = ItemStack::new(*NOMBRES.get()?.1.get(&*id.to_string_lossy())?, cuantos)?;
+    if let Some(Tag::Compound(p)) = c.get(&"components".into()) { s.set_components(p.clone()).ok()?; }
+    Some(s)
+}
+
+/// Un formato de receta propio de un mod (`mod:masa`). Quien decide si sirve, qué sale y qué queda es el mod.
+pub struct RecetaDeJava(pub String);
+impl RecetaDeJava {
+    fn preguntar(&self, que: i32, json: &str, g: &CraftingGrid) -> Option<Vec<u8>> {
+        let mut v: serde_json::Value = serde_json::from_str(json).ok()?;
+        v["type"] = self.0.clone().into();
+        let mut casillas = Vec::new();
+        for c in &g.cells {
+            let b = match c { Some(s) => escribir_objeto(s)?, None => Vec::new() };
+            casillas.extend((b.len() as i32).to_be_bytes());
+            casillas.extend(b);
+        }
+        cliente(De::Vista, "receta", "(ILjava/lang/String;II[B)[B", |j, f| a_vec(j, f(&[i(que), obj(&cadena(j, &v.to_string())?), i(g.width as i32), i(g.height as i32), obj(&bytes(j.vm, Some(&casillas))?)])?.l()?))
+            .filter(|b| !b.is_empty())
+    }
+}
+impl CraftingRecipeKindV2 for RecetaDeJava {
+    type Value = String;
+    fn codec(&self) -> Option<CraftingRecipeCodec<String>> { Some(CraftingRecipeCodec::wire()) }
+    fn decode(&self, json: &str) -> Result<String, String> { Ok(json.to_string()) }
+    fn write(&self, v: &String) -> Result<String, String> { Ok(v.clone()) }
+    fn matches(&self, _: &dyn LoopContext, v: &String, g: CraftingGrid) -> bool { g.cells.iter().any(Option::is_some) && self.preguntar(0, v, &g).is_some() }
+    fn assemble(&self, _: &dyn LoopContext, v: &String, g: CraftingGrid) -> Option<ItemStack> { leer_objeto(&self.preguntar(1, v, &g)?) }
+    fn remaining_items(&self, _: &dyn CraftingRemainders, v: &String, g: CraftingGrid) -> Option<Vec<Option<ItemStack>>> {
+        let b = self.preguntar(2, v, &g)?;
+        let mut r = &b[..];
+        g.cells.iter().map(|_| {
+            let (n, resto) = r.split_first_chunk::<4>()?;
+            let (o, resto) = resto.split_at_checked(i32::from_be_bytes(*n) as usize)?;
+            r = resto;
+            Some(if o.is_empty() { None } else { Some(leer_objeto(o)?) })
+        }).collect()
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    #[test]
+    fn texto_en_json() {
+        let v = mod_api::serde_json::from_str(r#"{"translate":"a.b","with":["x",3],"color":"red","extra":[{"text":"fin","bold":true}]}"#).unwrap();
+        let t = de_json(&v);
+        assert_eq!(t.style.color.as_deref(), Some("red"));
+        assert_eq!(t.children.len(), 1);
+        assert_eq!(t.children[0].style.bold, Some(true));
+    }
+
+    #[test]
+    fn caminos_con_su_nombre_de_minecraft() {
+        assert!(matches!(camino("DAMAGE_FIRE"), Some(PathType::Fire)));
+        assert!(camino("NO_EXISTE").is_none());
+    }
+}

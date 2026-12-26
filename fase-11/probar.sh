@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# Juega con Farmer's Delight dentro de Horizon y revisa que cada cosa haga lo que hace el mod.
+# Después, el árbitro repite en Minecraft puro (con el mismo mod) todo lo que decidió Java, y compara.
+#
+#   bash probar.sh [mesa] [huerta] [vaca] [dibujos] [criaturas] [olla] [guardar]     sin nada, todas
+#
+# Antes: bash ../mod/build.sh farmersdelight.jar fabric-api.jar
+# Son dos partidas a la vez, con varias escenas cada una. Una corre sin ventana y la otra con ella, en una pantalla que no se ve.
+set -uo pipefail
+cd "$(dirname "$0")"; F=$PWD; R=$(cd .. && pwd)
+: "${MINECRAFT_DIR:=$R/local/minecraft}"; : "${MC_VERSION:=26.4.1}"; export MINECRAFT_DIR MC_VERSION
+source ../fase-2/rutas.sh
+export JAVA_HOME="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")}"
+H=$R/local/horizon; CTL=$H/target/fast/horizon-ctl; JAVA_LADO=$R/mod/build/java
+JUEGO_DIR=${JUEGO_DIR:-$(readlink -f "$R/mod/build/juego")}; MODS=$(paste -sd';' "$R/mod/build/mods.txt") || { echo "Primero corre mod/build.sh con el mod"; exit 1; }
+SALIDA=${SALIDA:-$F/build/pruebas}; ESCENAS=${ESCENAS:-$F/escenas}; mkdir -p "$SALIDA" # otra fase puede traer sus propias escenas
+
+# Horizon lee los controles aunque no tenga ventana: si alguien está jugando a otra cosa, sus botones entrarían a la prueba.
+AISLADO=(); command -v bwrap > /dev/null && AISLADO=(bwrap --dev-bind / / --tmpfs /dev/input --die-with-parent)
+export HORIZON_CONTROLLER_OUTPUT=0
+# Sin un tope, Java toma hasta la cuarta parte de la memoria del equipo antes de limpiar.
+export JAVA_TOOL_OPTIONS=-Xmx1400m
+
+ctl() { timeout 60 "$CTL" --socket "$Z/s.sock" "$@" 2>&1; }
+orden() { ctl command "$1"; }
+hacer() { orden "$1" > /dev/null; }
+ver() { # ver QUÉ TEXTO RESPUESTA    (con ! delante del texto, que no esté)
+  [ -z "$JUEGO" ] || kill -0 "$JUEGO" 2>/dev/null || { echo "  FALLÓ  el juego se cerró antes de: $1"; exit 1; } # sin juego, lo demás no diría nada
+  local bien=1; set -- "$1" "$2" "${3//$'\n'/ }"
+  if [ "${2:0:1}" = "!" ]; then grep -qE -- "${2:1}" <<< "$3" && bien=0; else grep -qE -- "$2" <<< "$3" || bien=0; fi
+  if [ $bien = 1 ]; then echo "  bien   $1"; else echo "  FALLÓ  $1"; echo "         ${3:0:400}"; fi
+}
+datos() { orden "data get block $1" | sed 's/\\"//g'; }
+esperar() { # esperar SEGUNDOS TEXTO orden...    hasta que la respuesta traiga ese texto
+  local fin=$((SECONDS + $1)) texto=$2 r; shift 2
+  while r=$("$@"); do grep -qE -- "$texto" <<< "$r" && break; [ $SECONDS -lt $fin ] || break; sleep 0.4; done; echo "$r"
+}
+# Horizon no hace lo mismo con ventana que sin ella, así que una partida la abre de verdad, en una pantalla virtual que nadie ve.
+pantalla_virtual() {
+  mkdir -m 700 "$Z/pantalla"
+  XDG_RUNTIME_DIR=$Z/pantalla nice -n 10 dbus-run-session -- kwin_wayland --virtual --width 854 --height 480 --no-lockscreen --no-global-shortcuts --socket rush > "$SALIDA/pantalla.txt" 2>&1 &
+  PANTALLA=$!; for _ in $(seq 100); do [ -S "$Z/pantalla/rush" ] && break; sleep 0.1; done
+  DONDE=(env -u DISPLAY XDG_RUNTIME_DIR="$Z/pantalla" WAYLAND_DISPLAY=rush); FORMA=()
+}
+abrir() {
+  LD_LIBRARY_PATH="$JAVA_HOME/lib/server" timeout 420 nice -n 10 "${AISLADO[@]}" "${DONDE[@]}" "$JUEGO_DIR/horizon-client" "${FORMA[@]}" --width 854 --height 480 --control-socket "$Z/s.sock" \
+    --resources "$H/.local/horizon-client/$MC_VERSION" --game-dir "$T/juego" --home "$T/casa" >> "$SALIDA/$1.txt" 2>&1 &
+  JUEGO=$!
+  for _ in $(seq 300); do [ -S "$Z/s.sock" ] && break; kill -0 $JUEGO 2>/dev/null || { echo "  FALLÓ  Horizon no abrió"; tail -5 "$SALIDA/$1.txt"; return 1; }; sleep 0.2; done
+  ctl open prueba 8 survival > /dev/null; ctl wait-ready 120 > /dev/null
+  for _ in $(seq 900); do [ "$(grep -acE 'Java (está listo|no arrancó)' "$SALIDA/$1.txt")" -ge "${2:-1}" ] && return; sleep 0.2; done
+  echo "  FALLÓ  Java no arrancó en 3 minutos"; return 1
+}
+cerrar() { ctl quit > /dev/null; wait $JUEGO 2>/dev/null; rm -f "$Z/s.sock"; }
+partida() ( # partida NOMBRE escena...: varias escenas seguidas en un mismo Horizon
+  local nombre=$1; shift
+  # Los mundos van al disco: en muchos equipos /tmp vive en la memoria. Allá queda solo el canal para hablar con el juego.
+  T=$(mktemp -d "$SALIDA/mundo-XXXXXX"); Z=$(mktemp -d); JUEGO=""; PANTALLA=""; DONDE=(env); FORMA=(--offscreen)
+  trap 'kill $JUEGO $([ -z "$PANTALLA" ] || pgrep -P $PANTALLA) $PANTALLA 2>/dev/null; sleep 0.5; rm -rf "$T" "$Z"' EXIT
+  mkdir -p "$T"/{casa/jars,datos,config,juego,mundo}
+  local jar; while read -r jar; do ln -s "$jar" "$T/casa/jars/$(sha512sum "$jar" | cut -d' ' -f1).jar"; done < "$R/mod/build/mods.txt"
+  printf "tutorialStep:none\nguiScale:3\nrenderDistance:4\nsimulationDistance:5\n" > "$T/juego/options.txt" # todo pasa en una plataforma: cargar menos mundo ahorra memoria
+  export HORIZON_HOME=$T/casa HORIZON_LAUNCHER_HOME=$T/casa XDG_DATA_HOME=$T/datos XDG_CONFIG_HOME=$T/config HORIZON_NO_AUDIO=1 HORIZON_LAUNCHER_NO_SELF_UPDATE=1
+  export CARPETA_MUNDO=$T/mundo RUSH_BUILD=$JAVA_LADO RUSH_MINECRAFT=$MC_JAR RUSH_MODS=$MODS RUSH_CARPETA=$T/fabric RUSH_GUION_BLOQUES=$SALIDA/$nombre.guion
+  rm -f "$SALIDA/$nombre".{txt,guion}
+  if [ "$nombre" = "${VENTANA:-campo}" ] && command -v kwin_wayland > /dev/null && command -v dbus-run-session > /dev/null; then pantalla_virtual; fi
+  abrir "$nombre" || return 1
+  hacer "gamerule random_tick_speed 0"; hacer "gamerule spawn_mobs false"; hacer "gamerule advance_time false"; hacer "time set noon"
+  ctl tp 0.5 200 0.5 > /dev/null
+  for e in "$@"; do
+    # Un piso de piedra en el aire, limpio y sin criaturas que estorben.
+    hacer "fill -7 197 -7 7 199 7 stone"; hacer "fill -7 200 -7 7 204 7 air"; ctl tp 0.5 200 0.5 > /dev/null; hacer "kill @e[type=!player]"
+    hacer "clear @s"; hacer "effect clear @s"
+    echo "== $e"; source "$ESCENAS/$e.sh"
+  done
+  cerrar
+  grep -aE '\[rush\].*(error|falló|no arrancó|panick)' "$SALIDA/$nombre.txt" | sort -u | sed 's/^/  FALLÓ  /' | cut -c1-300
+  [ "$*" != vaca ] || return 0 # sola no usa ningún bloque del mod: no hay nada que comparar
+  # El árbitro: Minecraft puro con el mismo mod, sin Horizon. No tiene que heredar la orden de grabar.
+  mkdir -p "$T"/{mundo2,fabric2}
+  CARPETA_MUNDO=$T/mundo2 timeout 170 nice -n 10 env -u RUSH_GUION_BLOQUES "$JAVA_HOME/bin/java" -Xmx1500m -XX:+UseSerialGC -cp "$(cat "$JAVA_LADO/classpath.txt"):$JAVA_LADO/prueba.jar" horizon.juego.Juez \
+    "$SALIDA/$nombre.guion" "$MC_JAR" "$JAVA_LADO/prueba.jar" "$MODS" "$T/fabric2" 2> "$SALIDA/$nombre-arbitro.txt" | grep -aE '^(DISTINTO|ÁRBITRO|    |  )' | cut -c1-300 > "$T/arbitro"
+  echo "== árbitro ($*)"; { grep -v "^ÁRBITRO" "$T/arbitro" || true; } | head -${DISTINTOS:-14}; grep "^ÁRBITRO" "$T/arbitro" || true
+  grep -q 'todas iguales' "$T/arbitro" || echo "  FALLÓ  el árbitro encontró diferencias, o no tuvo nada que comparar"
+)
+
+antes=$SECONDS
+if [ $# -gt 0 ]; then partida "$1" "$@" > "$SALIDA/a.log" 2>&1; : > "$SALIDA/b.log"
+else
+  partida campo mesa huerta vaca dibujos > "$SALIDA/a.log" 2>&1 &
+  # Cada partida ocupa unos 3 GB. Si no hay para las dos, una espera a la otra.
+  sleep 20; [ "$(awk '/MemAvailable/ {print int($2 / 1048576)}' /proc/meminfo)" -ge 4 ] || { echo "Hay poca memoria libre: las dos partidas van una después de la otra."; wait; }
+  partida cocina criaturas olla guardar > "$SALIDA/b.log" 2>&1 &
+  wait
+fi
+cat "$SALIDA"/{a,b}.log
+echo; echo "$(cat "$SALIDA"/{a,b}.log | grep -c '^  bien') bien, $(cat "$SALIDA"/{a,b}.log | grep -c '^  FALLÓ') fallos, $((SECONDS - antes)) s"
+! cat "$SALIDA"/{a,b}.log | grep -q '^  FALLÓ'

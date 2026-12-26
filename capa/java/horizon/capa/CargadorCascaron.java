@@ -42,6 +42,9 @@ public final class CargadorCascaron extends ClassLoader {
     /** clase (con puntos) -> métodos vanilla que cambió algún Mixin */
     final Map<String, List<String>> ganchos = new ConcurrentHashMap<>();
 
+    /** Cómo quedaron, después de Mixin, las clases que arrancan el juego. Las usa Arranque, de java-fabric. */
+    final Map<String, byte[]> arranque = new ConcurrentHashMap<>();
+
     public CargadorCascaron(List<String> rutasJars, String tablaCampos, Path exportar,
                             ClassLoader padre) throws IOException {
         super("cascaron", padre);
@@ -94,6 +97,7 @@ public final class CargadorCascaron extends ClassLoader {
         if (mixin != null) {
             bytes = mixin.transformClassBytes(name, name, bytes);
             if (bytes != original) anotarGanchos(name, original, bytes);
+            if (name.equals("net.minecraft.client.Minecraft") || name.equals("net.minecraft.server.Main")) arranque.put(name, bytes);
         }
         bytes = cascaron.transformar(bytes);
         if (exportar != null && bytes != original) {

@@ -41,16 +41,26 @@ trap cerrar EXIT
 mkdir -p "$T"/{casa,datos,config,juego,mundo,mundo2}
 export HORIZON_HOME=$T/casa HORIZON_LAUNCHER_HOME=$T/casa XDG_DATA_HOME=$T/datos XDG_CONFIG_HOME=$T/config HORIZON_NO_AUDIO=1 HORIZON_LAUNCHER_NO_SELF_UPDATE=1
 export CARPETA_MUNDO=$T/mundo # la exige el servidor vacío de Minecraft
-export RUSH_BUILD=${RUSH_BUILD:-$PWD/../fase-7/build}
+LADO_JAVA=$PWD/../fase-7/build
+if [ -f build/mods.txt ]; then # build.sh recibió mods de Fabric: su contenido ya va en el juego
+  export RUSH_MODS="$(paste -sd';' build/mods.txt)" RUSH_CARPETA=$T/fabric; LADO_JAVA=$PWD/build/java
+  # Horizon busca los jars originales por su huella, para sacar de ahí las texturas.
+  mkdir -p "$T/casa/jars"
+  while read -r j; do ln -sfn "$j" "$T/casa/jars/$(sha512sum "$j" | cut -d' ' -f1).jar"; done < build/mods.txt
+fi
+export RUSH_BUILD=${RUSH_BUILD:-$LADO_JAVA}
 [ -z "$RUST" ] || export RUSH_SOLO_MEDIR=1
 [ -z "$SIN" ] || unset RUSH_BUILD RUSH_SOLO_MEDIR
 if [ -z "$RUST" ]; then
   export RUSH_MINECRAFT=$MC_JAR RUSH_ESPERA=$T/ya
   [ -n "$MEDIR" ] || export RUSH_GUION=$GUION
-  [ -z "$MOD" ] || export RUSH_MOD="$RUSH_BUILD/mod-granja.jar;granja.mixins.json"
+  [ -z "$MOD" ] || export RUSH_MOD="$PWD/../fase-7/build/mod-granja.jar;granja.mixins.json"
   [ -z "$CAMPO" ] || export RUSH_MOD="$PWD/build/mod-campo.jar;campo.mixins.json"
 fi
-LD_LIBRARY_PATH="$JAVA_HOME/lib/server" "$JUEGO_DIR/horizon-client" --headless --control-socket "$T/s.sock" --resources "$RECURSOS" --game-dir "$T/juego" > "$SALIDA" 2>&1 &
+# Horizon lee los controles aunque no tenga ventana, y los botones de quien esté jugando a otra cosa entrarían aquí.
+AISLADO=(); command -v bwrap > /dev/null && AISLADO=(bwrap --dev-bind / / --tmpfs /dev/input --die-with-parent)
+export HORIZON_CONTROLLER_OUTPUT=0
+LD_LIBRARY_PATH="$JAVA_HOME/lib/server" "${AISLADO[@]}" "$JUEGO_DIR/horizon-client" --headless --control-socket "$T/s.sock" --resources "$RECURSOS" --game-dir "$T/juego" --home "$T/casa" > "$SALIDA" 2>&1 &
 JUEGO=$!
 for _ in $(seq 100); do [ -S "$T/s.sock" ] && break; kill -0 $JUEGO || { tail -20 "$SALIDA"; exit 1; }; sleep 0.2; done
 ctl open prueba "$SEMILLA" creative >/dev/null

@@ -15,6 +15,10 @@ struct Mundo<'a>(&'a World, &'a BlockRegistry);
 impl rush::Mundo for Mundo<'_> {
     fn bloque(&self, x: i32, y: i32, z: i32) -> u32 { self.0.block(x, y, z).0 }
     fn revision(&self) -> u64 { self.0.revision }
+    fn trozo(&self, x: i32, y: i32, z: i32) -> Option<rush::Trozo> {
+        let c = self.0.chunks.get_chunk(x >> 4, z >> 4)?;
+        Some(c.sections.get(c.section_index(y)?)?.clone())
+    }
     fn aire(&self) -> u32 { self.0.air.0 }
     fn nombres(&self) -> Vec<String> {
         (0..self.1.len() as u32).map(|i| self.1.state(BlockStateId(i)).map_or(String::new(), |b| {

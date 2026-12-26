@@ -4,24 +4,31 @@
 //! sencillos. Quien traduce es `enlace.rs`, que se compila dentro del juego.
 
 use crate::criaturas::{DESTINO, MUDADA, Prestada, TAMANO, V3, tabla_campos};
-use crate::jvm;
+use crate::{bloques, jvm};
 use crate::zonas::{Zonas, se_tocan};
 use anyhow::{Context, Result, bail};
 use jni::JavaVM;
-use jni::objects::{GlobalRef, JClass, JIntArray, JObject, JString, JValue, JValueOwned};
+use jni::objects::{GlobalRef, JClass, JObject, JString, JValue, JValueOwned};
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::io::Write as _;
 use std::sync::atomic::{AtomicPtr, Ordering};
-use std::sync::{Mutex, Once, OnceLock};
+use std::any::Any;
+use std::sync::{Arc, Mutex, Once, OnceLock};
 use std::thread::ThreadId;
 use std::time::Instant;
+
+/// Un pedazo del mundo de Horizon. Aquí solo sirve para saber si es el mismo de antes.
+pub type Trozo = Arc<dyn Any + Send + Sync>;
 
 /// El mundo de Horizon, solo para leer.
 pub trait Mundo {
     fn bloque(&self, x: i32, y: i32, z: i32) -> u32;
     /// Cambia cada vez que cambia algún bloque.
     fn revision(&self) -> u64;
+    /// El trozo de 16×16×16 donde está ese bloque. Mientras alguien lo tenga guardado, Horizon no
+    /// le escribe encima: hace una copia. Por eso, si sigue siendo el mismo, no cambió nada adentro.
+    fn trozo(&self, x: i32, y: i32, z: i32) -> Option<Trozo>;
     fn aire(&self) -> u32;
     /// Todos los bloques en orden, escritos como `minecraft:lever[face=wall,powered=true]`.
     fn nombres(&self) -> Vec<String>;
@@ -79,6 +86,9 @@ const VISTA: f64 = 48.0;
 /// Cuánto terreno se vigila alrededor de la primera vaca. Es también lo que recibe el árbitro.
 const LADO: i32 = 40;
 const ALTO: std::ops::RangeInclusive<i32> = -12..=40;
+/// Cuántos números caben en la lista de un turno: las criaturas, y cinco por cada bloque del terreno
+/// vigilado. Así cabe aunque cambie todo a la vez (chunks que terminan de cargar, un `/fill` grande).
+const LISTA: usize = LUGARES + 5 * ((2 * LADO + 1) * (2 * LADO + 1) * (*ALTO.end() - *ALTO.start() + 1)) as usize;
 
 enum Estado { SinArrancar, Lista(Box<Capa>), Apagada }
 static CAPA: Mutex<Estado> = Mutex::new(Estado::SinArrancar);
@@ -86,13 +96,14 @@ static CAPA: Mutex<Estado> = Mutex::new(Estado::SinArrancar);
 /// Arranca Java en otro hilo mientras carga el juego, para no detener la partida.
 pub fn arrancar() {
     static UNA_VEZ: Once = Once::new();
-    if std::env::var_os("RUSH_BUILD").is_none() || solo_medir() { return; }
+    // Sin este aviso, el primer bloque de un mod esperaría a Java para siempre y la partida se congelaría.
+    if std::env::var_os("RUSH_BUILD").is_none() || solo_medir() { return bloques::sin_java(); }
     UNA_VEZ.call_once(|| {
         std::thread::Builder::new().name("rush".into()).stack_size(16 << 20).spawn(|| {
             let mut estado = CAPA.lock().unwrap();
             *estado = match Capa::arrancar() {
-                Ok(c) => Estado::Lista(Box::new(c)),
-                Err(e) => { eprintln!("[rush] Java no arrancó, las vacas siguen en Rust: {e:#}"); Estado::Apagada }
+                Ok(c) => { bloques::java_lista(c.vm, |n| c.clase(n)); Estado::Lista(Box::new(c)) }
+                Err(e) => { eprintln!("[rush] Java no arrancó, las vacas siguen en Rust: {e:#}"); bloques::sin_java(); Estado::Apagada }
             };
         }).expect("no se pudo crear el hilo de arranque");
     });
@@ -162,7 +173,17 @@ struct Capa {
 struct Guion { archivo: std::io::BufWriter<std::fs::File>, vaca: u32, a_minecraft: Vec<i32>, retoques: u64 }
 
 /// El terreno alrededor de la primera vaca, para notar qué bloques cambia Horizon.
-struct Terreno { centro: [i32; 3], bloques: Vec<u32>, revision: u64 }
+/// Los trozos van en el orden de `Terreno::trozos_de`.
+struct Terreno { centro: [i32; 3], bloques: Vec<u32>, revision: u64, trozos: Vec<Option<Trozo>> }
+
+impl Terreno {
+    /// La esquina de cada trozo que toca el terreno vigilado.
+    fn trozos_de(c: [i32; 3]) -> impl Iterator<Item = [i32; 3]> {
+        let tramo = |desde: i32, hasta: i32| (desde >> 4)..=(hasta >> 4);
+        tramo(c[0] - LADO, c[0] + LADO).flat_map(move |x| tramo(c[2] - LADO, c[2] + LADO)
+            .flat_map(move |z| tramo(c[1] + ALTO.start(), c[1] + ALTO.end()).map(move |y| [x << 4, y << 4, z << 4])))
+    }
+}
 
 /// Lo que necesitan las funciones que llama Java.
 struct Respuestas {
@@ -171,6 +192,7 @@ struct Respuestas {
     zonas: Zonas,
     lugar: HashMap<u32, u32>, // número de criatura -> lugar
     nacidas: Vec<(u32, u32)>, // lugar y número, de las que agregó Java
+    a_minecraft: Vec<i32>, // el número que le da Minecraft a cada bloque de Horizon
     bloques: u64,
     escritos: u64,
 }
@@ -181,11 +203,11 @@ impl Respuestas {
     fn base(&self) -> *mut u8 { self.mostrador.as_ptr() as *mut u8 }
     fn pos(lugar: usize) -> usize { (lugar + 1) * TAMANO }
     fn pos_lista() -> usize { (LUGARES + 1) * TAMANO }
-    fn pos_halladas() -> usize { Self::pos_lista() + 4 * LUGARES }
+    fn pos_halladas() -> usize { Self::pos_lista() + 4 * LISTA }
     fn ver(&self, lugar: u32) -> Prestada { unsafe { (self.base().add(Self::pos(lugar as usize)) as *const Prestada).read() } }
     fn poner(&mut self, lugar: u32, p: Prestada) { unsafe { (self.base().add(Self::pos(lugar as usize)) as *mut Prestada).write(p) } }
     fn numeros(&mut self, desde: usize, v: &[i32]) {
-        assert!(v.len() <= LUGARES);
+        assert!(v.len() <= if desde == Self::pos_lista() { LISTA } else { LUGARES });
         unsafe { (self.base().add(desde) as *mut i32).copy_from_nonoverlapping(v.as_ptr(), v.len()) }
     }
 }
@@ -197,29 +219,48 @@ impl Capa {
         let build = var("RUSH_BUILD")?;
         let classpath = std::fs::read_to_string(format!("{build}/classpath.txt")).context("falta classpath.txt")?;
         let mut jars = format!("{};{build}/prueba.jar", var("RUSH_MINECRAFT")?);
-        let mut mixins = "azar.mixins.json".to_string();
+        let mut mixins = "azar.mixins.json;capa.mixins.json".to_string();
         if let Ok(mod_) = std::env::var("RUSH_MOD") {
             let (jar, config) = mod_.split_once(';').context("RUSH_MOD se escribe jar;config")?;
             jars = format!("{jars};{jar}");
             mixins = format!("{mixins};{config}");
         }
+        // Mods de Fabric tal como se descargan, separados por ';'. Los carga PuenteFabric.
+        let mods = std::env::var("RUSH_MODS").ok();
         let vm: &'static JavaVM = Box::leak(Box::new(jvm::arrancar(classpath.trim())?)); // la JVM no se cierra nunca
         let respuestas = Box::new(Respuestas {
             mostrador: vec![[0; 8]; (Respuestas::pos_halladas() + 4 * LUGARES).div_ceil(64)],
             mundo: None, zonas: Zonas::default(), lugar: HashMap::new(), nacidas: Vec::new(),
-            bloques: 0, escritos: 0,
+            a_minecraft: Vec::new(), bloques: 0, escritos: 0,
         });
         let base = respuestas.base() as i64;
         ACTUAL.store(&raw const *respuestas as *mut Respuestas, Ordering::Relaxed);
-        let mut env = vm.attach_current_thread_permanently()?;
-        let textos: Vec<JObject> = [jars, mixins, tabla_campos(), String::new()].iter()
-            .map(|s| env.new_string(s).map(JObject::from)).collect::<jni::errors::Result<_>>()?;
-        let mut args: Vec<JValue> = textos.iter().map(JValue::Object).collect();
-        args.extend([JValue::Long(base), JValue::Long(respuestas.mostrador.len() as i64 * 64)]);
+        let mut env = jvm::entrar(vm)?;
+        let bytes = respuestas.mostrador.len() as i64 * 64;
         let c = env.find_class("horizon/capa/Puente")?;
         let puente = env.new_global_ref(&c)?;
-        let r = env.call_static_method(&c, "iniciar", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JJ)V", &args);
-        jvm::revisar(&mut env, r)?;
+        if let Some(mods) = mods {
+            let carpeta = std::env::var("RUSH_CARPETA").unwrap_or_else(|_| std::env::temp_dir().join("rush").display().to_string());
+            let (minecraft, nuestros) = jars.split_once(';').context("faltan los jars de la capa")?;
+            let textos: Vec<JObject> = [minecraft, nuestros, &mixins, &mods, &carpeta, &tabla_campos(), ""].iter()
+                .map(|s| env.new_string(s).map(JObject::from)).collect::<jni::errors::Result<_>>()?;
+            let mut args: Vec<JValue> = textos.iter().map(JValue::Object).collect();
+            args.insert(5, JValue::Bool(1)); // con la parte de cliente: aquí el juego y el servidor son el mismo programa
+            args.extend([JValue::Long(base), JValue::Long(bytes)]);
+            let c = env.find_class("horizon/capa/PuenteFabric")?;
+            let s = "Ljava/lang/String;";
+            let r = env.call_static_method(&c, "iniciar", format!("({s}{s}{s}{s}{s}Z{s}{s}JJ)V"), &args);
+            jvm::revisar(&mut env, r)?;
+            let r = env.call_static_method(&c, "arrancar", "()V", &[]);
+            jvm::revisar(&mut env, r)?;
+        } else {
+            let textos: Vec<JObject> = [jars, mixins, tabla_campos(), String::new()].iter()
+                .map(|s| env.new_string(s).map(JObject::from)).collect::<jni::errors::Result<_>>()?;
+            let mut args: Vec<JValue> = textos.iter().map(JValue::Object).collect();
+            args.extend([JValue::Long(base), JValue::Long(bytes)]);
+            let r = env.call_static_method(&c, "iniciar", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JJ)V", &args);
+            jvm::revisar(&mut env, r)?;
+        }
         let c = env.find_class("horizon/capa/PreguntasRust$Direcciones")?;
         let r = env.call_static_method(&c, "poner", "(JJJJJJJ)V", &funciones().map(JValue::Long));
         jvm::revisar(&mut env, r)?;
@@ -230,6 +271,12 @@ impl Capa {
         let args = [JValue::Int(LUGARES as i32), JValue::Long(Respuestas::pos_halladas() as i64), JValue::Long(Respuestas::pos(0) as i64),
             JValue::Long(TAMANO as i64), JValue::Int(MUDADA as i32), JValue::Int(DESTINO as i32)];
         capa.llamar(&capa.servidor.clone(), "conectar", "(IJJJII)V", &args)?;
+        if std::env::var_os("RUSH_MODS").is_some() {
+            let pantallas = capa.clase("horizon.pantalla.Pantallas")?;
+            capa.llamar(&pantallas, "conectar", "()V", &[])?;
+            crate::pantalla::conectar(vm, pantallas);
+            crate::vista::conectar(vm, capa.clase("horizon.juego.Vista")?, capa.clase("horizon.pantalla.Dibujante")?)?;
+        }
         eprintln!("[rush] Java está listo en {:.1} s", antes.elapsed().as_secs_f64());
         Ok(capa)
     }
@@ -237,18 +284,17 @@ impl Capa {
     /// Lo que falta cuando llega el primer turno: ya hay un mundo, y se sabe qué hilo lo mueve.
     fn estrenar(&mut self, m: &dyn Mundo) -> Result<()> {
         let antes = Instant::now();
-        let mut env = self.vm.attach_current_thread_permanently()?;
+        let mut env = jvm::entrar(self.vm)?;
         self.llamar(&self.servidor, "adoptar", "()V", &[])?;
         let seccion = self.clase("horizon.juego.SeccionRust")?;
         let nombres = self.llamar(&seccion, "nombres", "()Ljava/lang/String;", &[])?.l()?;
         let nombres: String = env.get_string(&JString::from(nombres))?.into();
         let a_horizon = traducir(&nombres, &m.nombres())?;
-        let numeros: JIntArray = env.new_int_array(a_horizon.len() as i32)?;
-        env.set_int_array_region(&numeros, 0, &a_horizon)?;
-        self.llamar(&seccion, "traduccion", "([I)V", &[JValue::Object(&numeros)])?;
+        // Con Java se habla siempre en los números de Minecraft, igual que en `bloques.rs`.
+        let mut a_minecraft = vec![0; a_horizon.len()];
+        for (i, &h) in a_horizon.iter().enumerate() { a_minecraft[h as usize] = i as i32; }
+        self.respuestas.a_minecraft = a_minecraft.clone();
         if let Ok(ruta) = std::env::var("RUSH_GUION") {
-            let mut a_minecraft = vec![0; a_horizon.len()];
-            for (i, &h) in a_horizon.iter().enumerate() { a_minecraft[h as usize] = i as i32; }
             self.guion = Some(Guion { archivo: std::io::BufWriter::new(std::fs::File::create(ruta)?), vaca: 0, a_minecraft, retoques: 0 });
         }
         self.hilo = Some(std::thread::current().id());
@@ -257,14 +303,14 @@ impl Capa {
     }
 
     fn clase(&self, nombre: &str) -> Result<GlobalRef> {
-        let env = self.vm.attach_current_thread_permanently()?;
+        let env = jvm::entrar(self.vm)?;
         let n: JObject = env.new_string(nombre)?.into();
         let c = self.llamar(&self.puente, "clase", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::Object(&n)])?.l()?;
         Ok(env.new_global_ref(c)?)
     }
 
     fn llamar(&self, clase: &GlobalRef, metodo: &str, firma: &str, args: &[JValue]) -> Result<JValueOwned<'static>> {
-        let mut env = self.vm.attach_current_thread_permanently()?;
+        let mut env = jvm::entrar(self.vm)?;
         let r = env.call_static_method(<&JClass>::from(clase.as_obj()), metodo, firma, args);
         jvm::revisar(&mut env, r)
     }
@@ -272,7 +318,7 @@ impl Capa {
     /// Crea en Java la pareja de una criatura de Horizon.
     fn llegar(&mut self, id: u32, tipo: &str, edad: i32, p: V3) -> Result<()> {
         if let Some(g) = &mut self.guion { writeln!(g.archivo, "llega {tipo} {id} {edad}{}", hex(&p))?; }
-        let env = self.vm.attach_current_thread_permanently()?;
+        let env = jvm::entrar(self.vm)?;
         let t: JObject = env.new_string(tipo)?.into();
         let args = [JValue::Object(&t), JValue::Int(id as i32), JValue::Int(edad), JValue::Double(p[0]), JValue::Double(p[1]), JValue::Double(p[2])];
         self.llamar(&self.servidor, "llegar", "(Ljava/lang/String;IIDDD)V", &args)?;
@@ -284,7 +330,7 @@ impl Capa {
     fn entrar(&mut self, j: &Jugador) -> Result<()> {
         let p = j.datos.posicion;
         if let Some(g) = &mut self.guion { writeln!(g.archivo, "entra {} {}{}", j.quien, j.id, hex(&p))?; }
-        let env = self.vm.attach_current_thread_permanently()?;
+        let env = jvm::entrar(self.vm)?;
         let t: JObject = env.new_string(&j.quien)?.into();
         let args = [JValue::Object(&t), JValue::Int(j.id as i32), JValue::Double(p[0]), JValue::Double(p[1]), JValue::Double(p[2])];
         self.llamar(&self.servidor, "entrar", "(Ljava/lang/String;IDDD)V", &args)?;
@@ -296,7 +342,7 @@ impl Capa {
     fn actualizar(&mut self, j: &Jugador) -> Result<()> {
         if self.estados.get(&j.id) == Some(&j.estado) { return Ok(()); }
         if let Some(g) = &mut self.guion { writeln!(g.archivo, "jugador {} {}", j.id, j.estado)?; }
-        let env = self.vm.attach_current_thread_permanently()?;
+        let env = jvm::entrar(self.vm)?;
         let t: JObject = env.new_string(&j.estado)?.into();
         self.llamar(&self.servidor, "jugador", "(ILjava/lang/String;)V", &[JValue::Int(j.id as i32), JValue::Object(&t)])?;
         env.delete_local_ref(t)?;
@@ -307,24 +353,25 @@ impl Capa {
         Ok(())
     }
 
-    fn golpear(&mut self, id: u32, g: &Golpe) -> Result<()> {
+    /// Fue después del tick anterior y antes de este, así que lleva la hora de aquel.
+    fn golpear(&mut self, id: u32, g: &Golpe, hora: i64) -> Result<()> {
         // Java solo conoce a quienes están cerca.
         let quien = g.quien.filter(|q| self.conocidas.contains_key(q)).map_or(-1, |q| q as i32);
         if let Some(a) = &mut self.guion {
-            writeln!(a.archivo, "golpe {id} {} {quien} {}{} {}{}", g.tipo, g.con_la_mano as i32, hex(&g.desde), g.inmune, hex(&[g.cuanto as f64]))?;
+            writeln!(a.archivo, "golpe {id} {} {quien} {}{} {}{} {hora}", g.tipo, g.con_la_mano as i32, hex(&g.desde), g.inmune, hex(&[g.cuanto as f64]))?;
         }
-        let env = self.vm.attach_current_thread_permanently()?;
+        let env = jvm::entrar(self.vm)?;
         let t: JObject = env.new_string(&g.tipo)?.into();
         let [x, y, z] = g.desde.map(JValue::Double);
-        let args = [JValue::Int(id as i32), JValue::Object(&t), JValue::Int(quien), JValue::Bool(g.con_la_mano as u8), x, y, z, JValue::Int(g.inmune), JValue::Double(g.cuanto as f64)];
-        self.llamar(&self.servidor, "golpe", "(ILjava/lang/String;IZDDDID)V", &args)?;
+        let args = [JValue::Int(id as i32), JValue::Object(&t), JValue::Int(quien), JValue::Bool(g.con_la_mano as u8), x, y, z, JValue::Int(g.inmune), JValue::Double(g.cuanto as f64), JValue::Long(hora)];
+        self.llamar(&self.servidor, "golpe", "(ILjava/lang/String;IZDDDIDJ)V", &args)?;
         env.delete_local_ref(t)?;
         Ok(())
     }
 
     /// Lo que salió del turno además de los números. Java lo escribe igual que el guion.
     fn despues(&mut self, id: u32) -> Result<(Vec<Sonido>, Option<Herida>)> {
-        let mut env = self.vm.attach_current_thread_permanently()?;
+        let mut env = jvm::entrar(self.vm)?;
         let t = JString::from(self.llamar(&self.servidor, "despues", "(I)Ljava/lang/String;", &[JValue::Int(id as i32)])?.l()?);
         let texto: String = env.get_string(&t)?.into();
         env.delete_local_ref(t)?;
@@ -441,7 +488,7 @@ impl Capa {
         }
         if !self.conocidas.contains_key(&t.id) { self.llegar(t.id, t.tipo, t.datos.crecer, aqui)?; }
         if self.prestar(t.id, t.datos, true)? { movidas.push(self.conocidas[&t.id].lugar as i32); }
-        if let Some(g) = &t.golpe { self.golpear(t.id, g)?; }
+        if let Some(g) = &t.golpe { self.golpear(t.id, g, t.hora - 1)?; }
 
         // El turno.
         let (cuantas, lugar) = (movidas.len() as i32, self.conocidas[&t.id].lugar);
@@ -490,7 +537,8 @@ impl Capa {
                 }
                 writeln!(g.archivo, "listo")?;
             }
-            self.terreno = Some(Terreno { centro: aqui, bloques, revision: w.revision() });
+            let trozos = Terreno::trozos_de(aqui).map(|[x, y, z]| w.trozo(x, y, z)).collect();
+            self.terreno = Some(Terreno { centro: aqui, bloques, revision: w.revision(), trozos });
             return Ok(Vec::new());
         };
         if self.guion.is_some() && (aqui[0] - t.centro[0]).abs().max((aqui[2] - t.centro[2]).abs()) > LADO - 20 {
@@ -500,13 +548,30 @@ impl Capa {
         let mut v = Vec::new();
         if t.revision == w.revision() { return Ok(v); }
         t.revision = w.revision();
-        for ((x, y, z), b) in sitios(t.centro).zip(&mut t.bloques) {
-            let ahora = w.bloque(x, y, z);
-            if ahora == *b { continue; }
-            if v.len() >= 5 * 500 { bail!("cambiaron demasiados bloques a la vez"); }
-            if let Some(g) = &mut self.guion { writeln!(g.archivo, "bloque {x} {y} {z} {}", g.a_minecraft[ahora as usize])?; }
-            v.extend([x, y, z, *b as i32, ahora as i32]);
-            *b = ahora;
+        let c = t.centro;
+        let (ancho, alto) = ((2 * LADO + 1) as usize, (ALTO.end() - ALTO.start() + 1) as usize);
+        for (e, viejo) in Terreno::trozos_de(c).zip(&mut t.trozos) {
+            let nuevo = w.trozo(e[0], e[1], e[2]);
+            let el_mismo = match (&nuevo, &*viejo) {
+                (Some(a), Some(b)) => std::ptr::addr_eq(Arc::as_ptr(a), Arc::as_ptr(b)),
+                (None, None) => true,
+                _ => false,
+            };
+            if el_mismo { continue; }
+            *viejo = nuevo;
+            for x in e[0].max(c[0] - LADO)..=(e[0] + 15).min(c[0] + LADO) {
+                for z in e[2].max(c[2] - LADO)..=(e[2] + 15).min(c[2] + LADO) {
+                    for y in e[1].max(c[1] + ALTO.start())..=(e[1] + 15).min(c[1] + ALTO.end()) {
+                        let (dx, dz, dy) = ((x - c[0] + LADO) as usize, (z - c[2] + LADO) as usize, (y - c[1] - ALTO.start()) as usize);
+                        let b = &mut t.bloques[(dx * ancho + dz) * alto + dy];
+                        let ahora = w.bloque(x, y, z);
+                        if ahora == *b { continue; }
+                        if let Some(g) = &mut self.guion { writeln!(g.archivo, "bloque {x} {y} {z} {}", g.a_minecraft[ahora as usize])?; }
+                        v.extend([x, y, z, self.respuestas.a_minecraft[*b as usize], self.respuestas.a_minecraft[ahora as usize]]);
+                        *b = ahora;
+                    }
+                }
+            }
         }
         Ok(v)
     }
@@ -554,10 +619,12 @@ fn responder<T>(f: impl FnOnce(&mut Respuestas) -> T) -> T {
 static ACTUAL: AtomicPtr<Respuestas> = AtomicPtr::new(std::ptr::null_mut());
 
 extern "C" fn bloque(x: i32, y: i32, z: i32) -> i32 {
+    // Si lo que corre es un bloque de un mod, atiende quien llamó a ese bloque.
+    if let Some(b) = bloques::leer(x, y, z) { return b; }
     responder(|r| {
         r.bloques += 1;
         let m = r.mundo.expect("Java preguntó por un bloque fuera de un turno");
-        unsafe { &*m }.bloque(x, y, z) as i32
+        r.a_minecraft[unsafe { &*m }.bloque(x, y, z) as usize]
     })
 }
 

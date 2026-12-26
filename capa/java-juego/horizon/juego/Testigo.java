@@ -1,0 +1,226 @@
+package horizon.juego;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.LevelEvent;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Anota lo que pasa cada vez que Horizon entra a un bloque: cómo estaba todo
+ * alrededor, qué se pidió y cómo quedó. Con eso, {@link Repetidor} hace lo mismo
+ * en Minecraft puro y compara.
+ *
+ * También es el paso por donde los bloques hablan con {@link Salidas}: en
+ * Minecraft puro no hay Horizon, así que ahí solo se anota.
+ */
+final class Testigo {
+    private Testigo() { }
+
+    /** Hasta dónde mira alrededor del bloque, para cada lado. */
+    static final int RADIO = 4;
+    static boolean puro; // corre sin Horizon: el mundo es el de Minecraft
+    private static PrintWriter guion;
+    /** Lo que se hizo en esta entrada, aparte de cambiar bloques: cosas soltadas, sonidos, tics. */
+    static final List<String> hechos = new ArrayList<>();
+    private static final Set<String> luces = new HashSet<>();
+    /** En Minecraft puro, la luz que había en Horizon. */
+    static Map<String, Integer> luz = Map.of();
+    private static BlockPos centro;
+
+    static {
+        String ruta = System.getenv("RUSH_GUION_BLOQUES");
+        if (ruta != null) try { guion = new PrintWriter(Files.newBufferedWriter(Path.of(ruta))); } catch (IOException e) { throw new IllegalStateException(e); }
+    }
+
+    static boolean anota() { return guion != null; }
+
+    /** Los bloques de los mods, en el orden de sus números. Un mod puede agregarlos en otro orden cada vez que arranca, y el guion solo dice números. */
+    static void orden() {
+        if (!anota()) return;
+        Set<String> l = new java.util.LinkedHashSet<>();
+        for (BlockState s : Block.BLOCK_STATE_REGISTRY) {
+            var id = BuiltInRegistries.BLOCK.getKey(s.getBlock());
+            if (!id.getNamespace().equals("minecraft")) l.add(id.toString());
+        }
+        guion.println("orden " + String.join(" ", l));
+    }
+
+    static void nuestro(String id) { if (anota()) guion.println("nuestro " + id); }
+
+    /** Todo lo que hay en la caja, en orden, con los repetidos juntos. */
+    static String caja(NivelServidor n, BlockPos c) {
+        StringBuilder sb = new StringBuilder();
+        int antes = -1, veces = 0;
+        for (BlockPos p : lugares(c)) {
+            int b = Block.getId(n.getBlockState(p));
+            if (b == antes) { veces++; continue; }
+            if (veces > 0) sb.append(' ').append(antes).append('*').append(veces);
+            antes = b;
+            veces = 1;
+        }
+        return sb.append(' ').append(antes).append('*').append(veces).toString();
+    }
+
+    static Iterable<BlockPos> lugares(BlockPos c) { return BlockPos.betweenClosed(c.offset(-RADIO, -RADIO, -RADIO), c.offset(RADIO, RADIO, RADIO)); }
+
+    static void antes(NivelServidor n, Entidades en, BlockPos p, String orden, JugadorRust j, long hora, long azar) {
+        if (guion == null) return;
+        centro = p;
+        hechos.clear();
+        luces.clear();
+        guion.println("entra " + hora + ' ' + azar + ' ' + p.getX() + ' ' + p.getY() + ' ' + p.getZ() + ' ' + orden);
+        if (j != null) jugador(en, j);
+        mundo(n, en);
+    }
+
+    static void despues(NivelServidor n, Entidades en, JugadorRust j, long resultado) {
+        if (guion == null) return;
+        for (String l : luces) guion.println(l);
+        guion.println("sale " + (resultado >>> 48) + ' ' + (resultado & (1L << 48) - 1));
+        if (j != null) jugador(en, j);
+        mundo(n, en);
+        for (String h : hechos) guion.println("hizo " + h);
+        guion.println("fin");
+        guion.flush();
+    }
+
+    private static void mundo(NivelServidor n, Entidades en) {
+        guion.println("caja" + caja(n, centro));
+        for (BlockPos p : lugares(centro)) {
+            BlockState s = n.getBlockState(p);
+            if (!s.hasBlockEntity()) continue;
+            // Si Java todavía no pudo entregar sus datos, los que valen son los suyos.
+            byte[] d = en.sinEntregar(p) ? en.datos(en.en(p, s)) : Salidas.leerEntidad(p.getX(), p.getY(), p.getZ());
+            if (d != null) guion.println("entidad " + p.getX() + ' ' + p.getY() + ' ' + p.getZ() + ' ' + HexFormat.of().formatHex(d));
+            int abren = Contador.leer(en.conocida(p));
+            if (abren != 0) guion.println("abren " + p.getX() + ' ' + p.getY() + ' ' + p.getZ() + ' ' + abren);
+        }
+        for (JugadorRust j : JugadorRust.mirando()) if (j.mira.distChessboard(centro) <= RADIO)
+            guion.println("mira " + j.mira.getX() + ' ' + j.mira.getY() + ' ' + j.mira.getZ() + ' ' + j.getUUID() + ' ' + j.getX() + ' ' + j.getY() + ' ' + j.getZ());
+    }
+
+    private static void jugador(Entidades en, JugadorRust j) {
+        guion.println("jugador " + j.anotar());
+        for (int i = 0; i < JugadorRust.CASILLAS; i++) {
+            ItemStack s = j.getInventory().getItem(i);
+            if (!s.isEmpty()) guion.println("casilla " + i + ' ' + HexFormat.of().formatHex(en.item(s)));
+        }
+    }
+
+    // ---- Lo que los bloques le piden a Horizon ----
+
+    private static void hizo(String que) { if (guion != null || puro) hechos.add(que); }
+
+    static void contesto(String que) { hizo("contesta " + que); }
+
+    private static String numero(double d) { return Long.toHexString(Double.doubleToLongBits(d)); }
+
+    static void soltar(byte[] item, double x, double y, double z, double vx, double vy, double vz, int espera) {
+        hizo("suelta " + HexFormat.of().formatHex(item) + ' ' + numero(x) + ' ' + numero(y) + ' ' + numero(z) + ' ' + numero(vx) + ' ' + numero(vy) + ' ' + numero(vz) + ' ' + espera);
+    }
+
+    static void experiencia(double x, double y, double z, int cuanta) { hizo("experiencia " + numero(x) + ' ' + numero(y) + ' ' + numero(z) + ' ' + cuanta); }
+
+    static void sonar(String cual, int categoria, double x, double y, double z, float volumen, float tono) {
+        hizo("suena " + cual + ' ' + categoria + ' ' + numero(x) + ' ' + numero(y) + ' ' + numero(z) + ' ' + numero(volumen) + ' ' + numero(tono));
+        if (!puro) Salidas.sonar(cual, categoria, x, y, z, volumen, tono);
+    }
+
+    static void particulas(ParticleOptions t, double x, double y, double z, double ex, double ey, double ez, double rapidez, int cuantas) {
+        String cual = BuiltInRegistries.PARTICLE_TYPE.getKey(t.getType()).toString();
+        int bloque = t instanceof BlockParticleOption b ? Block.getId(b.getState()) : 0;
+        byte[] item = Bloques.pedacitos(t);
+        hizo("particulas " + cual + ' ' + bloque + ' ' + (item == null ? "-" : HexFormat.of().formatHex(item)) + ' ' + numero(x) + ' ' + numero(y) + ' ' + numero(z) + ' '
+            + numero(ex) + ' ' + numero(ey) + ' ' + numero(ez) + ' ' + numero(rapidez) + ' ' + cuantas);
+        if (puro) return;
+        Runnable r = () -> Salidas.particulas(cual, bloque, item, x, y, z, ex, ey, ez, rapidez, cuantas);
+        if (item == null) r.run(); else Bloques.todo(r); // los pedacitos de un objeto piden todos los permisos
+    }
+
+    /** {@code yaLoOyo}: quien rompe un bloque lo oye y lo ve romperse sin que nadie le avise, y Horizon ya hace eso. */
+    static void evento(int cual, BlockPos p, int dato, boolean yaLoOyo) {
+        hizo("evento " + cual + ' ' + p.getX() + ' ' + p.getY() + ' ' + p.getZ() + ' ' + dato);
+        if (puro || cual == LevelEvent.PARTICLES_AND_SOUND_DESTROY_BLOCK && yaLoOyo) return;
+        if (Salidas.evento(cual, p.getX(), p.getY(), p.getZ(), dato) || cual != LevelEvent.PARTICLES_AND_SOUND_DESTROY_BLOCK) return;
+        // A mitad de un cambio de forma Horizon no sabe romper por nosotros: suena aquí, como en LevelEventHandler.
+        Segun.sonarRoto(Block.stateById(dato), Bloques.nivel, p);
+    }
+
+    static void programar(BlockPos p, Block b, String liquido, int demora) {
+        hizo("programa " + p.getX() + ' ' + p.getY() + ' ' + p.getZ() + ' ' + (b == null ? liquido : BuiltInRegistries.BLOCK.getKey(b)) + ' ' + demora);
+    }
+
+    // ---- Las criaturas ----
+    // Horizon presta las suyas; en Minecraft puro son las que quedaron anotadas.
+
+    static final Map<Integer, byte[]> criaturas = new java.util.HashMap<>();
+    static final Map<String, int[]> cercanas = new java.util.HashMap<>();
+
+    static byte[] criatura(int id) {
+        if (puro) return criaturas.get(id);
+        byte[] d = Salidas.criatura(id);
+        if (guion != null && d != null) luces.add("criatura " + id + ' ' + HexFormat.of().formatHex(d));
+        return d;
+    }
+
+    static int[] cerca(net.minecraft.world.phys.AABB c, boolean soloCosas) {
+        String que = "cerca " + numero(c.minX) + ' ' + numero(c.minY) + ' ' + numero(c.minZ) + ' ' + numero(c.maxX) + ' ' + numero(c.maxY) + ' ' + numero(c.maxZ) + ' ' + soloCosas;
+        if (puro) return cercanas.getOrDefault(que, new int[0]);
+        int[] v = Salidas.cerca(c.minX, c.minY, c.minZ, c.maxX, c.maxY, c.maxZ, soloCosas);
+        if (guion != null) luces.add(que + java.util.Arrays.stream(v).mapToObj(i -> " " + i).collect(java.util.stream.Collectors.joining()));
+        return v;
+    }
+
+    static void herir(int id, String tipo, float cuanto, int directo, int quien) {
+        hizo("hiere " + id + ' ' + tipo + ' ' + numero(cuanto) + ' ' + directo + ' ' + quien);
+        if (!puro) Bloques.todo(() -> Salidas.herir(id, tipo, cuanto, directo, quien));
+    }
+    static void vida(int id, float cuanta) { hizo("vida " + id + ' ' + numero(cuanta)); if (!puro) Bloques.todo(() -> Salidas.vida(id, cuanta)); }
+    static void espera(String grupo, int tics) { hizo("espera " + grupo + ' ' + tics); if (!puro) Bloques.todo(() -> Salidas.espera(grupo, tics)); }
+    static void teletransportar(double x, double y, double z, float giro, float inclinacion) {
+        hizo("lleva " + numero(x) + ' ' + numero(y) + ' ' + numero(z) + ' ' + giro + ' ' + inclinacion);
+        if (!puro) Bloques.todo(() -> Salidas.teletransportar(x, y, z, giro, inclinacion));
+    }
+    /** A dónde volvió el jugador. Su cama puede quedar lejos de lo que se anota, así que el árbitro usa la misma respuesta. */
+    static String casa;
+    static void casa(net.minecraft.world.phys.Vec3 p, float giro, float inclinacion) { if (guion != null) luces.add("casa " + p.x + ' ' + p.y + ' ' + p.z + ' ' + giro + ' ' + inclinacion); }
+    static void empujar(int id, double x, double y, double z) { hizo("empuja " + id + ' ' + numero(x) + ' ' + numero(y) + ' ' + numero(z)); if (!puro) Bloques.todo(() -> Salidas.empujar(id, x, y, z)); }
+    static void efectoEn(int id, net.minecraft.world.effect.MobEffectInstance e) {
+        String cual = e.getEffect().getRegisteredName();
+        int dura = e.getDuration(), fuerza = e.getAmplifier();
+        boolean ambiente = e.isAmbient(), seVe = e.isVisible(), icono = e.showIcon();
+        hizo("efecto " + id + ' ' + cual + ' ' + dura + ' ' + fuerza + ' ' + ambiente + ' ' + seVe + ' ' + icono);
+        if (!puro) Bloques.todo(() -> Salidas.efectoEn(id, cual, dura, fuerza, ambiente, seVe, icono));
+    }
+    static void sinEfecto(int id, String cual) { hizo("sinefecto " + id + ' ' + cual); if (!puro) Bloques.todo(() -> Salidas.efectoEn(id, cual, 0, 0, false, false, false)); }
+    static void datosDe(int id, byte[] d) { hizo("datos " + id + ' ' + HexFormat.of().formatHex(d)); if (!puro) Bloques.todo(() -> Salidas.datosDe(id, d)); }
+    static void desaparecer(int id) { hizo("desaparece " + id); if (!puro) Bloques.todo(() -> Salidas.desaparecer(id)); }
+    static void enElSuelo(int id, byte[] item) { hizo("suelo " + id + ' ' + (item == null ? "-" : HexFormat.of().formatHex(item))); if (!puro) Bloques.todo(() -> Salidas.enElSuelo(id, item)); }
+    static void lanzar(String clase, byte[] item, double x, double y, double z) {
+        hizo("lanza " + clase + ' ' + HexFormat.of().formatHex(item));
+        if (!puro) Bloques.todo(() -> { if (!Salidas.lanzar(clase, item, x, y, z)) Bloques.avisar("Horizon no pudo lanzar " + clase); });
+    }
+
+    static int luz(int cual, BlockPos p, int menos) {
+        String que = "luz " + cual + ' ' + p.getX() + ' ' + p.getY() + ' ' + p.getZ() + ' ' + menos;
+        if (puro) return luz.getOrDefault(que, cual == 0 ? 0 : cual == 1 ? 15 : cual == 2 ? 15 - menos : cual == 3 ? 1 : 0);
+        int v = Salidas.luz(cual, p.getX(), p.getY(), p.getZ(), menos);
+        if (guion != null) luces.add(que + ' ' + v);
+        return v;
+    }
+}

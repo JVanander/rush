@@ -52,8 +52,8 @@ public final class ServidorRust {
 
     public static void entrar(String quien, int id, double x, double y, double z) { Escena.entrar(nivel, quien, id, x, y, z); }
     public static void jugador(int id, String estado) { Escena.jugador(nivel, id, estado); }
-    public static void golpe(int id, String tipo, int quien, boolean conLaMano, double x, double y, double z, int inmune, double cuanto) {
-        Escena.golpe(nivel, id, tipo, quien, conLaMano, x, y, z, inmune, cuanto);
+    public static void golpe(int id, String tipo, int quien, boolean conLaMano, double x, double y, double z, int inmune, double cuanto, long hora) {
+        Escena.golpe(nivel, id, tipo, quien, conLaMano, x, y, z, inmune, cuanto, hora);
     }
     /** Se llama justo después del turno de esa criatura. */
     public static String despues(int id) { return Escena.despues(nivel, nivel.getEntity(id)); }

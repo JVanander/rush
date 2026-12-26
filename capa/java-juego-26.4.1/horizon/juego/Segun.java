@@ -1,0 +1,28 @@
+package horizon.juego;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.dispenser.DispenseBehavior;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.DispenserBlock;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.List;
+
+/** Lo que Minecraft llama distinto según la versión. Esta es la de la 26.4.1. */
+final class Segun {
+    private Segun() {}
+
+    /** El sonido de un bloque al romperse. */
+    static void sonarRoto(BlockState b, NivelServidor n, BlockPos p) {
+        var s = b.getSounds(n);
+        s.breakSound().ifPresent(x -> Salidas.sonar(x.value().location().toString(), 4, p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5, (s.volume() + 1) / 2, s.pitch() * 0.8f));
+    }
+
+    /** Un dispensador de Minecraft, con los cambios que le hayan hecho los mods, que avisa cuando llega a lo de siempre. */
+    static final class Sonda extends DispenserBlock {
+        private Sonda() { super(null); } // nunca corre
+        boolean loDeSiempre;
+        @Override protected List<DispenseBehavior> getDispenseMethods(ServerLevel n, ItemStack s) { loDeSiempre = true; return List.of(); }
+    }
+}

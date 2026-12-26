@@ -1,0 +1,13 @@
+# Se cierra el juego y se vuelve a abrir: todo tiene que seguir ahí.
+hacer "setblock 1 200 2 farmersdelight:cutting_board"; hacer "setblock 0 200 3 farmersdelight:cooking_pot"; hacer "setblock 2 200 3 farmersdelight:oak_cabinet[facing=north]"
+hacer "give @s farmersdelight:cabbage 3"; hacer "give @s minecraft:potato 4"; hacer "give @s minecraft:apple 5"; sleep 1
+ctl select farmersdelight:cabbage > /dev/null; ctl interact 1 200 2 > /dev/null; sleep 0.5
+ctl interact 0 200 3 > /dev/null; sleep 1; ctl click-slot 1 shift > /dev/null; sleep 0.5; ctl close > /dev/null
+ctl interact 2 200 3 > /dev/null; sleep 1; ctl click-slot 2 shift > /dev/null; sleep 0.5; ctl close > /dev/null
+ctl save > /dev/null; cerrar; mv "$SALIDA/$nombre.guion" "$SALIDA/$nombre-1.guion"; abrir "$nombre" 2; sleep 1
+ver "la tabla conserva los repollos" 'count: 3, Slot: 0b, id: farmersdelight:cabbage' "$(datos '1 200 2')"
+ver "la olla conserva las papas" 'count: 4, Slot: 0b, id: minecraft:potato' "$(datos '0 200 3')"
+ver "el armario conserva las manzanas" 'count: 5, .*id: minecraft:apple' "$(datos '2 200 3')"
+ctl select 9 > /dev/null; ctl interact 1 200 2 > /dev/null; sleep 0.5
+ver "y Java los sigue manejando: se recogen con la mano" '"farmersdelight:cabbage":3' "$(ctl inventory)"
+cerrar; mv "$SALIDA/$nombre.guion" "$SALIDA/$nombre-2.guion"; mv "$SALIDA/$nombre-1.guion" "$SALIDA/$nombre.guion"; JUEGO="" # el árbitro repite la primera parte

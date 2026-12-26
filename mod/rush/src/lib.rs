@@ -1,14 +1,21 @@
-//! rush como mod nativo de Horizon: las vacas ejecutan el código de Minecraft, con mods de Java.
+//! rush como mod nativo de Horizon: las vacas ejecutan el código de Minecraft, y los bloques de los mods, el de su mod.
 
+mod bloques; // de la fase 11: lo que hacen los bloques y objetos de los mods
 mod capa;
-// Estos tres vienen de fases anteriores. build.sh los copia aquí antes de compilar.
+// Estos vienen de otras fases. build.sh los copia aquí antes de compilar.
 #[allow(dead_code)]
 mod criaturas;
+mod datos; // de la fase 11: recetas y botines de los mods
 mod jvm;
+mod pantalla; // de la fase 11: las pantallas de los mods
+mod vista; // de la fase 11: lo que los bloques de los mods dibujan y hacen sonar
 mod zonas;
 
-pub use capa::{Golpe, Hecho, Herida, Jugador, Mundo, Otra, Sonido, Turno, cronometro, encendido, solo_medir, turno};
+pub use capa::{Golpe, Hecho, Herida, Jugador, Mundo, Otra, Sonido, Trozo, Turno, cronometro, encendido, solo_medir, turno};
 pub use criaturas::{Prestada, V3};
+pub use pantalla::guardar;
+
+use bloques::toques;
 
 #[derive(Default)]
 struct Mod;
@@ -19,11 +26,87 @@ impl mod_api::Hooks for Mod {
     fn register(&self, r: &mut dyn mod_api::Registrar, _: &mod_api::RegistrationContext) {
         // Un aviso justo antes de cada vaca, en el orden de Minecraft. Juntos salen más baratos, pero van antes que las demás criaturas.
         if std::env::var_os("RUSH_JUNTAS").is_none() { r.entity_tick_each("minecraft:cow"); }
+        datos::registrar(r, |r, formato| r.register_crafting_recipe_serializer_v2(formato, toques::RecetaDeJava(formato.to_string())));
+        // Los bloques, objetos y pantallas de los mods. Va antes de arrancar Java.
+        if capa::encendido() && !capa::solo_medir() && std::env::var_os("RUSH_MODS").is_some() {
+            bloques::registrar(r, include!("contenido.rs"));
+            pantalla::registrar(r);
+        }
         capa::arrancar();
     }
 
+    /// Los datos propios que un mod le cuelga a un objeto (el guiso que lleva una olla). Sin declararlos, al jugador no le llegan.
+    fn component_types(&self, _: &mod_api::RegistrationContext, e: &mut mod_api::ComponentTypesEvent<'_>) {
+        if capa::encendido() && std::env::var_os("RUSH_MODS").is_some() { e.types.extend(include!("contenido.rs").lines().filter_map(|l| l.strip_prefix("componente|")).map(String::from)); }
+    }
+
+    /// Los objetos de Minecraft que un mod deja distintos: una sopa que ahora se apila y alimenta más.
+    fn modify_default_components(&self, _: &dyn mod_api::DataLoadContext, e: &mut mod_api::ModifyDefaultComponentsEvent<'_>) {
+        if capa::encendido() && std::env::var_os("RUSH_MODS").is_some() { bloques::cambiar_objeto(include!("contenido.rs"), e.item, e.components); }
+    }
+
+    /// Lo que los mods agregan a las pestañas creativas de Minecraft.
+    fn edit_creative_mode_tab_contents(&self, h: &dyn mod_api::Host, e: &mut mod_api::EditCreativeModeTabContentsEvent<'_>) {
+        if capa::encendido() && std::env::var_os("RUSH_MODS").is_some() { bloques::pestana(include!("contenido.rs"), h, e); }
+    }
+
+    /// Los oficios de aldeano que agregan los mods.
+    fn register_villager_professions(&self, _: &mod_api::RegistrationContext, e: &mut mod_api::RegisterVillagerProfessionsEvent<'_>) {
+        if capa::encendido() && std::env::var_os("RUSH_MODS").is_some() { bloques::oficios(include!("contenido.rs"), e); }
+    }
+
+    fn level_tick_post(&self, h: mod_api::HostSide, e: &mut mod_api::LevelTickPostEvent) {
+        if let mod_api::HostSide::Server(h) = h {
+            if h.level("minecraft:overworld") == Some(e.level) { toques::momento(h, 2); }
+            bloques::fin_del_tick(h, e.level);
+        }
+    }
+    fn level_tick_pre(&self, h: mod_api::HostSide, e: &mut mod_api::LevelTickPreEvent) {
+        if let mod_api::HostSide::Server(h) = h && h.level("minecraft:overworld") == Some(e.level) { toques::empieza_el_tic(h); }
+    }
+    fn server_tick(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::ServerTickEvent<'_>) {
+        toques::momento(h, if matches!(e.phase, mod_api::ServerTickPhase::ServerTickStart { .. }) { 0 } else { 3 });
+    }
+
+    fn item_model_property(&self, h: &dyn mod_api::ClientHost, e: &mut mod_api::ItemModelPropertyEvent<'_>) { toques::pregunta(h, e); }
+    fn register_special_model_renderer(&self, _: &mod_api::RegistrationContext, e: &mut mod_api::RegisterSpecialModelRendererEvent<'_>) { e.renderers.register(toques::MODELO_DE_JAVA.into(), std::sync::Arc::new(toques::ModeloDeJava)); }
+    fn block_animate_tick(&self, h: &mut dyn mod_api::ClientHost, e: &mut mod_api::BlockAnimateTickEvent<'_>) { vista::adorno(h, e); }
+
+    fn use_item_on_block(&self, h: mod_api::HostSide, e: &mut mod_api::UseItemOnBlockEvent<'_>) -> mod_api::Flow { bloques::al_usar(h, e) }
+    fn living_entity_use_item_finish(&self, h: mod_api::HostSide, e: &mut mod_api::LivingEntityUseItemFinishEvent<'_>) { bloques::al_terminar(h, e); }
+    fn consume_effect(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::ConsumeEffectEvent<'_>) { bloques::al_comer(h, e); }
+
+    // Lo que un mod escucha o cambia en cualquier parte del juego: src/toques.rs.
+    fn right_click_block(&self, h: mod_api::HostSide, e: &mut mod_api::RightClickBlockEvent<'_>) -> mod_api::Flow { toques::clic_en_bloque(h, e) }
+    fn entity_interact(&self, h: mod_api::HostSide, e: &mut mod_api::EntityInteractEvent<'_>) -> Option<mod_api::InteractionResult> {
+        if e.dimension == "minecraft:overworld" { toques::clic_en_criatura(h, 0, e.hand, e.entity, e.stack) } else { None }
+    }
+    fn right_click_item(&self, h: mod_api::HostSide, e: &mut mod_api::RightClickItemEvent<'_>) -> mod_api::Flow { toques::clic_con_objeto(h, e) }
+    fn break_block(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::BreakBlockEvent<'_>) -> mod_api::Flow { toques::antes_de_romper(h, e) }
+    fn player_destroyed_block(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::PlayerDestroyedBlockEvent) { toques::roto(h, e); }
+    fn left_click_block(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::LeftClickBlockEvent) -> mod_api::Flow { toques::golpe_a_bloque(h, e) }
+    fn attack_entity(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::AttackEntityEvent<'_>) -> mod_api::Flow { toques::golpe_a_criatura(h, e) }
+    fn player_logged_in(&self, _: &mut dyn mod_api::ServerHost, e: &mut mod_api::PlayerLoggedInEvent<'_>) { toques::entra(e.player); }
+    fn player_logged_out(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::PlayerLoggedOutEvent<'_>) { toques::sale(h, e.player); }
+    fn block_step_on(&self, e: &mut mod_api::BlockStepOnEvent<'_>) { toques::pisar(e); }
+    fn dispenser_acts(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::DispenserActsEvent<'_>) -> Option<mod_api::Dispensed> { toques::dispensador(h, e) }
+    fn loot_drops(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::LootDropsEvent<'_>) { toques::botin(h, e); }
+    fn hears_projectile_impacts(&self, _: &dyn mod_api::Host, e: &mut mod_api::HearsProjectileImpactsEvent) { toques::escuchar_proyectiles(e); }
+    fn projectile_impact(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::ProjectileImpactEvent<'_>) -> mod_api::Flow { toques::impacto(h, e); mod_api::Flow::Continue }
+    fn should_apply_effect_tick_this_tick(&self, h: &dyn mod_api::Host, e: &mut mod_api::ShouldApplyEffectTickThisTickEvent) { toques::efecto_toca(h, e); }
+    fn apply_effect_tick(&self, h: &dyn mod_api::Host, e: &mut mod_api::ApplyEffectTickEvent<'_>) { toques::efecto_tic(h, e); }
+    fn can_eat_with_player(&self, h: &dyn mod_api::Host, e: &mut mod_api::CanEatWithPlayerEvent<'_>) -> Option<bool> { toques::puede_comer(h, e) }
+    fn item_tooltip(&self, h: &dyn mod_api::ClientHost, e: &mut mod_api::ItemTooltipEvent<'_>) { toques::retocar_globo(h, e); }
+
+    fn player_container_close(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::PlayerContainerCloseEvent<'_>) { bloques::al_cerrar(h, e); }
+
+    fn loot_table_load(&self, _: &dyn mod_api::DataLoadContext, e: &mut mod_api::LootTableLoadEvent<'_>) {
+        datos::tabla_de_botin(e);
+    }
+
     /// Pide los avisos. Quien responde es src/mixins/turno.rs.
-    fn entity_tick_listened(&self, _: &mut dyn mod_api::ServerHost, e: &mut mod_api::EntityTickListenedEvent) {
+    fn entity_tick_listened(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::EntityTickListenedEvent) {
         e.listened |= capa::encendido();
+        toques::aprender_nombres(&*h);
     }
 }

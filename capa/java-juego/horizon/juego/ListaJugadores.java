@@ -3,6 +3,7 @@ package horizon.juego;
 import net.minecraft.core.Holder;
 import net.minecraft.core.LayeredRegistryAccess;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundLevelEventPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.ResourceKey;
@@ -29,8 +30,17 @@ public final class ListaJugadores extends PlayerList {
 
     /** Es el último paso de todo sonido, así que ya trae lo que le hayan cambiado los mods. */
     @Override public void broadcast(Player menos, double x, double y, double z, double radio, ResourceKey<Level> mundo, Packet<?> p) {
+        if (!((ChunksPropios) Bloques.nivel.getChunkSource()).esMiHilo()) return; // el cliente solo está adivinando
+        if (Bloques.activo() || Testigo.puro) { mandar(p, menos); return; }
         if (p instanceof ClientboundSoundPacket s) anotar(s.getSound(), s.getSource(), x, y, z, s.getVolume(), s.getPitch());
         else if (p instanceof ClientboundSoundEntityPacket s) anotar(s.getSound(), s.getSource(), x, y, z, s.getVolume(), s.getPitch());
+    }
+
+    /** Mientras corre un bloque, lo que oyen y ven los jugadores va directo al mundo de Rust. */
+    private static void mandar(Packet<?> p, Player menos) {
+        if (Bloques.callado) return;
+        if (p instanceof ClientboundSoundPacket s) Testigo.sonar(s.getSound().value().location().toString(), s.getSource().ordinal(), s.getX(), s.getY(), s.getZ(), s.getVolume(), s.getPitch());
+        else if (p instanceof ClientboundLevelEventPacket e) Testigo.evento(e.getType(), e.getPos(), e.getData(), menos != null);
     }
 
     private void anotar(Holder<SoundEvent> s, SoundSource categoria, double x, double y, double z, double volumen, double tono) {

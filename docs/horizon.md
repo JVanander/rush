@@ -57,6 +57,20 @@ Horizon tiene sus propios Mixins, [escritos en Rust](https://github.com/horizon-
 
 La [fase 10](../fase-10/README.md) usó ese mismo camino para pasarle a Java el jugador y los golpes, y devolverle a Horizon los sonidos. No hizo falta cambiar ninguna otra función del juego.
 
+La [fase 11](../fase-11/README.md) usó sobre todo la puerta normal para mods: Horizon deja que un mod nativo declare bloques, objetos, recetas y pantallas, y que conteste cuando alguien los usa. Solo hizo falta meterse en una función más, la que decide a qué casilla va un objeto con Shift y clic.
+
+**Un cuidado que nos costó un error:** Horizon numera los bloques casi igual que Minecraft, pero no del todo. De los 40 420 estados que hay con Farmer's Delight puesto, 2580 tienen otro número. Todo lo que cruza de Java a Rust con un número de bloque tiene que traducirse, hasta el aviso de "se rompió este bloque". Uno se nos pasó, y los cultivos sonaban a cadena.
+
+La [fase 12](../fase-12/README.md) hizo muchas preguntas más, con 36 mods a la vez, y encontró cosas que la versión de Horizon que usamos (`0342a42`) todavía no hace como Minecraft:
+
+| En Minecraft | En esa versión de Horizon | Qué hacemos |
+|---|---|---|
+| Una función que corre sola puede preguntar qué lleva puesto el jugador, si va montado o si cae | No tiene esos datos y contesta que no | Cambiamos la pregunta por otra parecida que sí contesta, cuando la hay |
+| Un encantamiento puede actuar en cada tick | Lee el archivo, pero no lo ejecuta | Nada: por eso falta el doble salto de Bound |
+| Las recetas aceptan `stick` sin decir `minecraft:` | No encuentra el objeto | Completamos el nombre |
+| Un mod puede traer variantes de un archivo para cada versión | Las ignora | Elegimos la que toca |
+| Un comando puede ser muy largo | Lo rechaza si pasa de 128 palabras | Lo partimos |
+
 ## Ya existe un puente de Java
 
 [horizon-java-bridge](https://github.com/iaxivers/horizon-java-bridge) mete Java dentro de Horizon y corre mods de Fabric sin modificarlos. Es la misma idea que la nuestra, con mucho más camino hecho.
@@ -85,10 +99,11 @@ Eso funciona muy bien para mods que **agregan** cosas. El caso difícil son los 
 
 | Un mod que… | horizon-java-bridge | rush |
 |---|---|---|
-| Agrega bloques, ítems, criaturas o pantallas | ✅ Sí | ❌ No lo intentamos |
-| Cambia una acción que ese puente desvía a Java (romper un bloque, usar un ítem…) | ✅ Sí, preparadas una por una | ❌ No lo intentamos |
+| Agrega bloques, ítems o pantallas | ✅ Sí | 🟡 Sí, con [36 mods de un modpack](../fase-12/README.md), incluido lo que dibujan con código |
+| Agrega criaturas o dimensiones | ✅ Sí | ❌ No |
+| Cambia una acción que ese puente desvía a Java (romper un bloque, usar un ítem…) | ✅ Sí, preparadas una por una | 🟡 Usar, romper y golpear, [para cualquier mod](../fase-12/README.md#2-avisarle-a-cada-mod) |
 | Cambia cómo se actualiza una criatura normal, como el mod que quita vida | ❌ No: sus copias de las criaturas de Horizon no se actualizan en Java | 🟡 Sí, en nuestras pruebas pequeñas |
-| Se puede usar hoy para jugar | 🟡 Beta | ❌ No |
+| Se puede usar hoy para jugar | 🟡 Beta | ❌ Solo para probar |
 
 Su documentación lo dice así: *"A mod's Mixin into it does nothing unless Horizon fires it"* (un Mixin a código que ejecuta Rust no hace nada, salvo que Horizon lo dispare o desvíe esa acción).
 
@@ -107,6 +122,8 @@ También existe [Decaf](https://github.com/Solenopsisbot/decaf), que intenta cor
 - Su licencia ahora es LGPL-3.0. Aquí no hay código suyo, y así debe seguir para que este repositorio siga siendo MIT.
 
 ## Qué proponemos
+
+> **Actualización:** en la [fase 11](../fase-11/README.md) hicimos parte de lo que aquí decíamos que no íbamos a hacer: bloques, objetos y pantallas de un mod. El puente que existe está hecho para Horizon 26.3 y su último cambio es de noviembre, así que no podíamos apoyarnos en él para la 26.4.1. Y sin un mod que se pueda ver y usar, era difícil saber si íbamos bien.
 
 **No repetir lo que ya hizo horizon-java-bridge.** Rehacer pantallas, multijugador y generación del mundo sería perder meses en algo que ya existe.
 

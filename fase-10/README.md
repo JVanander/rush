@@ -10,6 +10,8 @@
 
 **Todavía no es algo para jugar.** Solo hay vacas, y el mod lo escribimos nosotros para probar.
 
+> **Después de esta fase:** corrimos un mod que la gente usa, Farmer's Delight. Está en la [fase 11](../fase-11/README.md). De la [lista de lo que falta](#lo-que-todavía-no-cubre), eso resolvió que Java pueda cambiar los bloques y el inventario del jugador, pero solo desde los bloques y objetos de un mod.
+
 Si es lo primero que lees del proyecto, empieza por [Cómo funciona](../docs/como-funciona.md). Las palabras técnicas están en el [glosario](../docs/glosario.md).
 
 ## Qué viaja ahora entre Horizon y Java

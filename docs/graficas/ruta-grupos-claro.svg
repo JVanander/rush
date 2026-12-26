@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 346" width="720" height="346" role="img" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+<title>Con cada grupo de piezas, más mods del modpack las tienen todas</title>
+<rect width="720" height="346" rx="8" fill="#ffffff"/>
+<text x="24.0" y="34.0" fill="#191919" font-size="16" text-anchor="start" font-weight="600">Con cada grupo de piezas, más mods del modpack las tienen todas</text>
+<text x="24.0" y="56.0" fill="#666666" font-size="13" text-anchor="start" font-weight="400">De los 135 mods de Sensible MC, cuántos encuentran hecha cada pieza que piden. No dice cuántos funcionan.</text>
+<text x="188.0" y="100.0" fill="#191919" font-size="13" text-anchor="end" font-weight="400">Hoy</text>
+<path d="M200 84h201.3a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-201.3z" fill="#257de0"/>
+<text x="413.3" y="100.0" fill="#191919" font-size="13" text-anchor="start" font-weight="600">66</text>
+<text x="188.0" y="136.0" fill="#191919" font-size="13" text-anchor="end" font-weight="400">+ mensajes y comandos</text>
+<path d="M200 120h272.9a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-272.9z" fill="#a3a3a3"/>
+<text x="484.9" y="136.0" fill="#191919" font-size="13" text-anchor="start" font-weight="600">89</text>
+<text x="188.0" y="172.0" fill="#191919" font-size="13" text-anchor="end" font-weight="400">+ avisos y teclas</text>
+<path d="M200 156h316.4a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-316.4z" fill="#a3a3a3"/>
+<text x="528.4" y="172.0" fill="#191919" font-size="13" text-anchor="start" font-weight="600">103</text>
+<text x="188.0" y="208.0" fill="#191919" font-size="13" text-anchor="end" font-weight="400">+ datos, barcos y ropa</text>
+<path d="M200 192h353.8a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-353.8z" fill="#a3a3a3"/>
+<text x="565.8" y="208.0" fill="#191919" font-size="13" text-anchor="start" font-weight="600">115</text>
+<text x="188.0" y="244.0" fill="#191919" font-size="13" text-anchor="end" font-weight="400">+ colores y edificios</text>
+<path d="M200 228h378.7a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-378.7z" fill="#a3a3a3"/>
+<text x="590.7" y="244.0" fill="#191919" font-size="13" text-anchor="start" font-weight="600">123</text>
+<text x="188.0" y="280.0" fill="#191919" font-size="13" text-anchor="end" font-weight="400">+ criaturas</text>
+<path d="M200 264h391.1a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-391.1z" fill="#a3a3a3"/>
+<text x="603.1" y="280.0" fill="#191919" font-size="13" text-anchor="start" font-weight="600">127</text>
+<text x="188.0" y="316.0" fill="#191919" font-size="13" text-anchor="end" font-weight="400">+ lo demás</text>
+<path d="M200 300h416.0a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-416.0z" fill="#a3a3a3"/>
+<text x="628.0" y="316.0" fill="#191919" font-size="13" text-anchor="start" font-weight="600">135</text>
+<line x1="200" x2="200" y1="76" y2="330" stroke="#c2c2c2"/>
+</svg>

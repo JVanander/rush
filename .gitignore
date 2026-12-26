@@ -11,9 +11,11 @@ build/
 *.hnmod
 *.zip
 /local/
+/mis-mods/
 
 # Registros que escribe Minecraft al correr las pruebas
 logs/
+fabricloader.log
 
 # Editor y sistema
 .idea/

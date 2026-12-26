@@ -2,11 +2,15 @@
 
 **Un experimento para que los mods de Java de Minecraft funcionen en un Minecraft escrito en Rust.**
 
-> **Estado:** investigación. Un mod de prueba ya cambia cómo se comporta y cómo suena una vaca dentro del Horizon verdadero, sin modificar Horizon. Pero **todavía no puedes jugar con mods usando esto**: solo funciona con vacas. Es un proyecto independiente, no oficial de Horizon ni de Mojang.
+> **Estado:** investigación, con mods de verdad. [33 mods de Fabric](fase-12/README.md) ya funcionan juntos en Horizon, tal como se descargan. La meta es un [modpack completo](docs/ruta.md) que cualquiera pueda probar. Pero **hoy es una prueba, no algo para tu mundo de siempre**, y hay que compilarlo. Es un proyecto independiente, no oficial de Horizon ni de Mojang.
 
-![Una vaca de Horizon frente a un jugador que lleva una amapola. El subtítulo del juego dice "Goat bleats"](fase-10/vaca.jpg)
+![Una cocina de ladrillo en Horizon, con alacenas de cerezo, dos estufas encendidas, una olla, pollo asado, pasteles y cajas de verduras](fase-11/cocina.jpg)
 
-*Esto es Horizon, y la vaca la mueve Java. Un mod de prueba hace que siga las amapolas y bale como una cabra, cosas que en Minecraft no pasan. El subtítulo dice "una cabra bala".*
+*Esto es Horizon, un Minecraft escrito en Rust. Las alacenas, las estufas, la olla, la comida, las cajas y la alfombra son de Farmer's Delight, un mod escrito en Java.*
+
+![Una sala en Horizon con campanas de viento, macetas colgantes, persianas, velas y libros](fase-12/sala.jpg)
+
+*Y aquí hay cosas de cinco mods distintos a la vez.*
 
 **En esta página:** [el problema](#el-problema) · [la idea](#la-idea) · [qué está probado](#qué-está-probado) · [qué falta](#qué-falta) · [pruébalo](#pruébalo) · [preguntas](#preguntas-frecuentes) · [carpetas](#qué-hay-en-cada-carpeta)
 
@@ -182,7 +186,11 @@ Los movimientos siguen siendo idénticos a los de Minecraft puro. Además, Java 
 
 ### ✅ Fase 10: ¿la vaca puede saber que estás ahí?
 
-**Sí.** Te sigue si llevas trigo, huye si la golpeas y se oyen sus sonidos. Es lo que se ve en la foto de arriba, con un mod que cambia lo que la atrae y cómo suena:
+**Sí.** Te sigue si llevas trigo, huye si la golpeas y se oyen sus sonidos. Un mod de prueba cambia lo que la atrae y cómo suena:
+
+![Una vaca de Horizon frente a un jugador que lleva una amapola. El subtítulo del juego dice "Goat bleats"](fase-10/vaca.jpg)
+
+*Con el mod, sigue las amapolas y bala como una cabra. El subtítulo dice "una cabra bala".*
 
 ```mermaid
 flowchart LR
@@ -194,17 +202,58 @@ Java ve un jugador de Minecraft de verdad, que Horizon maneja como a un títere.
 
 → [Detalles de la fase 10](fase-10/README.md)
 
+### ✅ Fase 11: ¿funciona un mod que la gente usa?
+
+**Sí, uno: Farmer's Delight, tal como se descarga.** Se ven y suenan sus 135 bloques, crecen sus plantas, se corta en la tabla y se cocina en la sartén y en la olla, con su pantalla original:
+
+![La pantalla de la olla de Farmer's Delight en Horizon: carne, zanahoria y papa, con el fuego encendido](fase-11/olla.jpg)
+
+A Horizon le explicamos antes de jugar qué cosas trae el mod. Lo que *hacen* esas cosas lo sigue decidiendo el código original, en Java:
+
+```mermaid
+flowchart LR
+  M["El mod,<br/>tal como se descarga"] -- "qué bloques, objetos<br/>y recetas trae" --> H["Horizon"]
+  H -- "tocaron la olla:<br/>¿qué pasa?" --> J["El código del mod,<br/>en Java"]
+  J -- "cambia esto,<br/>suena esto" --> H
+```
+
+Lo que el mod dibuja con código también es suyo: Java anota el pedido y Horizon lo pinta.
+
+Grabamos lo que hizo el mod en dos partidas y se lo preguntamos a un Minecraft puro: casi 2 millones de cosas comparadas, y ninguna distinta. Después lo jugó una persona, y encontró fallas que las pruebas no veían. [Ya están corregidas](fase-11/README.md#lo-que-encontró-la-primera-persona-que-lo-jugó).
+
+→ [Detalles de la fase 11](fase-11/README.md)
+
+### ✅ Fase 12: ¿y muchos mods a la vez?
+
+**Sí: 33 de los 36 que probamos.** Son los dos primeros grupos de Sensible MC, un modpack de Fabric con 135 mods. Hay muebles, campanas, cientos de piedras, una mesa de crafteo que muestra lo que tiene encima, y muchos cambios pequeños:
+
+![Una mesa de crafteo en Horizon con un pico a medio armar encima](fase-12/mesa.jpg)
+
+Lo hecho para el primer mod sirvió para los demás. Farmer's Delight tomó una fase entera, y los otros 35 entraron en esta.
+
+Lo nuevo fue **avisarles**. Muchos mods no agregan nada: esperan a que alguien haga clic o rompa algo. Ahora, antes de actuar, Horizon les da la palabra a todos:
+
+```mermaid
+flowchart LR
+  C["Haces clic<br/>en un bloque"] --> M["Hablan los mods,<br/>en Java"]
+  M -- "«yo me encargo»" --> J["Pasa lo que<br/>dice el mod"]
+  M -- "nadie dijo nada" --> H["Sigue Horizon,<br/>en Rust"]
+```
+
+Los tres que faltan cargan, pero esperan [piezas que todavía no construimos](fase-12/README.md#los-tres-que-esperan).
+
+→ [Detalles de la fase 12](fase-12/README.md)
+
 ## Qué falta
 
 | Falta | Por qué importa |
 |---|---|
-| **Compartir los demás objetos** (mapas, listas que crecen) | Unos 9 de cada 10 mods que cambian la lógica del juego necesitan algún objeto. Solo están resueltos los inventarios |
-| **Que Java pueda cambiar al jugador** | Las vacas ya lo ven, lo siguen y le huyen. Falta que un mod pueda quitarle vida o darle un ítem, y probarlo con varios jugadores |
-| **Responder las demás preguntas** | Rust ya contesta por bloques y criaturas cercanas. Faltan la luz, el clima y muchas otras |
-| **Más que vacas en Horizon** | Las 92 especies ya funcionan en nuestro programa de prueba. Falta conectarlas al juego, empezando por las que use un mod real |
-| **Instalarlo con un clic** | Ya es un mod nativo, pero hoy se compila con un script y encuentra Java con ajustes escritos a mano |
-| **Correr un mod real completo** | Los mods que ejecutamos hasta ahora los escribimos nosotros para probar |
-| **Pantallas y gráficos** | Todavía no se ha empezado |
+| **El resto del modpack** | Van 36 de 135 mods. Los que siguen piden mensajes, comandos y teclas propias. [El plan, grupo por grupo](docs/ruta.md) |
+| **Mods que agregan criaturas** | No está hecho. De las que ya existen, Horizon solo le presta a Java las vacas, aunque las 92 especies funcionan en nuestro programa de prueba |
+| **Mods que cambian lo de siempre** | Un mod que modifique, por ejemplo, el horno de Minecraft todavía no se nota: fuera de las vacas y de los clics, Java solo decide sobre lo que el mod agrega |
+| **Instalarlo con un clic** | Ya es un mod nativo, pero hoy se compila con un script, y hay que repetirlo para agregar un mod |
+| **Varios jugadores** | El código los tiene en cuenta en algunas partes, pero nunca lo hemos probado |
+| **Terminar Farmer's Delight** | Faltan el libro de recetas y otros detalles. [La lista completa](fase-11/README.md#lo-que-todavía-no-cubre) |
 
 Los mods de rendimiento, como Sodium o Lithium, quedan fuera a propósito: reemplazan el motor del juego, y Horizon ya tiene el suyo.
 
@@ -227,13 +276,15 @@ El script usa tu copia de Minecraft y no la modifica. La busca en la carpeta de 
 
 ¿No tienes Minecraft instalado? La [fase 1](fase-1/README.md#cómo-compilarlo-y-correrlo) no lo necesita.
 
+**¿Quieres ver los mods en Horizon?** Toma más tiempo, porque la primera vez hay que compilar Horizon entero. Los pasos están en la [fase 11](fase-11/README.md#cómo-correrlo) para Farmer's Delight, y en la [fase 12](fase-12/README.md#cómo-correrlo) para varios mods.
+
 ## Preguntas frecuentes
 
 **¿Puedo usar esto para jugar?**
-No todavía. Es una prueba de que la idea funciona, no un producto.
+Puedes abrirlo y probar los mods de la [lista](fase-12/README.md#qué-mods-hay). No lo uses en un mundo que te importe: es una prueba de que la idea funciona, no un producto.
 
 **¿No existe ya algo así?**
-Sí: [horizon-java-bridge](https://github.com/iaxivers/horizon-java-bridge) está mucho más avanzado y corre mods de Fabric en Horizon, en beta. Sirve sobre todo para mods que agregan cosas. rush investiga lo que le falta: los mods que cambian el comportamiento de lo que ya existe, como el tick de una criatura. [Aquí los comparamos](docs/horizon.md#ya-existe-un-puente-de-java).
+Sí: [horizon-java-bridge](https://github.com/iaxivers/horizon-java-bridge) está mucho más avanzado y corre mods de Fabric en Horizon, en beta. Sirve sobre todo para mods que agregan cosas. rush empezó por lo que le falta, que es cambiar el comportamiento de lo que ya existe, como el tick de una criatura, y comprueba cada resultado contra Minecraft puro. [Aquí los comparamos](docs/horizon.md#ya-existe-un-puente-de-java).
 
 **¿Por qué no traducir los mods a Rust?**
 Se puede, y hay [un plan para eso](docs/planes/03-portador-universal.md). Pero hay que traducir cada mod por separado y volver a hacerlo cuando cambia. Aquí probamos si se pueden usar tal como vienen.
@@ -254,6 +305,7 @@ No. Todo se genera en tu computadora con tu copia, y nada de eso se sube aquí.
 | [`docs/como-funciona.md`](docs/como-funciona.md) | La explicación paso a paso. **Empieza aquí** si quieres entender la idea |
 | [`docs/glosario.md`](docs/glosario.md) | Qué significa cada palabra técnica |
 | [`docs/horizon.md`](docs/horizon.md) | Si nuestro diseño encaja en Horizon, y el otro puente que ya existe |
+| [`docs/ruta.md`](docs/ruta.md) | El modpack al que queremos llegar, y en qué orden |
 | [`docs/planes/`](docs/planes/README.md) | Los tres planes de los que nació el proyecto, y qué ha cambiado desde entonces |
 | [`docs/graficas/`](docs/graficas/) | Las gráficas y el script que las dibuja |
 | [`fase-1/`](fase-1/README.md) | El horno de imitación y las mediciones |
@@ -266,8 +318,10 @@ No. Todo se genera en tu computadora con tu copia, y nada de eso se sube aquí.
 | [`fase-8/`](fase-8/README.md) | Una vaca del Horizon verdadero, movida por Java |
 | [`fase-9/`](fase-9/README.md) | Lo mismo como mod nativo, en el Horizon oficial |
 | [`fase-10/`](fase-10/README.md) | La vaca ve al jugador, siente los golpes y suena |
-| [`mod/`](mod/) | El mod nativo para Horizon, que crece desde la fase 9. **Lo más avanzado del proyecto** |
-| [`capa/`](capa/) | El código de Java que comparten las fases 2 y 4 a 10 |
+| [`fase-11/`](fase-11/README.md) | Farmer's Delight en Horizon: las herramientas que lo preparan y sus pruebas |
+| [`fase-12/`](fase-12/README.md) | 36 mods de un modpack, juntos: qué hace cada uno y sus pruebas |
+| [`mod/`](mod/README.md) | El mod nativo para Horizon, que crece desde la fase 9. **Lo más avanzado del proyecto** |
+| [`capa/`](capa/README.md) | El código de Java que comparten las fases 2 y 4 a 12 |
 
 Dentro de cada fase, `rust-host/` es el lado de Rust y `java/` el lado de Java. La fase 3 solo tiene Java y un script de Python.
 

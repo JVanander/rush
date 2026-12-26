@@ -3,7 +3,19 @@
 # Antes hay que haber corrido fase-8/build.sh: de ahí salen los datos del juego y
 # horizon-ctl, el programa que lo maneja en las pruebas.
 # La primera vez descarga unos 350 MB de Horizon, más su compilador de Rust.
+#
+#   bash build.sh                                  la vaca, y los mods de prueba
+#   bash build.sh fabric-api.jar mod.jar [otros]   además, esos mods de Fabric con todo lo que agregan
+#
+# Los jars se usan tal como se descargan, y Fabric API puede ir en cualquier lugar de la lista. Si un mod
+# pide otro, van los dos. Cuando dos mods traen el mismo archivo, gana el que va después.
 set -euo pipefail
+API=""; MODS=()
+for j in "$@"; do
+  j=$(realpath "$j")
+  if [ "$(unzip -p "$j" fabric.mod.json | python3 -I -c 'import json,sys; print(json.loads(sys.stdin.read(), strict=False)["id"])')" = fabric-api ]; then API=$j; else MODS+=("$j"); fi
+done
+[ ${#MODS[@]} -eq 0 ] || [ -n "$API" ] || { echo "Falta el jar de Fabric API"; exit 1; }
 cd "$(dirname "$0")"
 : "${MINECRAFT_DIR:=$PWD/../local/minecraft}"; : "${MC_VERSION:=26.4.1}"
 export MINECRAFT_DIR MC_VERSION
@@ -14,7 +26,7 @@ HORIZON=$(sed -n 's/^horizon = "\(.*\)"/\1/p' rush/horizon-mod.toml)
 NIGHTLY=nightly-2026-12-25-${HORIZON:0:7}
 [ -f "$DATOS/horizon-prepare.json" ] || { echo "Primero corre fase-8/build.sh"; exit 1; }
 
-echo "==> 1/4 El lanzador de Horizon"
+echo "==> 1/5 El lanzador de Horizon"
 if [ ! -x "$D/lanzador/horizon-launcher" ]; then
   mkdir -p "$D/descarga" "$D/lanzador"
   for f in horizon-launcher-linux-x86_64.tar.gz SHA256SUMS; do
@@ -31,7 +43,7 @@ for v in "$NIGHTLY" native-rush; do
 done
 printf '{"base": "%s", "horizon": "%s", "target": "client"}\n' "$NIGHTLY" "$HORIZON" > "$V/native-rush/native-mods.json"
 
-echo "==> 2/4 El lado de Java (el de la fase 7, para la $MC_VERSION)"
+echo "==> 2/5 El lado de Java (el de la fase 7, para la $MC_VERSION)"
 bash ../fase-7/build.sh > /dev/null
 (
   source ../fase-2/rutas.sh
@@ -40,16 +52,40 @@ bash ../fase-7/build.sh > /dev/null
   cp mod-campo/campo.mixins.json build/clases/
   jar --create --file build/mod-campo.jar -C build/clases .
 )
+bash java.sh > /dev/null
 
-echo "==> 3/4 Reunir el mod"
+echo "==> 3/5 Lo que agregan los mods de Fabric"
+rm -rf build/paquete; rm -f build/mods.txt
+if [ ${#MODS[@]} -gt 0 ]; then
+  F=$PWD/../fase-11; mkdir -p build/fabric
+  # A la vez: ninguno necesita al otro.
+  SALIDA=$PWD/build/fabric/contenido.json bash "$F/extraer.sh" "$API" "${MODS[@]}" > build/fabric/extraer.txt 2>&1 & EXTRAER=$!
+  bash "$F/convertir/menus.sh" build/fabric/menus.json "$API" "${MODS[@]}" > build/fabric/menus.txt 2>&1 || { tail -20 build/fabric/menus.txt; exit 1; }
+  wait $EXTRAER || { tail -20 build/fabric/extraer.txt; exit 1; }
+  python3 "$F/convertir/convertir.py" build/fabric/contenido.json "$DATOS" build/paquete "${MODS[@]}" --menus build/fabric/menus.json --lanzables build/fabric/lanzables.json
+  PAQUETE=$PWD/build/paquete SALIDA=$PWD/build/fabric bash "$F/datos/preparar.sh" "$API" "${MODS[@]}"
+  printf '%s\n' "${MODS[@]}" "$API" > build/mods.txt # run.sh los carga desde aquí
+fi
+
+echo "==> 4/5 Reunir el mod"
 rm -rf build/rush; mkdir -p build
 cp -r rush build/rush
-cp ../fase-7/rust-host/src/criaturas.rs ../fase-2/rust-host/src/jvm.rs ../fase-6/rust-host/src/zonas.rs build/rush/src/
+cp ../fase-7/rust-host/src/criaturas.rs ../fase-2/rust-host/src/jvm.rs ../fase-6/rust-host/src/zonas.rs ../fase-11/datos/nativo/datos.rs build/rush/src/
+if [ -d build/paquete ]; then
+  cp -r build/paquete/{assets,data} build/rush/
+  cp build/fabric/nativo.rs build/rush/src/
+  # Horizon solo compila archivos .rs: las listas van dentro de uno.
+  { echo -n 'r##"'; python3 -I ../fase-11/convertir/lista.py build/fabric/contenido.json build/fabric/lanzables.json; echo '"##'; } > build/rush/src/contenido.rs
+  { echo -n 'r##"'; cat build/fabric/menus.json; echo '"##'; } > build/rush/src/menus.rs
+  python3 -I unir.py build/paquete/horizon-mod.toml build/rush/horizon-mod.toml
+else
+  echo '"{}"' > build/rush/src/nativo.rs; echo '""' > build/rush/src/contenido.rs; echo '"[]"' > build/rush/src/menus.rs
+fi
 [ -f rush/Cargo.lock ] || { bash lanzador.sh native-lock "$PWD/build/rush"; cp build/rush/Cargo.lock rush/; }
 
-echo "==> 4/4 Compilar el mod con el lanzador"
+echo "==> 5/5 Compilar el mod con el lanzador"
 bash lanzador.sh native-build "$PWD/build/rush" --version native-rush --profile optimized --trust-native-code 2>&1 | tee build/compilar.txt
 JUEGO=$(sed -n 's/^\(native-[^ ]*\) built.*/\1/p' build/compilar.txt)
 [ -n "$JUEGO" ] || { echo "No se pudo compilar; mira $D/casa/native/build.log"; exit 1; }
 ln -sfn "$V/$JUEGO" build/juego
-echo; echo "Listo. Ahora corre:  bash run.sh --jugador"
+echo; echo "Listo. Para jugar:  bash jugar.sh      Para repetir la prueba de la vaca:  bash run.sh --jugador"

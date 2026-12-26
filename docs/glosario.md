@@ -23,10 +23,15 @@ Las palabras técnicas que aparecen en este repositorio, explicadas para alguien
 |---|---|
 | **Fabric, Forge, NeoForge** | Los *cargadores*: programas que meten los mods en Minecraft. Un mod se hace para uno en particular |
 | **Fabric API** | Una librería que usan casi todos los mods de Fabric |
+| **Registrar** | Lo que hace un mod al arrancar para avisarle al juego que existe un bloque, un objeto o una receta nueva |
+| **Botín** | Lo que suelta un bloque al romperlo o una criatura al morir. Se describe en archivos, no en código |
+| **Etiqueta** | Una lista con nombre, como "todos los cuchillos". Las recetas las usan para aceptar cosas de varios mods |
 | **Mixin** | La herramienta con la que un mod cambia el código de Minecraft sin reemplazar el archivo completo. También se llama así a cada cambio |
 | **`@Inject`, `@Redirect`** | Tipos de cambio que ofrece Mixin: agregar código en un punto, o sustituir una llamada por otra |
 | **`@Shadow`** | La forma en que un Mixin dice "este dato ya existe en Minecraft, déjame usarlo" |
 | **`@Unique`** | Un dato nuevo que agrega el mod y que Minecraft no tenía |
+| **Paquete de datos** | Un mod sin código: solo archivos con recetas, funciones o encantamientos |
+| **Función** | En un paquete de datos, una lista de comandos que corren juntos |
 | **Jar** | El archivo donde viene un programa de Java. Minecraft y cada mod son archivos `.jar` |
 
 ## De programación
@@ -60,6 +65,7 @@ Las palabras técnicas que aparecen en este repositorio, explicadas para alguien
 | **Borrador** | Un espacio de memoria que no es de nadie, donde escriben los constructores para no pisar datos reales |
 | **En lote** | Hacer una sola llamada para muchos objetos, en vez de una por objeto |
 | **Pila** | Un montón de ítems iguales que ocupa un espacio del inventario. En el código es un `ItemStack` |
+| **Pieza** | Algo que un mod puede necesitar de la capa, como abrir una pantalla o mandar un mensaje. Se construye una vez y les sirve a todos |
 | **Casilla** | El lugar de la memoria de Rust que corresponde a un espacio del inventario |
 | **Ficha** | Un número que representa los detalles de un ítem, como el nombre de una espada. Los detalles los guarda Java. Rust puede mover la ficha sin entenderlos, o pedir que se los traduzcan |
 | **Versión** | Un contador que sube cuando Rust cambia una casilla. Sirve para saber que una referencia vieja ya no vale |
@@ -72,7 +78,13 @@ Las palabras técnicas que aparecen en este repositorio, explicadas para alguien
 | **Anotar** | Guardar un cambio que pidió Java para aplicarlo al terminar el tick. Mientras tanto, Rust ya contesta como si estuviera hecho |
 | **Mod nativo** | Un mod de Horizon escrito en Rust. Puede meterse en funciones del juego, y se compila para una versión exacta |
 | **Enlace** | La parte de nuestro mod nativo que conoce los tipos internos de Horizon y los traduce a datos sencillos |
-| **Aviso** | Lo que hace Horizon justo antes de mover una criatura, para que un mod pueda hacerlo en su lugar |
+| **Aviso** | Lo que hace Horizon justo antes de que pase algo, como mover una criatura o romper un bloque, para que un mod pueda opinar o hacerlo en su lugar. Fabric API tiene su propia lista de avisos para los mods |
 | **Títere** | El jugador que creamos en Java. Es un jugador de Minecraft auténtico, pero Horizon decide todo lo que hace |
+| **Huésped** | Una copia de una criatura de Horizon que Java recibe por un momento, para que un mod la toque. Al terminar, solo vuelve lo que cambió |
+| **Lápiz falso** | Lo que le damos al código de un mod cuando quiere dibujar. No pinta: anota el pedido, y lo pinta Horizon |
 | **Árbitro** | Un Minecraft sin nada nuestro que repite una prueba y compara cada número |
+| **Extraer** | Arrancar un mod en Java y anotar todo lo que registró |
+| **Convertir** | Escribir esa lista de la forma en que Horizon la entiende |
+| **Entrada** | Cada vez que Horizon le pregunta a Java qué hace un bloque o un objeto de un mod |
+| **Guion** | La grabación de una prueba, con todo lo que Java recibió. Es lo que repite el árbitro |
 | **Semilla** | El número con el que empieza una prueba al azar. Con la misma semilla se repite igual |

@@ -1,0 +1,83 @@
+package horizon.juego;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+
+/**
+ * Lo que el cliente adivina antes de que conteste el servidor.
+ *
+ * En Minecraft, un clic corre dos veces: primero en el cliente, con su copia del mundo,
+ * y después en el servidor, que es el que vale. El cliente necesita saber si el bloque
+ * aceptó el clic, porque si no lo aceptó prueba con la otra mano. Sin esto, poner algo
+ * en una tabla de cortar lo pone con una mano y lo quita con la otra.
+ *
+ * Aquí corre ese primer paso: el mismo código del mod, en un mundo aparte que solo tiene
+ * el bloque tocado y sus vecinos. Lo que cambie en él no llega a ningún lado.
+ */
+public final class Prediccion {
+    private Prediccion() { }
+
+    static NivelCliente nivel; // también lo usa Vista
+    private static JugadorCliente jugador;
+    static Entidades datos;
+    /** Un jugador cualquiera del lado del cliente. */
+    static JugadorCliente alguien() { deMentira(); return jugador; }
+
+    /** Lo arma el hilo del servidor, antes de que alguien pueda hacer clic. */
+    public static synchronized void preparar() {
+        Vista.olvidar();
+        deMentira();
+    }
+
+    /** El mundo del cliente, cuando todavía nadie entró a uno. */
+    static synchronized NivelCliente deMentira() {
+        if (nivel == null) {
+            nivel = NivelCliente.crear(Bloques.nivel.getServer());
+            jugador = nivel.jugador();
+            datos = new Entidades(nivel);
+        }
+        return nivel;
+    }
+
+    /**
+     * Qué contestaría el mod. "Que" es lo mismo que en {@link Bloques#usar}. "Alrededor" es el
+     * cubo de {@link Vista#CUANTOS} bloques que rodea al tocado. Devuelve lo mismo que usar().
+     */
+    public static synchronized int usar(int que, int x, int y, int z, int[] alrededor, byte[] guarda, byte[] item, byte[] otro, int cara, double hx, double hy, double hz,
+                                        boolean adentro, boolean otraMano, double jx, double jy, double jz, float giro, float inclinacion, boolean agachado, String modo, int comida) {
+        deMentira();
+        Thread.currentThread().setContextClassLoader(Prediccion.class.getClassLoader());
+        BlockPos p = new BlockPos(x, y, z);
+        Vista.vecinos(p, alrededor);
+        BlockState b = nivel.getBlockState(p);
+        BlockEntity e = Entidades.nueva(p, b);
+        if (e != null) {
+            if (guarda != null) Entidades.cargar(e, (CompoundTag) Entidades.leer(guarda), nivel);
+            nivel.setBlockEntity(e);
+        }
+        jugador.estar(jx, jy, jz, giro, inclinacion, agachado, modo, comida);
+        InteractionHand mano = otraMano ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+        jugador.setItemInHand(mano, datos.item(item));
+        jugador.setItemInHand(otraMano ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND, datos.item(otro));
+        var donde = new BlockHitResult(new Vec3(hx, hy, hz), Direction.from3DDataValue(cara), p, adentro);
+        Cliente.mudo().hitResult = donde; // a lo que apunta
+        ItemStack s = jugador.getItemInHand(mano);
+        int r = Bloques.numero(Cliente.enElMundo(() -> que == Bloques.OBJETO ? jugador.usar(s, mano) : Bloques.probar(nivel, jugador, que, b, s, mano, donde)));
+        return jugador.quiereAbrir() ? 1 : jugador.empezoAUsar() ? Bloques.EMPEZAR : r;
+    }
+
+    static void poner(BlockPos p, BlockState s) {
+        var c = nivel.getChunkAt(p);
+        c.getBlockEntities().remove(p); // sin avisarle: puede ser una de las que guarda Vista
+        c.getSection(nivel.getSectionIndex(p.getY())).setBlockState(p.getX() & 15, p.getY() & 15, p.getZ() & 15, s, false);
+    }
+}

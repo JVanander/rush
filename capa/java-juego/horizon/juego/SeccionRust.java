@@ -18,6 +18,7 @@ import java.util.function.Predicate;
  * lo de arriba (mundo, chunks, choques, agua) sigue siendo el código de Mojang.
  */
 public final class SeccionRust extends LevelChunkSection {
+    // Mientras Rust no mande su propia numeración, los números son los de Minecraft.
     private static BlockState[] deRust; // número de Rust -> bloque
     private static int[] aRust;         // número de Minecraft -> número de Rust
 
@@ -43,12 +44,16 @@ public final class SeccionRust extends LevelChunkSection {
         for (int i = 0; i < numeros.length; i++) deRust[numeros[i]] = Block.stateById(i);
     }
 
-    public static BlockState deRust(int numero) { return deRust[numero]; }
+    public static BlockState deRust(int numero) {
+        if (deRust == null) { int[] n = new int[Block.BLOCK_STATE_REGISTRY.size()]; for (int i = 0; i < n.length; i++) n[i] = i; traduccion(n); }
+        return deRust[numero];
+    }
 
-    @Override public BlockState getBlockState(int i, int j, int k) { return deRust[PreguntasRust.bloque(x + i, y + j, z + k)]; }
+    @Override public BlockState getBlockState(int i, int j, int k) { return deRust(PreguntasRust.bloque(x + i, y + j, z + k)); }
     @Override public FluidState getFluidState(int i, int j, int k) { return getBlockState(i, j, k).getFluidState(); }
 
     @Override public BlockState setBlockState(int i, int j, int k, BlockState s, boolean cerrojo) {
+        deRust(0); // por si todavía no hay tablas
         return deRust[PreguntasRust.ponerBloque(x + i, y + j, z + k, aRust[Block.getId(s)])];
     }
 

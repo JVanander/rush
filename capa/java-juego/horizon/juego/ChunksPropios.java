@@ -66,6 +66,8 @@ public final class ChunksPropios extends ServerChunkCache {
         hilo.setContextClassLoader(ChunksPropios.class.getClassLoader());
     }
 
+    boolean esMiHilo() { return Thread.currentThread() == hilo; }
+
     private LevelChunk chunk(int x, int z) {
         if (Thread.currentThread() != hilo) throw new IllegalStateException("otro hilo pidió un chunk: " + Thread.currentThread());
         LevelChunk c = ultimo;

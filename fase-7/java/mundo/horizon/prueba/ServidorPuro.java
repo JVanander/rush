@@ -83,7 +83,7 @@ public final class ServidorPuro {
                     case "acompaña" -> Escena.acompañar(nivel, entero(t));
                     case "entra" -> Escena.entrar(nivel, t.nextToken(), entero(t), decimal(t), decimal(t), decimal(t));
                     case "jugador" -> Escena.jugador(nivel, entero(t), t.nextToken("").strip());
-                    case "golpe" -> Escena.golpe(nivel, entero(t), t.nextToken(), entero(t), entero(t) == 1, decimal(t), decimal(t), decimal(t), entero(t), decimal(t));
+                    case "golpe" -> Escena.golpe(nivel, entero(t), t.nextToken(), entero(t), entero(t) == 1, decimal(t), decimal(t), decimal(t), entero(t), decimal(t), entero(t));
                     // Cuántas líneas siguen: los sonidos del turno, y si algo la hirió.
                     case "despues" -> {
                         String debe = Escena.despues(nivel, nivel.getEntity(entero(t)));

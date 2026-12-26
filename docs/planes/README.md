@@ -29,4 +29,7 @@ El plan 1 responde que no hace falta escribirlas, porque se pueden sacar del Min
 | Rust y Java comparten la misma memoria | Funciona en nuestras pruebas, pero no con la forma en que Horizon guarda sus datos ([detalle](../horizon.md)). Prestar copias sí funciona ([fase 5](../../fase-5/README.md)) |
 | La capa se haría para una versión de Minecraft | Pasar de la 26.3 a la 26.4.1 costó cambiar un constructor ([fase 8](../../fase-8/README.md#lo-que-aprendimos)) |
 | Habría que modificar Horizon para conectar Java | No hace falta: basta un mod nativo ([fase 9](../../fase-9/README.md)) |
+| El primer mod real sería pequeño, con un solo bloque especial | Fue Farmer's Delight, con 135 bloques ([fase 11](../../fase-11/README.md)) |
+| Los mods se probarían uno por uno | Desde la [fase 12](../../fase-12/README.md) entran por grupos, de un modpack que la gente usa |
+| Las pantallas se podrían capturar como una lista de órdenes de dibujo | Así funciona la olla de Farmer's Delight ([fase 11](../../fase-11/README.md#la-pantalla-de-la-olla)) |
 | Horizon es MIT y reproduce Minecraft 26.3 (plan 2) | Ahora es LGPL-3.0 y va por la 26.4.1 |
