@@ -2,6 +2,8 @@ package horizon.pantalla;
 
 import horizon.juego.NivelServidor;
 import horizon.juego.ServidorVacio;
+import net.minecraft.client.gui.screens.inventory.HangingSignEditScreen;
+import net.minecraft.client.gui.screens.inventory.SignEditScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -11,6 +13,12 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.CeilingHangingSignBlock;
+import net.minecraft.world.level.block.SignBlock;
+import net.minecraft.world.level.block.WallHangingSignBlock;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.entity.SignText;
+import net.minecraft.world.level.block.entity.SignTextSlot;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -187,6 +195,25 @@ public final class Pantallas {
                 if (BuiltInRegistries.ITEM.stream().noneMatch(o -> s.mayPlace(new ItemStack(o)))) salidas.add(String.valueOf(i));
             }
             r.add(id + "|" + BuiltInRegistries.MENU.getKey(m.getType()) + "|" + l.size() + "|" + Pantalla.cuantosDatos(m) + "|" + String.join(",", salidas) + "|" + caras(id.toString()));
+        }
+        return String.join("\n", r);
+    }
+
+    /** Los carteles de mods: "bloque|fondo del editor|color de la letra|si brilla". Un mod puede cambiar las tres cosas con un mixin, así que se miran ya hechas. */
+    public static synchronized String carteles() {
+        mundo.entrar();
+        List<String> r = new ArrayList<>();
+        for (var b : BuiltInRegistries.BLOCK) {
+            Identifier id = BuiltInRegistries.BLOCK.getKey(b);
+            if (id.getNamespace().equals(Identifier.DEFAULT_NAMESPACE) || !(b instanceof SignBlock c)) continue;
+            try {
+                if (!(c.newBlockEntity(MESA, b.defaultBlockState()) instanceof SignBlockEntity e)) continue;
+                boolean cuelga = b instanceof CeilingHangingSignBlock || b instanceof WallHangingSignBlock;
+                var editor = cuelga ? new HangingSignEditScreen(e, SignTextSlot.FRONT, false) : new SignEditScreen(e, SignTextSlot.FRONT, false);
+                Identifier fondo = Fuerza.leer(cuelga ? HangingSignEditScreen.class : SignEditScreen.class, "texture", editor);
+                SignText t = e.getText(SignTextSlot.FRONT);
+                r.add(id + "|" + fondo + "|" + t.getColor().getName() + "|" + t.hasGlowingText());
+            } catch (RuntimeException x) { System.err.println("[rush] no se pudo ver cómo es el cartel " + id + ": " + x); }
         }
         return String.join("\n", r);
     }

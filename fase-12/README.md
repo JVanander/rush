@@ -117,10 +117,10 @@ Igual que en la fase 11, con dos pruebas distintas:
 
 | Partida | Preguntas a Java | Cosas comparadas | Diferencias |
 |---|---|---|---|
-| Muebles, campanas, llave y cocina | 220 | 163 221 | 0 |
-| Datos, criaturas, objetos y mesa de crafteo | 133 | 98 265 | 0 |
+| Muebles, campanas, llave y cocina | 230 | 170 540 | 0 |
+| Datos, criaturas, objetos y mesa de crafteo | 136 | 100 461 | 0 |
 
-**No se rompió lo anterior.** Con los 36 mods puestos, las 80 comprobaciones de Farmer's Delight siguen pasando, y el árbitro todavía descubre [las cinco mentiras](../fase-11/README.md#cómo-sabemos-que-está-bien). También repetimos las fases 4 a 7, que comparten este código con Minecraft 26.3.
+**No se rompió lo anterior.** Con los 36 mods puestos, las 102 comprobaciones de Farmer's Delight siguen pasando, y el árbitro todavía descubre [las cinco mentiras](../fase-11/README.md#cómo-sabemos-que-está-bien). También repetimos las fases 4 a 7, que comparten este código con Minecraft 26.3.
 
 **Lo que el árbitro no ve:** los mods de solo datos no pasan por Java, así que a esos los revisa únicamente la primera prueba. Tampoco repite los avisos de cada tick.
 

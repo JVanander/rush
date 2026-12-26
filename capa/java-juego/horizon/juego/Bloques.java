@@ -25,6 +25,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BonemealSource;
 import net.minecraft.world.level.block.BonemealableBlock;
 import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.SignBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -351,7 +352,7 @@ public final class Bloques {
             var donde = new BlockHitResult(new Vec3(hx, hy, hz), Direction.from3DDataValue(cara), new BlockPos(x, y, z), adentro);
             InteractionResult i = probar(nivel, jugador, que, estado(estado), s, mano, donde);
             if (que <= SIN_OBJETO && i instanceof InteractionResult.Success ok && ok.heldItemTransformedTo() != null) jugador.setItemInHand(mano, ok.heldItemTransformedTo());
-            r = jugador.quiereAbrir() ? ABRIR : jugador.empezoAUsar() ? EMPEZAR : numero(i);
+            r = jugador.quiereAbrir() ? ABRIR : jugador.quiereEscribir() ? EDITAR : jugador.empezoAUsar() ? EMPEZAR : numero(i);
             if (r == ABRIR) jugador.mira = new BlockPos(x, y, z);
             jugador.entregar(entidades);
             cerrarEntrada();
@@ -423,6 +424,8 @@ public final class Bloques {
     static final int ABRIR = 6;
     /** Que Horizon ponga a correr el reloj: lo usa poco a poco. */
     static final int EMPEZAR = 7;
+    /** Que Horizon siga con lo suyo y abra el editor del cartel. */
+    static final int EDITAR = 8;
 
     /** En el orden de InteractionResult en Rust: Pass, Success, SuccessServer, Consume, Fail, TryWithEmptyHand. */
     static int numero(InteractionResult r) {
@@ -577,9 +580,15 @@ public final class Bloques {
     /** ¿Alguna clase, de la suya hacia arriba, cambia ese método antes de llegar a las de Minecraft que no hacen nada? */
     private static boolean cambia(Class<?> c, String metodo) {
         for (; c != null && c != Block.class && c != BlockBehaviour.class && c != Item.class; c = c.getSuperclass())
-            for (var m : c.getDeclaredMethods()) if (m.getName().equals(metodo) && !m.isSynthetic()) return true;
+            for (var m : c.getDeclaredMethods()) if (m.getName().equals(metodo) && !m.isSynthetic()) return !loHaceHorizon(c, metodo);
         return false;
     }
+
+    /** Escribir en un cartel pide una pantalla, y esa la tiene Horizon, que también lo tiñe y lo encera. Java solo entra si un mod cambió esa parte. */
+    private static boolean loHaceHorizon(Class<?> c, String metodo) {
+        return SignBlock.class.isAssignableFrom(c) && c.getName().startsWith("net.minecraft.") && DEL_CARTEL.contains(metodo);
+    }
+    private static final Set<String> DEL_CARTEL = Set.of("useItemOn", "useWithoutItem", "setPlacedBy");
 
     /** El lado del cliente (java-cliente) es otra pieza, y las primeras fases no lo traen: sin él, ningún bloque tiene turno ahí. */
     private static final java.lang.reflect.Method TURNO_DE_CLIENTE = turnoDeCliente();
@@ -604,7 +613,8 @@ public final class Bloques {
         if (b instanceof BonemealableBlock) bits |= 1 << 12;
         if (cambia(b.getClass(), "animateTick")) bits |= 1 << 15;
         if (b instanceof EntityBlock) {
-            bits |= 1 << 13;
+            // Los datos de un cartel son los de siempre: los pone Horizon.
+            if (!(b instanceof SignBlock)) bits |= 1 << 13;
             if (turnoDeCliente(b)) bits |= 1 << 16;
             for (BlockState s : b.getStateDefinition().getPossibleStates()) {
                 BlockEntity x = Entidades.nueva(BlockPos.ZERO, s);
@@ -620,8 +630,9 @@ public final class Bloques {
         Item o = BuiltInRegistries.ITEM.getValue(i);
         int bits = 0;
         for (int k = 0; k < DE_OBJETO.length; k++) for (String m : DE_OBJETO[k]) if (cambia(o.getClass(), m)) bits |= 1 << k;
+        if ((bits & 1) != 0) bits |= 1 << DE_OBJETO.length; // tiene su propio uso, lo haga Java o lo haga Horizon
         // Un objeto que solo sirve para colocar su bloque lo coloca Horizon.
-        return o instanceof net.minecraft.world.item.BlockItem b && !cambiaDeVerdad(o.getClass()) && !poneOtro(i, b) ? bits & ~1 : bits;
+        return o instanceof net.minecraft.world.item.BlockItem b && !cambiaDeVerdad(o.getClass(), b.getBlock()) && !poneOtro(i, b) ? bits & ~1 : bits;
     }
 
     /** Un mod puede hacer que la mesa de trabajo de siempre ponga la suya. Horizon no lo sabe: la coloca Java. */
@@ -629,9 +640,12 @@ public final class Bloques {
         return objeto.getNamespace().equals("minecraft") && !BuiltInRegistries.BLOCK.getKey(b.getBlock()).getNamespace().equals("minecraft");
     }
 
-    private static boolean cambiaDeVerdad(Class<?> c) {
-        for (; c != net.minecraft.world.item.BlockItem.class; c = c.getSuperclass())
+    private static boolean cambiaDeVerdad(Class<?> c, Block pone) {
+        for (; c != net.minecraft.world.item.BlockItem.class; c = c.getSuperclass()) {
+            // Horizon sabe elegir entre el cartel parado y el de pared, y al colocarlo abre el editor.
+            if (pone instanceof SignBlock && c == net.minecraft.world.item.StandingAndWallBlockItem.class) continue;
             for (var m : c.getDeclaredMethods()) if (!m.isSynthetic() && (m.getName().equals("useOn") || m.getName().equals("place") || m.getName().startsWith("getPlacement"))) return true;
+        }
         return false;
     }
 

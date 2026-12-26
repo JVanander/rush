@@ -371,6 +371,8 @@ const COPIAR: u32 = 1 << 21;
 const ABRIR: i32 = 6;
 /// Y cuando empezó a usar algo poco a poco.
 const EMPEZAR: i32 = 7;
+/// Y cuando quiso que el jugador escriba en un cartel.
+const EDITAR: i32 = 8;
 
 /// Java tiene un solo mundo por ahora.
 fn aqui(d: &LevelDimension) -> bool { matches!(d, LevelDimension::Overworld) }
@@ -890,6 +892,7 @@ fn usar_(h: &mut dyn ServerHost, que: i32, s: Option<BlockState>, quien: u128, m
     })?;
     // La pantalla la abre Horizon al terminar esta pregunta. Si después vuelve a preguntar por el mismo clic, no hay que repetirlo.
     if r == EMPEZAR { return toques::empezar(h_de(m), quien, mano); }
+    if r == EDITAR { ABRE.set(que == 0); return None; }
     if r == ABRIR { ABRE.set(que == 0); MIRAN.with(|m| m.borrow_mut().insert(quien)); return None; }
     resultado(r)
 }

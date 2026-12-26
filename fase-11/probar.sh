@@ -2,7 +2,7 @@
 # Juega con Farmer's Delight dentro de Horizon y revisa que cada cosa haga lo que hace el mod.
 # Después, el árbitro repite en Minecraft puro (con el mismo mod) todo lo que decidió Java, y compara.
 #
-#   bash probar.sh [mesa] [huerta] [vaca] [dibujos] [criaturas] [olla] [guardar]     sin nada, todas
+#   bash probar.sh [mesa] [huerta] [vaca] [dibujos] [criaturas] [olla] [carteles] [guardar]     sin nada, todas
 #
 # Antes: bash ../mod/build.sh farmersdelight.jar fabric-api.jar
 # Son dos partidas a la vez, con varias escenas cada una. Una corre sin ventana y la otra con ella, en una pantalla que no se ve.
@@ -90,7 +90,7 @@ else
   partida campo mesa huerta vaca dibujos > "$SALIDA/a.log" 2>&1 &
   # Cada partida ocupa unos 3 GB. Si no hay para las dos, una espera a la otra.
   sleep 20; [ "$(awk '/MemAvailable/ {print int($2 / 1048576)}' /proc/meminfo)" -ge 4 ] || { echo "Hay poca memoria libre: las dos partidas van una después de la otra."; wait; }
-  partida cocina criaturas olla guardar > "$SALIDA/b.log" 2>&1 &
+  partida cocina criaturas olla carteles guardar > "$SALIDA/b.log" 2>&1 &
   wait
 fi
 cat "$SALIDA"/{a,b}.log

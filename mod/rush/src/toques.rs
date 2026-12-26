@@ -211,7 +211,7 @@ pub fn cualquier_objeto(h: HostSide, e: &mut UseItemOnBlockEvent<'_>) -> Flow {
     if !escuchan(CUALQUIER_OBJETO) || !aqui(&c.dimension) { return Flow::Continue; }
     let host: &dyn Host = match &h { HostSide::Server(h) => &**h, HostSide::Client(h) => &**h };
     let sin_uso = *USOS.lock().unwrap().get_or_insert_default().entry(s.item()).or_insert_with(|| {
-        cadena(j, &s.item().id(host)).and_then(|t| j.entero(M::GanchosObjeto, &[obj(&t)])).is_ok_and(|b| b & 1 == 0)
+        cadena(j, &s.item().id(host)).and_then(|t| j.entero(M::GanchosObjeto, &[obj(&t)])).is_ok_and(|b| b as u32 & USO_PROPIO == 0)
     });
     if !sin_uso { return Flow::Continue; }
     contestar(match h {
@@ -252,6 +252,7 @@ const LINEAS: u32 = 1 << 7;
 const DIBUJO: u32 = 1 << 8;
 const TOCAR: u32 = 1 << 9;
 const PEGAR: u32 = 1 << 10;
+const USO_PROPIO: u32 = 1 << 11;
 
 /// Lo que ya contestó Java de un objeto. Horizon pregunta en cada cuadro, y casi siempre es el mismo.
 struct Memoria<T>(Mutex<Vec<(ItemStack, u64, Instant, T)>>);

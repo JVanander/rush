@@ -127,6 +127,25 @@ También existe [Decaf](https://github.com/Solenopsisbot/decaf), que intenta cor
 
 **No repetir lo que ya hizo horizon-java-bridge.** Rehacer pantallas, multijugador y generación del mundo sería perder meses en algo que ya existe.
 
+### Qué aprovechamos de su código
+
+**¿Por qué no partimos de él?** Porque vive dentro de una copia de Horizon con unos 140 archivos cambiados, y es para Minecraft 26.3. rush funciona como un mod sobre Horizon sin modificar, en la 26.4.1. Su lado de Rust no se puede traer tal cual.
+
+**Su lado de Java, en cambio, sí puede ahorrarnos trabajo.** Habla con Minecraft y con Fabric, que son los mismos para los dos, y su licencia MIT permite reutilizarlo con su aviso de autoría. Al revisarlo encontramos resuelta buena parte de lo que nos falta:
+
+| Lo que sigue en [la ruta](ruta.md#la-ruta) | Dónde lo resolvió | Qué nos sirve |
+|---|---|---|
+| Mensajes entre cliente y servidor (grupo 3) | `HorizonLoop.java` y dos Mixins a Fabric API | Casi todo. Se apoya en Minecraft y Fabric; de su lado de Rust, esa pieza solo usa el registro de errores |
+| Comandos de los mods (grupo 3) | `HorizonServer.java` y `HorizonClientCommands.java` | La parte de Java |
+| Teclas y avisos en pantalla (grupos 4 y 6) | `HorizonClient.java` | La idea. El dibujo pasa por su Horizon modificado |
+| Criaturas nuevas (grupo 7) | `HorizonEntities.java` y `HorizonEntityRender.java` | La idea y la lista de tropiezos |
+
+También sirve lo que anotó en el camino. Por ejemplo, un sonido doble al romper bloques, parecido al que [nos costó encontrar en la fase 11](../fase-11/README.md#lo-que-encontró-la-primera-persona-que-lo-jugó).
+
+Esta tabla sale de leer su código. Todavía no hemos traído ninguna pieza, así que puede haber sorpresas.
+
+Así que, desde el grupo 3, **antes de escribir una pieza miramos cómo la hizo él**. Si la usamos, su nombre va en el archivo y en la licencia. Y pasa por el mismo árbitro que todo lo demás.
+
 **Concentrarnos en el hueco**, en este orden:
 
 1. ✅ **Probar el préstamo de datos** en nuestro programa, con criaturas que se mueven en memoria e ítems identificados por texto. Es la [fase 5](../fase-5/README.md).

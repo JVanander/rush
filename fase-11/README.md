@@ -27,11 +27,16 @@ Si es lo primero que lees del proyecto, empieza por [Cómo funciona](../docs/com
 | ⚙️ **Automatizar** | Una tolva llena la olla: ingredientes por arriba, tazones por los lados, y la comida sale por abajo. Un dispensador con cuchillo corta en la tabla |
 | 🔊 **Ver y oír** | La comida se ve sobre la tabla y la sartén, saltan migas al cortar, sale vapor, la sartén chisporrotea y cada bloque suena como debe |
 | 🍜 **Lo de siempre, cambiado** | El mod también retoca Minecraft: sus sopas ahora se apilan de a 16 y nutren, y un cuchillo saca porciones de un pastel común |
+| 🪧 **Escribir** | Los carteles de lona abren su editor al ponerlos o al hacerles clic, por los dos lados. Se tiñen, brillan y se enceran, y en las lonas oscuras la letra empieza clara |
 | 💾 **Cerrar y volver** | Al abrir el mundo otra vez, todo sigue donde estaba |
 
 ![Una huerta en Horizon con repollos, cebollas, tomates que trepan por cuerdas y arroz](huerta.jpg)
 
 *Los tomates trepan por las cuerdas, como en el mod original. A la derecha se asoman el arroz y una planta silvestre.*
+
+![El editor de un cartel de lona, con "Sopa de hoy: calabaza" a medio escribir. Detrás, la cocina y otros dos carteles](carteles.jpg)
+
+*Cada cartel de lona abre el editor con su propio fondo.*
 
 ## Cómo entra un mod de Java en Horizon
 
@@ -122,14 +127,14 @@ Así no hay que rehacer cada dibujo de cada mod, y Java no necesita la tarjeta g
 
 Dos pruebas distintas, porque cada una ve lo que la otra no:
 
-**1. Jugar y mirar.** Un programa abre Horizon, juega y revisa 80 cosas, como "el cuchillo corta uno y quedan dos" o "al romper la olla suelta un guiso, no dos". También saca fotos y comprueba que la carne se vea en la sartén. Una de las dos partidas corre con ventana, en una pantalla que no se ve. Todas pasan.
+**1. Jugar y mirar.** Un programa abre Horizon, juega y revisa 102 cosas, como "el cuchillo corta uno y quedan dos" o "al romper la olla suelta un guiso, no dos". También saca fotos y comprueba que la carne se vea en la sartén. Una de las dos partidas corre con ventana, en una pantalla que no se ve. Todas pasan.
 
 **2. El árbitro.** Se graba cada pregunta que Horizon le hace a Java, con todo lo que había alrededor. Después, un Minecraft puro con el mismo mod responde las mismas preguntas, y se compara todo: bloques, cosas guardadas, sonidos, partículas, objetos que caen, golpes, efectos y números al azar.
 
 | Partida | Preguntas a Java | Cosas comparadas | Diferencias |
 |---|---|---|---|
-| Tabla, comida, muebles, cultivos y dibujos | 480 | 360 107 | 0 |
-| Criaturas, caídas, olla, alacenas, tolvas, y cerrar y volver a abrir | 2099 | 1 549 291 | 0 |
+| Tabla, comida, muebles, cultivos y dibujos | 610 | 455 127 | 0 |
+| Criaturas, caídas, olla, alacenas, tolvas, carteles, y cerrar y volver a abrir | 2149 | 1 586 759 | 0 |
 
 **¿Y si el árbitro no se diera cuenta de nada?** Para saberlo, `mentir.sh` cambia cinco detalles de una grabación: una cantidad guardada, un bloque, un número al azar, un sonido y un objeto de la mochila. Encuentra los cinco, y ninguna otra diferencia.
 
@@ -162,9 +167,12 @@ Todas las pruebas pasaban, y aun así faltaban cosas a la vista. Ya están corre
 | La tabla de cortar no servía | Al hacer clic, el jugador ponía la verdura con una mano y la quitaba con la otra |
 | Casi nada sonaba, ni en Minecraft normal | Al preparar Horizon nos habíamos saltado los archivos de sonido |
 | Al romper un cultivo se oía además **una cadena** | Java avisa "se rompió el bloque número tal", y esos números no son iguales en Horizon. El del cultivo era, allá, el de un letrero colgante |
+| Los carteles de lona no dejaban escribir | Java decía "ya abrí el editor", pero esa pantalla la tiene Horizon. Ahora los carteles los atiende Horizon, y Java solo entra si un mod cambió esa parte |
 | Otro día, **nada del mod se dibujaba** y la terminal decía `Unknown error` | Java rechazaba al hilo que dibuja. Se explica abajo |
 
 **La cadena** nos enseñó algo: el árbitro no podía verla, porque Java pedía el sonido correcto. El error estaba en la traducción, después de Java. Ahora todos los avisos con un número de bloque pasan por el mismo traductor.
+
+**Los carteles** destaparon otro error: con ciertos mods puestos, *cada* bloque normal colocado a mano daba la vuelta por Java sin necesidad. Ya no.
 
 **El hilo rechazado** era cuestión de suerte. Cada hilo tiene una *pila*, un espacio para sus tareas a medio hacer, y Java suponía que la del hilo principal mide 1 MB (1024 KB). Horizon llega a Java con unos 1030 KB ya usados:
 
@@ -245,7 +253,7 @@ Para repetir las pruebas de esta página:
 | [`extraer.sh`](extraer.sh) y `java/` | Arrancan el mod y anotan todo lo que agrega |
 | [`convertir/`](convertir/README.md) | Escribe los bloques y objetos como los entiende Horizon |
 | [`datos/`](datos/README.md) | Revisa las recetas, los botines y las plantas, y adapta lo que haga falta |
-| [`escenas/`](escenas/) | Lo que juega `probar.sh`: la mesa, la huerta, la vaca, los dibujos, las criaturas, la olla y guardar |
+| [`escenas/`](escenas/) | Lo que juega `probar.sh`: la mesa, la huerta, la vaca, los dibujos, las criaturas, la olla, los carteles y guardar |
 | [`mirar.py`](mirar.py) | Compara fotos, para probar lo que se dibuja |
 | [`capa/java-fabric/`](../capa/java-fabric/horizon/capa/PuenteFabric.java) | Arranca el cargador Fabric dentro de Horizon |
 | [`Bloques.java`](../capa/java-juego/horizon/juego/Bloques.java) y [`bloques.rs`](../mod/rush/src/bloques.rs) | Los dos extremos de cada pregunta sobre un bloque. **Son la pieza principal** |

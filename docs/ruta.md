@@ -67,7 +67,7 @@ Solo se decide al terminar un grupo, nunca en medio.
 | **7** | | Criaturas nuevas | Carry On, Useless Reptile |
 | **8** | | Lo que piden muy pocos: internet, sombreadores, líquidos | Enderscape, Lootr, Jade, Xaero's World Map |
 
-El orden puede cambiar. Los Mixins se van conectando en cada grupo, según los mods que entren.
+El orden puede cambiar. Los Mixins se van conectando en cada grupo, según los mods que entren. Varias de estas piezas ya las resolvió otro proyecto con la misma licencia, y [vamos a apoyarnos en él](horizon.md#qué-aprovechamos-de-su-código).
 
 ## Qué vamos a publicar
 

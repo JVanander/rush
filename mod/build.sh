@@ -62,7 +62,7 @@ if [ ${#MODS[@]} -gt 0 ]; then
   SALIDA=$PWD/build/fabric/contenido.json bash "$F/extraer.sh" "$API" "${MODS[@]}" > build/fabric/extraer.txt 2>&1 & EXTRAER=$!
   bash "$F/convertir/menus.sh" build/fabric/menus.json "$API" "${MODS[@]}" > build/fabric/menus.txt 2>&1 || { tail -20 build/fabric/menus.txt; exit 1; }
   wait $EXTRAER || { tail -20 build/fabric/extraer.txt; exit 1; }
-  python3 "$F/convertir/convertir.py" build/fabric/contenido.json "$DATOS" build/paquete "${MODS[@]}" --menus build/fabric/menus.json --lanzables build/fabric/lanzables.json
+  python3 "$F/convertir/convertir.py" build/fabric/contenido.json "$DATOS" build/paquete "${MODS[@]}" --menus build/fabric/menus.json --lanzables build/fabric/lanzables.json --carteles build/fabric/carteles.json
   PAQUETE=$PWD/build/paquete SALIDA=$PWD/build/fabric bash "$F/datos/preparar.sh" "$API" "${MODS[@]}"
   printf '%s\n' "${MODS[@]}" "$API" > build/mods.txt # run.sh los carga desde aquí
 fi

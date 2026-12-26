@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Convierte lo que uno o varios mods de Java registraron en un paquete de contenido de Horizon.
 
-    convertir.py contenido.json DATOS SALIDA mod.jar [otro.jar...] [--menus menus.json] [--lanzables lanzables.json] [--tomar assets/,data/]
+    convertir.py contenido.json DATOS SALIDA mod.jar [otro.jar...] [--menus menus.json] [--lanzables lanzables.json] [--carteles carteles.json] [--tomar assets/,data/]
 
 - contenido.json  lo que los mods dijeron que agregan, al correr su arranque en Java
 - mod.jar         los mods originales: de ahí Horizon toma texturas, modelos y nombres. Si dos traen
@@ -11,6 +11,8 @@
 - --menus         cuántas casillas tiene cada menú, que solo se sabe al abrirlo en Java:
                   [{"id", "bloques": [...], "ranuras", "numeros", "resultados": [...]}]
 - --lanzables     lo que vuela como una bola de nieve, y con qué objeto se ve: {"mod:tomate": "mod:tomate"}
+- --carteles      el fondo del editor de cada cartel y el color con que empieza su letra:
+                  {"mod:cartel": {"wood_type": "mod:roble", "sign_text_color": "white"}}
 - --tomar         qué carpetas del jar usar; si no se dice, todo
 
 En Horizon, un bloque nuevo se declara diciendo a qué bloque de Minecraft se parece (su
@@ -201,7 +203,7 @@ class Conversor:
         plantilla, por = self.plantilla(b)
         v = self.mc.bloques[plantilla]
         base, inicial = v["base"], self.estado_inicial(b)
-        d, p = {"template": plantilla}, {}
+        d, p = {"template": plantilla, **self.c.get("carteles", {}).get(b["id"], {})}, {}
         self.origen[b["id"]] = (plantilla, por)
 
         # Los estados: los de la plantilla, más los que solo tiene el mod.
@@ -498,11 +500,14 @@ def main():
     ap.add_argument("jares", type=Path, nargs="+")
     ap.add_argument("--menus", type=Path)
     ap.add_argument("--lanzables", type=Path)
+    ap.add_argument("--carteles", type=Path)
     ap.add_argument("--tomar", type=lambda t: t.split(","))
     a = ap.parse_args()
     contenido, datos, salida, toma = json.loads(a.contenido.read_text()), a.datos, a.salida, a.tomar
     if a.lanzables:
         contenido["lanzables"] = json.loads(a.lanzables.read_text())
+    if a.carteles:
+        contenido["carteles"] = json.loads(a.carteles.read_text())
     if a.menus:
         medidas = {m["id"]: m for m in json.loads(a.menus.read_text())}
         contenido["menus"] = [{**m, **medidas.get(m["id"], {})} for m in contenido.get("menus", [])]

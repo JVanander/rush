@@ -286,6 +286,9 @@ Puedes abrirlo y probar los mods de la [lista](fase-12/README.md#qué-mods-hay).
 **¿No existe ya algo así?**
 Sí: [horizon-java-bridge](https://github.com/iaxivers/horizon-java-bridge) está mucho más avanzado y corre mods de Fabric en Horizon, en beta. Sirve sobre todo para mods que agregan cosas. rush empezó por lo que le falta, que es cambiar el comportamiento de lo que ya existe, como el tick de una criatura, y comprueba cada resultado contra Minecraft puro. [Aquí los comparamos](docs/horizon.md#ya-existe-un-puente-de-java).
 
+**¿Y por qué no partir de su código?**
+Porque está dentro de una copia modificada de Horizon, para Minecraft 26.3, y rush es un mod para Horizon sin modificar, en la 26.4.1. Pero su licencia también es MIT y su lado de Java sí nos sirve: ya tiene resueltos los mensajes y los comandos, que son lo siguiente en nuestra ruta. [Qué aprovechamos](docs/horizon.md#qué-aprovechamos-de-su-código).
+
 **¿Por qué no traducir los mods a Rust?**
 Se puede, y hay [un plan para eso](docs/planes/03-portador-universal.md). Pero hay que traducir cada mod por separado y volver a hacerlo cuando cambia. Aquí probamos si se pueden usar tal como vienen.
 

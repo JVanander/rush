@@ -54,4 +54,11 @@ o "gamemode survival"; o "clear @s"; ctl tp $X.5 $((Y+1)).2 $((Z+3)).5 > /dev/nu
 for c in minecraft:beef:3 minecraft:carrot:3 minecraft:potato:3 minecraft:bowl:6 $FD:tomato:5 $FD:iron_knife:1 $FD:cabbage:4 $FD:onion:7; do o "give @s ${c%:*} ${c##*:}"; done; sleep 0.8
 ctl interact $((X-1)) $((Y+2)) $((Z+5)) | grep error; sleep 1; for c in 0 1 2 3; do ctl click-slot $c shift > /dev/null; done
 foto olla 6
+
+# Los carteles de lona, uno de ellos a medio escribir
+ctl close > /dev/null; o "clear @s"; ctl tp $X.5 $((Y+1)) $((Z-2)).5 0 8 > /dev/null; sleep 1
+cartel() { b $1 1 1 "$FD:$2canvas_sign[rotation=8]{front_text:{messages:[\"$3\",\"$4\",\"\",\"\"],color:\"$5\"}}"; }
+cartel -2 red_ Guiso "de res" white; cartel 0 "" "" "" black; cartel 2 green_ Tomates frescos white; sleep 0.5
+ctl interact $X $((Y+1)) $((Z+1)) | grep error; sleep 1; ctl type "Sopa de hoy:" > /dev/null; ctl key down tap > /dev/null; ctl type calabaza > /dev/null
+foto carteles
 ctl quit > /dev/null; wait $JUEGO; grep -a '\[rush\].*error' "$T/juego.txt" || true

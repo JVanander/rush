@@ -34,6 +34,8 @@ import net.minecraft.world.item.ItemCooldowns;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.level.storage.LevelData;
 import net.minecraft.world.phys.AABB;
@@ -261,6 +263,11 @@ public final class JugadorRust extends ServerPlayer {
     }
 
     boolean quiereAbrir() { boolean si = abrio; abrio = false; return si; }
+
+    /** El mod quiso que el jugador escriba en un cartel. El editor y el turno de quien escribe los lleva Horizon. */
+    private boolean escribe;
+    @Override public void openTextEdit(SignBlockEntity cartel, SignTextSlot lado) { cartel.setAllowedPlayerEditor(null); escribe = true; }
+    boolean quiereEscribir() { boolean si = escribe; escribe = false; return si; }
 
     /** Cómo está, sin contar lo que lleva. */
     String anotar() {
