@@ -90,5 +90,7 @@ Las palabras técnicas que aparecen en este repositorio, explicadas para alguien
 | **Extraer** | Arrancar un mod en Java y anotar todo lo que registró |
 | **Convertir** | Escribir esa lista de la forma en que Horizon la entiende |
 | **Entrada** | Cada vez que Horizon le pregunta a Java qué hace un bloque o un objeto de un mod |
+| **Contador** | Lo que anota qué funciones de un mod corrieron, en Minecraft y en Horizon, para compararlas |
+| **Vuelta** | Una partida escrita que un robot juega igual en los dos juegos |
 | **Guion** | La grabación de una prueba, con todo lo que Java recibió. Es lo que repite el árbitro |
 | **Semilla** | El número con el que empieza una prueba al azar. Con la misma semilla se repite igual |

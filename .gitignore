@@ -3,6 +3,7 @@ target/
 build/
 .gradle/
 *.class
+__pycache__/
 
 # Nunca subir: juego, mods y derivados
 *.jar

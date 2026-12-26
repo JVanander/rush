@@ -66,6 +66,11 @@ BARRAS = [
      "De los 135 mods de Sensible MC, cuántos encuentran hecha cada pieza que piden. No dice cuántos funcionan.",
      [("Hoy", 84, "84", True), ("+ archivos de datos", 95, "95", False), ("+ avisos de criaturas", 104, "104", False), ("+ mundo, barcos y ropa", 118, "118", False),
       ("+ colores y edificios", 125, "125", False), ("+ criaturas", 127, "127", False), ("+ lo demás", 135, "135", False)]),
+    # fase-14/resultados.md, sobre los 83 mods.
+    ("fase-14-mods", "Qué hace cada mod en Horizon, comparado con Minecraft",
+     "83 mods cargados a la vez, con la misma partida en los dos juegos.",
+     [("Corre todo", 9, "9", True), ("Corre una parte", 19, "19", False), ("Sus cambios no corren", 14, "14", False),
+      ("Solo agrega cosas", 14, "14", False), ("Solo datos", 25, "25", False), ("Falta provocarlo", 2, "2", False)]),
     ("fase-1-memoria", "Compartir memoria es unas 12 veces más rápido que preguntar dato por dato",
      "Nanosegundos para leer 200 campos que viven en Rust. Una corrida; menos es mejor.",
      [("Una llamada por campo", 1469, "1469 ns", False), ("Memoria compartida", 126.7, "127 ns", True)]),

@@ -126,6 +126,7 @@ public final class Repetidor {
             malas += e.getValue()[1];
         }
         for (String s : deMas) SALIDA.println("  solo en Minecraft puro (lo hizo un bloque que mueve Horizon, o falta en la capa): " + s);
+        for (String s : barajados) SALIDA.println("  un mensaje trae los mismos datos en otro orden: " + s);
         SALIDA.println(malas == 0 && total > 0 ? "ÁRBITRO DE BLOQUES " + total + " entradas, " + comparados + " cosas comparadas, todas iguales a Minecraft puro"
                 : "ÁRBITRO DE BLOQUES " + malas + " de " + total + " entradas DISTINTAS");
         if (malas > 0 || total == 0) System.exit(2);
@@ -198,7 +199,7 @@ public final class Repetidor {
         // Lo que hizo, en el mismo orden. Los bloques que en Horizon no pasan por Java solo aparecen de este lado.
         int k = 0;
         for (String h : Testigo.hechos) {
-            if (k < hechos.size() && comparable(hechos.get(k)).equals(comparable(h))) { k++; continue; }
+            if (k < hechos.size() && (comparable(hechos.get(k)).equals(comparable(h)) || revuelto(hechos.get(k), h))) { k++; continue; }
             String[] p = h.split(" ");
             if (p[0].equals("programa") && !nuestros.contains(p[4])) continue;
             deMas.add(p[0] + ' ' + (p[0].equals("suelta") ? datos.item(HexFormat.of().parseHex(p[1])) : p[0].equals("programa") ? p[4] : p[1]));
@@ -206,6 +207,19 @@ public final class Repetidor {
         if (k < hechos.size()) fallas.add("Horizon hizo algo que Minecraft no: " + hechos.get(k) + "\n      Minecraft hizo: " + Testigo.hechos);
         return n + hechos.size();
     }
+
+    /** Un mod puede mandar una lista sin orden fijo: en cada arranque salen los mismos datos, barajados. Se acepta, pero se cuenta aparte y se dice. */
+    private static boolean revuelto(String a, String b) {
+        String[] x = a.split(" "), y = b.split(" ");
+        if (!x[0].equals("mensaje") || !y[0].equals("mensaje") || x.length != 3 || y.length != 3 || !x[1].equals(y[1]) || x[2].length() != y[2].length()) return false;
+        byte[] p = HexFormat.of().parseHex(x[2]), q = HexFormat.of().parseHex(y[2]);
+        Arrays.sort(p);
+        Arrays.sort(q);
+        if (!Arrays.equals(p, q)) return false;
+        barajados.add(x[1]);
+        return true;
+    }
+    private static final Set<String> barajados = new java.util.TreeSet<>();
 
     /** Hacia dónde sale volando una cosa lo sortea ella misma, con un azar que Minecraft no deja repetir. Lo demás sí se compara. */
     private static String comparable(String hecho) {

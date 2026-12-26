@@ -4,7 +4,9 @@ hacer "give @s stone_pickaxe"; sleep 0.5; ctl select stone_pickaxe > /dev/null; 
 
 losa; ctl look 0 34 > /dev/null; sleep 0.2; ctl mouse left down > /dev/null
 ver "mirando la mitad de arriba, queda la de abajo" 'type=bottom|"type": ?"bottom"' "$(esperar 6 'bottom|top|air' ctl block 3 200 3)"; ctl mouse left up > /dev/null
-sleep 0.5; ver "y suelta una sola losa" 'count: 1, id: .{0,3}minecraft:smooth_stone_slab' "$(orden 'data get entity @e[type=item,limit=1] Item')"
+# Se mira enseguida: a veces la losa cae cerca, y a medio segundo el jugador ya la recogió.
+suelo() { orden 'data get entity @e[type=item,limit=1] Item'; }
+ver "y suelta una sola losa" 'count: 1, id: .{0,3}minecraft:smooth_stone_slab' "$(esperar 3 'count' suelo)"
 
 losa; ctl look 0 42 > /dev/null; sleep 0.2; ctl mouse left down > /dev/null
 ver "mirando la de abajo, queda la de arriba" 'type=top|"type": ?"top"' "$(esperar 6 'bottom|top|air' ctl block 3 200 3)"; ctl mouse left up > /dev/null

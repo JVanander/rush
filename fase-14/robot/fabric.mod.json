@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "robot",
+  "version": "1.0.0",
+  "name": "Robot",
+  "description": "Mod de prueba de rush: juega solo una lista de acciones en Minecraft.",
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": { "client": ["robot.Robot"] },
+  "depends": { "fabric-api": "*" }
+}

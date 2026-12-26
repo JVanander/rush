@@ -1,5 +1,6 @@
 package horizon.pantalla;
 
+import com.mojang.blaze3d.platform.TextInputManager;
 import com.mojang.blaze3d.platform.Window;
 import horizon.juego.Cliente;
 import horizon.juego.JugadorCliente;
@@ -9,13 +10,16 @@ import net.minecraft.client.ClientRecipeBook;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.GameNarrator;
 import net.minecraft.client.InputType;
+import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.Options;
+import net.minecraft.client.User;
 import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.gui.components.debug.DebugScreenEntryList;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
@@ -29,6 +33,7 @@ import net.minecraft.core.WritableRegistry;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MessageSignature;
 import net.minecraft.util.RandomSource;
+import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerInput;
@@ -37,6 +42,8 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 
 import java.io.File;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
@@ -92,13 +99,22 @@ public final class ClienteMudo {
         Fuerza.poner(Minecraft.class, "deltaTracker", m, new DeltaTracker.Timer(20, 0, x -> x));
         Fuerza.poner(Minecraft.class, "options", m, new Options(m, new File("no-existe"))); // las de fábrica: no hay archivo que leer
         Fuerza.poner(Minecraft.class, "mouseHandler", m, raton = Fuerza.hueco(RatonMudo.class));
+        // Muchos mods preguntan en cada tic si la ventana está al frente, o si está abierto el F3. Si uno falla ahí, los que siguen no corren.
+        Window w = Fuerza.hueco(Window.class);
+        Fuerza.si(Window.class, "focused", w, true);
+        Fuerza.poner(Window.class, "preferredFullscreenVideoMode", w, Optional.empty());
+        Fuerza.poner(Minecraft.class, "window", m, w);
+        Fuerza.poner(Minecraft.class, "textInputManager", m, Fuerza.hueco(EscrituraMuda.class));
+        Fuerza.poner(Minecraft.class, "keyboardHandler", m, Fuerza.hueco(TecladoMudo.class));
+        // Quién juega. La cuenta de verdad es de Horizon, y un mod no la necesita: solo pregunta el nombre y el número.
+        Fuerza.poner(Minecraft.class, "user", m, new User("Player", new UUID(0, 0), "", Optional.empty(), Optional.empty()));
+        Fuerza.poner(Minecraft.class, "debugEntries", m, new DebugScreenEntryList(new File("no-existe"), DataFixers.getDataFixer()));
         return m;
     }
 
     /** El tamaño de la ventana de Horizon, en los cuadritos con los que se dibuja: cada uno mide "escala" puntos de la pantalla. */
     static void ventana(int ancho, int alto, int escala) {
         Window w = solo().getWindow();
-        if (w == null) Fuerza.poner(Minecraft.class, "window", mc, w = Fuerza.hueco(Window.class));
         Object[][] medidas = {{"guiScaledWidth", ancho}, {"guiScaledHeight", alto}, {"guiScale", escala}, {"width", ancho * escala}, {"height", alto * escala},
                 {"framebufferWidth", ancho * escala}, {"framebufferHeight", alto * escala}};
         for (Object[] m : medidas) Fuerza.numero(Window.class, (String) m[0], w, (int) m[1]);
@@ -170,6 +186,23 @@ public final class ClienteMudo {
         private RatonMudo() { super(null); }
         @Override public double getScaledXPos(Window w) { return x; }
         @Override public double getScaledYPos(Window w) { return y; }
+    }
+
+    /** Escribir en una casilla de texto: las letras llegan por Horizon, y no hay ventana a la que avisarle. */
+    static final class EscrituraMuda extends TextInputManager {
+        private EscrituraMuda() { super(null); }
+        @Override public void setTextInputArea(int x, int y, int ancho, int alto) { }
+        @Override public void startTextInput(Object quien) { }
+        @Override public void stopTextInput(Object quien) { }
+        @Override public void stopTextInput() { }
+        @Override public void onTextInputFocusChange(Object quien, boolean si) { }
+    }
+    /** Lo que un mod copia solo lo ven los mods: el portapapeles de la computadora no se toca. */
+    static final class TecladoMudo extends KeyboardHandler {
+        String copiado;
+        private TecladoMudo() { super(null); }
+        @Override public String getClipboard() { return copiado == null ? "" : copiado; }
+        @Override public void setClipboard(String s) { copiado = s; }
     }
 
     static final class NarradorMudo extends GameNarrator {

@@ -33,6 +33,8 @@ La versión exacta y el enlace oficial de cada uno están en [`mods.md`](mods.md
 
 Cargan junto a los demás sin romper nada, pero no revisamos uno por uno si hacen lo suyo: Better Copper Golem, Cool Rain, Faster Copper Golem, Inventory Essentials, Map Distance Fix, Natural Temperature, NetherPortalFix, Room For Two, Stretchy Leash y Tax Free Levels.
 
+**Ya los probó un robot**, en la [fase 14](../fase-14/README.md). Better Copper Golem corre completo. A Natural Temperature, Room For Two, Stretchy Leash y Tax Free Levels les falta una parte. Los cambios de los demás todavía no corren, salvo Faster Copper Golem, que choca con otro mod y no se pudo saber.
+
 Hay uno más, Elytra Wind Brake, que no carga. Su propio archivo dice que no admite Minecraft 26.4.1, y Fabric lo rechaza también en el juego normal.
 
 ## Qué hubo que resolver

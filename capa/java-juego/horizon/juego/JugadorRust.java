@@ -117,6 +117,20 @@ public final class JugadorRust extends ServerPlayer implements Pica {
         Testigo.casa(t.position(), t.yRot(), t.xRot());
         return t;
     }
+    /**
+     * Sin cama, Minecraft sortea un lugar cerca del punto de inicio, y espera a que otro hilo cargue esos chunks. Aquí los
+     * chunks son de Horizon, ese hilo no los puede tocar y el juego se quedaría congelado. Se usa el punto de inicio exacto,
+     * a la altura en la que quepa el jugador.
+     */
+    @Override public BlockPos adjustSpawnLocation(ServerLevel n, BlockPos inicio) {
+        if (!importa()) return super.adjustSpawnLocation(n, inicio);
+        var p = inicio.mutable();
+        while (p.getY() < n.getMaxY() && !cabe(n, p)) p.move(0, 1, 0);
+        while (p.getY() > n.getMinY() && cabe(n, p.below())) p.move(0, -1, 0);
+        return p.immutable();
+    }
+    private boolean cabe(ServerLevel n, BlockPos p) { return n.noCollision(getDimensions(Pose.STANDING).makeBoundingBox(Vec3.atBottomCenterOf(p))); }
+
     private static LevelData.RespawnData punto(String[] t) {
         return LevelData.RespawnData.of(Level.OVERWORLD, new BlockPos(Integer.parseInt(t[0]), Integer.parseInt(t[1]), Integer.parseInt(t[2])), Float.parseFloat(t[3]), 0);
     }

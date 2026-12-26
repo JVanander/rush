@@ -80,7 +80,7 @@ partida() ( # partida NOMBRE escena...: varias escenas seguidas en un mismo Hori
   # El árbitro: Minecraft puro con el mismo mod, sin Horizon. No tiene que heredar la orden de grabar.
   mkdir -p "$T"/mundo2
   cd "$T/fabric2" # como en Minecraft: el programa corre en la carpeta del juego
-  CARPETA_MUNDO=$T/mundo2 timeout 170 nice -n 10 env -u RUSH_GUION_BLOQUES "$JAVA_HOME/bin/java" -Xmx1500m -XX:+UseSerialGC -cp "$(cat "$JAVA_LADO/classpath.txt"):$JAVA_LADO/prueba.jar" horizon.juego.Juez \
+  CARPETA_MUNDO=$T/mundo2 timeout 170 nice -n 10 env -u RUSH_GUION_BLOQUES -u CONTADOR_MODS "$JAVA_HOME/bin/java" -Xmx1500m -XX:+UseSerialGC -cp "$(cat "$JAVA_LADO/classpath.txt"):$JAVA_LADO/prueba.jar" horizon.juego.Juez \
     "$SALIDA/$nombre.guion" "$MC_JAR" "$JAVA_LADO/prueba.jar" "$MODS" "$T/fabric2" 2> "$SALIDA/$nombre-arbitro.txt" | grep -aE '^(DISTINTO|ÁRBITRO|    |  )' | cut -c1-300 > "$T/arbitro"
   echo "== árbitro ($*)"; { grep -v "^ÁRBITRO" "$T/arbitro" || true; } | head -${DISTINTOS:-14}; grep "^ÁRBITRO" "$T/arbitro" || true
   grep -q 'todas iguales' "$T/arbitro" || echo "  FALLÓ  el árbitro encontró diferencias, o no tuvo nada que comparar"

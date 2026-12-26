@@ -264,13 +264,35 @@ De los 135 mods del modpack, los que ya encuentran hechas todas las piezas que p
 
 → [Detalles de la fase 13](fase-13/README.md)
 
+### ✅ Fase 14: ¿se puede probar un mod sin escribir nada para él?
+
+**Sí.** Hasta aquí cada mod necesitaba sus comprobaciones a mano. Ahora un robot juega la misma partida en Minecraft y en Horizon, y se compara qué código de cada mod corrió en cada lado:
+
+```mermaid
+flowchart LR
+  V["Una sola partida"] --> M["Minecraft"] --> C{"¿Corrió lo mismo<br/>de cada mod?"}
+  V --> H["Horizon"] --> C
+  C -- "no" --> F["Esto es lo<br/>que falta"]
+```
+
+Pusimos 83 mods a la vez. La prueba encontró sola cuatro errores que no conocíamos, uno de los cuales congelaba el juego, y ya están arreglados. También nos bajó los humos: de lo que los mods le cambian a Minecraft, en Horizon corre **uno de cada tres** cambios.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/graficas/fase-14-mods-oscuro.svg">
+  <img alt="Gráfica de 83 mods: 9 corren todo, 19 corren una parte, 14 no corren ninguno de sus cambios, 14 solo agregan cosas, 25 son solo datos y 2 falta provocarlos" src="docs/graficas/fase-14-mods-claro.svg">
+</picture>
+
+Ahora sabemos cuáles faltan, función por función, y por dónde conviene seguir.
+
+→ [Detalles de la fase 14](fase-14/README.md) · [Qué corre de cada mod](fase-14/resultados.md)
+
 ## Qué falta
 
 | Falta | Por qué importa |
 |---|---|
-| **El resto del modpack** | Hay 37 probados de 135. Los que siguen piden archivos de datos propios y avisos de criaturas. [El plan, grupo por grupo](docs/ruta.md) |
+| **El resto del modpack** | De sus 135 mods, 37 están revisados a mano y 83 cargan juntos. [El plan, grupo por grupo](docs/ruta.md) |
 | **Mods que agregan criaturas** | No está hecho. De las que ya existen, Horizon solo le presta a Java las vacas, aunque las 92 especies funcionan en nuestro programa de prueba |
-| **Mods que cambian lo de siempre** | Un mod que modifique, por ejemplo, el horno de Minecraft todavía no se nota: fuera de las vacas y de los clics, Java solo decide sobre lo que el mod agrega |
+| **Mods que cambian lo de siempre** | De los cambios que los mods le hacen a Minecraft corre uno de cada tres. Fuera de las vacas y de los clics, Java solo decide sobre lo que el mod agrega. [Lo que falta, por tema](fase-14/README.md#lo-que-falta) |
 | **Instalarlo con un clic** | Ya es un mod nativo, pero hoy se compila con un script, y hay que repetirlo para agregar un mod |
 | **Varios jugadores** | El código los tiene en cuenta en algunas partes, pero nunca lo hemos probado |
 | **Terminar Farmer's Delight** | Faltan el libro de recetas y otros detalles. [La lista completa](fase-11/README.md#lo-que-todavía-no-cubre) |
@@ -315,8 +337,8 @@ Se puede, y hay [un plan para eso](docs/planes/03-portador-universal.md). Pero h
 **¿Meter Java no le quita a Horizon la ventaja de velocidad?**
 En parte, solo en lo que los mods cambian. En los packs medidos, eso es del 2 al 4 % de los métodos de la lógica del juego. Cuánto código más termina corriendo en Java es una de las preguntas abiertas.
 
-**¿Qué porcentaje de mods funcionaría?**
-No lo sabemos. Los porcentajes del plan son estimaciones, y la fase 3 midió el tamaño del trabajo, no la compatibilidad.
+**¿Qué porcentaje de mods funciona?**
+De los 83 que cargamos juntos, 9 corren completos, 14 solo agregan cosas y corren casi enteros, y 25 son solo datos. A los demás les falta una parte o todo. [La lista completa](fase-14/resultados.md). Con otros mods puede ser distinto.
 
 **¿Esto distribuye código de Minecraft?**
 No. Todo se genera en tu computadora con tu copia, y nada de eso se sube aquí.
@@ -344,6 +366,7 @@ No. Todo se genera en tu computadora con tu copia, y nada de eso se sube aquí.
 | [`fase-11/`](fase-11/README.md) | Farmer's Delight en Horizon: las herramientas que lo preparan y sus pruebas |
 | [`fase-12/`](fase-12/README.md) | 36 mods de un modpack, juntos: qué hace cada uno y sus pruebas |
 | [`fase-13/`](fase-13/README.md) | Mensajes, comandos y dibujos en pantalla, con AppleSkin y otros tres mods |
+| [`fase-14/`](fase-14/README.md) | La prueba automática para cualquier mod, y [qué corre de cada uno](fase-14/resultados.md) |
 | [`mod/`](mod/README.md) | El mod nativo para Horizon, que crece desde la fase 9. **Lo más avanzado del proyecto** |
 | [`capa/`](capa/README.md) | El código de Java que comparten las fases 2 y 4 a 13 |
 

@@ -1,0 +1,418 @@
+# La vuelta general: lo que hace cualquiera en una partida, sin pensar en ningún mod.
+# Los renglones con / son comandos; los demás, botones. "limpia" deja la plataforma como al principio.
+# Las camas van con "strict": sin eso, la primera mitad se quita sola porque le falta la otra.
+# Estamos parados en 0.5 200 0.5, sobre piedra, mirando hacia el sur (+z).
+
+paso picar
+/setblock 0 200 3 oak_log
+/setblock 0 201 3 oak_log
+/setblock 0 202 3 oak_log
+/setblock 0 203 3 oak_leaves[persistent=false]
+mano diamond_axe
+apunta 0.5 200.5 3.5
+pega 1.2
+/setblock 0 200 3 smooth_stone_slab[type=double]
+mano diamond_pickaxe
+espera 0.3
+pega 1
+espera 0.3
+
+paso poner
+limpia
+mano stone
+apunta 0.5 200 2.5
+usa
+/setblock 2 202 3 stone
+mano lantern
+apunta 2.5 202 3.5
+usa
+mano torch
+apunta 0.5 200.5 2.1
+usa
+espera 0.2
+
+paso puertas
+limpia
+mano oak_door
+apunta 0.5 200 3.3
+usa
+espera 0.3
+/setblock 2 200 3 lever[face=floor]
+/setblock -2 200 3 oak_fence_gate
+mano air
+apunta 0.5 200.5 3.1
+usa
+espera 0.2
+apunta 2.5 200.2 3.5
+usa
+espera 0.2
+apunta -1.5 200.5 3.5
+usa
+espera 0.2
+
+paso comer
+/effect give @s hunger 2 100
+/item replace entity @s hotbar.1 with cooked_beef 4
+/item replace entity @s hotbar.2 with golden_apple 2
+espera 2.2
+mira 180 0
+casilla 2
+usa 1.8
+casilla 3
+usa 1.8
+casilla 1
+
+paso herirse
+/damage @s 5
+espera 0.4
+/tp @s 0.5 206 0.5
+espera 1
+/effect give @s regeneration 3 3
+/effect give @s poison 2 1
+espera 0.6
+/effect clear @s
+
+paso moverse
+mira 90 0
+camina 0.6
+agachado si
+camina 0.6
+salta 0.1
+agachado no
+salta 0.2
+espera 0.4
+/tp @s 0.5 200 0.5
+
+paso pelear
+limpia
+/summon zombie 0.5 200 3 {NoAI:1b,Health:8f}
+/summon pig 2.5 200 3 {NoAI:1b,Health:4f}
+mano diamond_sword
+apunta 0.5 201 3
+pega
+espera 0.7
+pega
+apunta 2.5 200.5 3
+espera 0.4
+pega
+espera 1.2
+/summon experience_orb 0.5 200 1.5 {Value:7}
+/summon experience_orb 0.5 200 1.6 {Value:7}
+/summon experience_orb 0.5 200 1.7 {Value:3}
+espera 0.8
+
+paso arco
+limpia
+/summon zombie 0.5 200 5 {NoAI:1b,Health:10f}
+/item replace entity @s hotbar.8 with arrow 8
+mano bow
+apunta 0.5 201 5
+usa 1.1
+espera 0.6
+
+paso granja
+limpia
+/summon cow 0.5 200 3
+/summon cow 2 200 3
+/summon sheep -2 200 3 {NoAI:1b}
+mano wheat 16
+espera 1.5
+apunta @cow
+usa
+espera 0.2
+apunta @cow
+usa
+mano shears
+apunta @sheep
+usa
+mano lead 2
+apunta @cow
+usa
+espera 0.4
+/setblock 3 200 0 oak_fence
+apunta 3.5 200.5 0.5
+usa
+espera 0.5
+
+paso cultivos
+limpia
+/fill -4 199 4 4 199 4 farmland[moisture=7]
+/fill -4 199 5 4 199 5 grass_block
+/setblock -5 199 5 water
+/setblock -4 200 4 wheat
+/setblock -3 200 4 carrots
+/setblock -2 200 4 melon_stem
+/setblock -1 200 4 pumpkin_stem
+/setblock 0 200 4 beetroots
+/setblock 1 200 5 sweet_berry_bush[age=2]
+/setblock 2 200 5 oak_sapling
+/setblock 3 200 5 bamboo_sapling
+/setblock 4 200 5 bamboo
+/setblock -4 200 5 sugar_cane
+/setblock -3 200 6 jungle_log
+/setblock -3 200 5 cocoa[facing=south]
+/weather rain
+/gamerule random_tick_speed 300
+espera 2.5
+/gamerule random_tick_speed 0
+/tp @s 1.5 200 4.6 0 0
+camina 0.5
+espera 0.3
+/tp @s 0.5 200 0.5
+mano bone_meal 8
+apunta -3.5 200.1 4.5
+usa
+espera 0.2
+/weather clear
+
+paso criaturas
+limpia
+/summon rabbit 2 200 2
+/summon spider -4 200 4
+/summon creeper 4 200 5
+/summon iron_golem 4 200 3
+/summon chicken 1 200 4
+/summon wolf -3 200 -3
+/summon goat 3 200 -4
+espera 3.5
+/kill @e[type=creeper]
+
+paso cobre
+limpia
+/setblock -3 200 3 copper_chest
+/setblock 3 200 3 chest
+/item replace block -3 200 3 container.0 with cobblestone 20
+/item replace block 3 200 3 container.0 with cobblestone 2
+/summon copper_golem -2 200 1
+espera 8
+
+paso aldeano
+limpia
+/summon villager 0.5 200 3 {NoAI:1b,VillagerData:{profession:"minecraft:farmer",level:2,type:"minecraft:plains"}}
+espera 0.6
+mano emerald 8
+apunta 0.5 201 3
+usa
+espera 0.6
+cierra
+/summon villager 4 200 3
+/setblock 3 200 3 composter
+/setblock 5 200 -3 red_bed[part=foot,facing=south] strict
+/setblock 5 200 -2 red_bed[part=head,facing=south] strict
+mano oak_door
+apunta 1.5 200 2.3
+usa
+espera 2
+
+paso pistones
+limpia
+/setblock 0 200 3 sticky_piston[facing=up]
+/setblock 0 201 3 slime_block
+/setblock 1 200 3 redstone_lamp
+/setblock 1 200 4 repeater[facing=north]
+/summon armor_stand 0.5 202 3.5
+/setblock 0 200 2 lever[face=floor]
+mano air
+apunta 0.5 200.2 2.5
+usa
+espera 0.6
+usa
+espera 0.6
+
+paso caballo
+limpia
+/summon horse 0.5 200 3 {NoAI:1b,Tame:1b,equipment:{saddle:{id:"minecraft:saddle"}}}
+espera 0.4
+mano diamond_horse_armor
+apunta 0.5 201 3
+usa
+espera 0.3
+mano air
+usa
+espera 0.5
+inventario
+espera 0.5
+cierra
+camina 0.4
+agachado si
+espera 0.3
+agachado no
+/tp @s 0.5 200 0.5
+
+paso cajas
+limpia
+/setblock 0 200 3 chest
+/setblock 2 200 3 barrel
+/setblock 2 199 3 hopper
+/item replace block 2 200 3 container.0 with apple 5
+mano air
+/item replace entity @s hotbar.2 with cobblestone 32
+apunta 0.5 200.4 3.2
+usa
+espera 0.4
+toca 52 150 shift
+toca 16 26
+toca 34 26
+espera 0.2
+cierra
+apunta 2.5 200.5 3.1
+usa
+espera 0.5
+cierra
+inventario
+espera 0.5
+cierra
+
+paso mesas
+limpia
+/xp add @s 30 levels
+/setblock 0 200 3 crafting_table
+/setblock 2 200 3 anvil
+/setblock -2 200 3 enchanting_table
+/setblock 1 200 5 furnace
+/item replace block 1 200 5 container.0 with raw_iron 2
+/item replace block 1 200 5 container.1 with coal
+/fill -4 200 1 -4 201 5 bookshelf
+mano diamond_sword[damage=300]
+apunta 0.5 200.5 3.1
+usa
+espera 0.4
+cierra
+/item replace entity @s hotbar.1 with diamond 3
+apunta 2.5 200.5 3.3
+usa
+espera 0.4
+toca 16 150 shift
+toca 34 150 shift
+espera 0.3
+toca 142 55
+toca 16 150
+cierra
+/clear @s
+mano diamond_sword
+/item replace entity @s hotbar.1 with lapis_lazuli 6
+apunta -1.5 200.4 3.2
+usa
+espera 0.4
+toca 16 150 shift
+toca 34 150 shift
+espera 0.4
+toca 80 21
+espera 0.3
+cierra
+
+paso pociones
+limpia
+/item replace entity @s weapon.mainhand with potion[potion_contents={potion:"minecraft:swiftness"}]
+mira 180 0
+usa 1.8
+/item replace entity @s weapon.mainhand with splash_potion[potion_contents={potion:"minecraft:healing"}]
+mira 0 60
+usa
+espera 0.6
+/effect clear @s
+
+paso agua
+limpia
+/fill 1 199 1 6 199 6 water
+/setblock -3 200 3 powder_snow
+/item replace entity @s armor.feet with diamond_boots[enchantments={frost_walker:2}]
+/summon squid 5 199 5
+/tp @s 1.5 200 1.5
+mira 315 0
+camina 0.8
+espera 0.4
+/tp @s -2.5 201 3.5
+espera 0.6
+/tp @s 0.5 200 0.5
+/item replace entity @s armor.feet with air
+
+paso bote
+limpia
+/fill 1 199 1 6 199 6 water
+mano oak_boat
+apunta 2.5 199.9 2.5
+usa
+espera 0.5
+mano air
+apunta @oak_boat
+usa
+espera 0.4
+camina 0.8
+agachado si
+espera 0.3
+agachado no
+/tp @s 0.5 200 0.5
+/summon oak_boat 2.5 200 2.5
+espera 0.3
+mano stone
+apunta @oak_boat
+pega
+espera 0.6
+pega
+/tp @s 0.5 200 0.5
+
+paso mapa
+limpia
+mano map
+mira 180 0
+usa
+espera 0.6
+
+paso soltar
+mano cobblestone 5
+tira
+tira
+espera 1.8
+/summon item 0.5 200 2 {Item:{id:"minecraft:diamond",count:2}}
+espera 0.8
+
+paso explosion
+limpia
+/gamemode creative
+/summon tnt 5 200 5 {fuse:10}
+/setblock 0 200 3 dirt
+mano diamond_sword
+espera 1
+/summon zombie 0.5 200 3 {NoAI:1b}
+apunta 0.5 201 3
+espera 0.2
+pega
+espera 0.3
+/gamemode survival
+
+paso dormir
+limpia
+# lo que muere tarda un segundo en desaparecer, y taparía la cama
+espera 1.1
+/time set 14000
+/setblock 0 200 3 red_bed[part=foot,facing=south] strict
+/setblock 0 200 4 red_bed[part=head,facing=south] strict
+mano air
+apunta 0.5 200.5 3.5
+usa
+espera 1.5
+cierra
+/time set noon
+/tp @s 0.5 200 0.5
+
+paso morir
+limpia
+mano iron_ingot 3
+/kill @s
+espera 1
+revive
+espera 1
+/tp @s 0.5 200 0.5
+espera 0.6
+
+paso portal
+limpia
+/fill -1 200 3 2 204 3 obsidian
+/fill 0 201 3 1 203 3 nether_portal[axis=x]
+/gamemode creative
+/tp @s 0.5 201 3.5
+espera 4
+/gamemode survival
+/execute in overworld run tp @s 0.5 200 0.5
+espera 2

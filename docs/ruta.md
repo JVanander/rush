@@ -55,13 +55,16 @@ Solo se decide al terminar un grupo, nunca en medio.
   <img alt="Gráfica: hoy 84 de 135 mods tienen todas sus piezas; con archivos de datos, 95; con avisos de criaturas, 104; con datos del mundo, barcos y ropa, 118; con colores y edificios, 125; con criaturas, 127; con lo demás, 135" src="graficas/ruta-grupos-claro.svg">
 </picture>
 
-*Cómo leerla: tener las piezas es necesario, pero no alcanza. De los 84 de hoy, 46 traen además Mixins, y a algunos les falta lo suyo. Antes de la [fase 13](../fase-13/README.md) eran 66.*
+*Cómo leerla: tener las piezas es necesario, pero no alcanza. Antes de la [fase 13](../fase-13/README.md) eran 66.*
+
+**¿Y cuántos de esos 84 hacen lo suyo?** Desde la [fase 14](../fase-14/README.md) ya no hay que adivinarlo: una prueba automática los juega en Minecraft y en Horizon, y compara. De los 83 que cargan juntos, 9 corren completos, 19 corren una parte y 14 ninguno de sus cambios. Los demás solo agregan cosas o datos. [La lista, mod por mod](../fase-14/resultados.md).
 
 | Grupo | Estado | Qué hay que construir | Mods de ejemplo |
 |---|---|---|---|
 | **1 y 2** | ✅ [Fase 12](../fase-12/README.md): 36 mods, 33 funcionando | Varios mods a la vez, paquetes de datos, avisos del jugador | Beautify, Stoneworks, Visual Workbench, Gardener's Dream |
 | **3** | ✅ [Fase 13](../fase-13/README.md): 4 mods probados, 10 más cargan | Mensajes entre cliente y servidor, comandos, teclas, dibujos en pantalla | AppleSkin, FallingTree, KleeSlabs |
-| **4** | Sigue | Archivos de datos propios, avisos de criaturas | Client Sort, Universal Bone Meal, Penchant |
+| **Repaso** | Sigue | Lo que la [prueba automática](../fase-14/README.md#lo-que-falta) encontró en los mods que ya cargan, empezando por lo que más se repite: las criaturas y los jugadores | Clumps, Crawl, Take a Seat, Better Nether Map |
+| **4** | | Archivos de datos propios, avisos de criaturas | Client Sort, Universal Bone Meal, Penchant |
 | **5** | | Datos guardados en el mundo, asientos y barcos, ropa | Serene Seasons, Trinkets, Old Cannons |
 | **6** | | Colores, líneas en el mundo y construcciones | Simple Voice Chat, Damage Numbers, Not Enough Trials |
 | **7** | | Criaturas nuevas | Carry On, Useless Reptile |
@@ -78,5 +81,6 @@ Antes falta poder instalarla sin compilar nada. Hoy sigue siendo un script.
 ## Qué tan seguro es esto
 
 - **Medido:** qué piezas y qué Mixins trae cada archivo, y las versiones y descargas que había en Modrinth el 25 de diciembre de 2026.
-- **Probado jugando:** los grupos 1 y 2, y cuatro mods del 3.
+- **Probado a mano:** los grupos 1 y 2, y cuatro mods del 3.
+- **Probado con el robot:** 83 mods a la vez. Dice qué código corre, no cómo se ve.
 - **Estimado por nosotros:** el orden y la dificultad de lo que sigue. Contar piezas leyendo archivos deja escapar cosas, y ya nos pasó: Armor Statues y Superflat World No Slimes parecían listos, pero lo que les falta está escondido en sus librerías.
