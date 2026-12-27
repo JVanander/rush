@@ -76,7 +76,7 @@ El orden puede cambiar. Los Mixins se van conectando en cada grupo, según los m
 
 Sensible MC no permite volver a distribuirlo, así que **no lo vamos a copiar**. Publicaremos nuestra propia lista, con enlaces a la descarga oficial de cada mod, y crecerá con cada grupo que pase las pruebas. Solo entran los mods que funcionan.
 
-Antes falta poder instalarla sin compilar nada. Hoy sigue siendo un script.
+Antes falta una instalación fácil, y es en lo que estamos ahora: vale más que sumar mods que nadie más puede probar. Ya se instala [con una sola orden](../README.md#jugar-con-mods), pero todavía desde una terminal y solo en Linux. Después seguiremos por la pieza que más mods tenga detenidos, sea de mapas, del jugador o de dibujo.
 
 ## Qué tan seguro es esto
 

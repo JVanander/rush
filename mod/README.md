@@ -12,7 +12,7 @@ Lo que sabe hacer hoy:
 
 ## Cómo se usa
 
-Antes hay que haber corrido `build.sh` de la [fase 8](../fase-8/README.md#cómo-correrlo), que prepara Horizon.
+La primera vez `build.sh` descarga de Horizon lo que necesita y saca los datos de tu Minecraft. No hay que compilar Horizon.
 
 ```bash
 export MINECRAFT_DIR=/ruta/a/.minecraft

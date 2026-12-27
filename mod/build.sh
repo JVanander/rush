@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Compila la capa como mod nativo de Horizon, sin compilar Horizon.
-# Antes hay que haber corrido fase-8/build.sh: de ahí salen los datos del juego y
-# horizon-ctl, el programa que lo maneja en las pruebas.
-# La primera vez descarga unos 350 MB de Horizon, más su compilador de Rust.
+# La primera vez descarga unos 350 MB de Horizon, más su compilador de Rust, y saca los datos de tu Minecraft.
+# Para jugar no hace falta nada más. Las pruebas necesitan además horizon-ctl, el programa que maneja
+# el juego desde afuera: lo compila fase-8/build.sh.
 #
 #   bash build.sh                                  la vaca, y los mods de prueba
 #   bash build.sh fabric-api.jar mod.jar [otros]   además, esos mods de Fabric con todo lo que agregan
@@ -21,10 +21,9 @@ cd "$(dirname "$0")"
 export MINECRAFT_DIR MC_VERSION
 LANZADOR=0.2.131
 D=$PWD/../local/nativo
-DATOS=$PWD/../local/horizon/.local/horizon-client/$MC_VERSION
+source datos-donde.sh
 HORIZON=$(sed -n 's/^horizon = "\(.*\)"/\1/p' rush/horizon-mod.toml)
 NIGHTLY=nightly-2026-12-25-${HORIZON:0:7}
-[ -f "$DATOS/horizon-prepare.json" ] || { echo "Primero corre fase-8/build.sh"; exit 1; }
 
 echo "==> 1/5 El lanzador de Horizon"
 if [ ! -x "$D/lanzador/horizon-launcher" ]; then
@@ -35,6 +34,7 @@ if [ ! -x "$D/lanzador/horizon-launcher" ]; then
   (cd "$D/descarga" && grep ' [* ]*horizon-launcher-linux-x86_64.tar.gz$' SHA256SUMS | sha256sum -c -)
   tar -xzf "$D/descarga/horizon-launcher-linux-x86_64.tar.gz" -C "$D/lanzador"
 fi
+[ -f "$DATOS/horizon-prepare.json" ] || { echo "    Los datos del juego, sacados de tu Minecraft"; bash datos.sh "$DATOS"; }
 # El lanzador compila sobre una versión instalada. Solo necesita saber cuál es y dónde están los datos.
 V=$D/casa/versions
 for v in "$NIGHTLY" native-rush; do
@@ -44,7 +44,7 @@ done
 printf '{"base": "%s", "horizon": "%s", "target": "client"}\n' "$NIGHTLY" "$HORIZON" > "$V/native-rush/native-mods.json"
 
 echo "==> 2/5 El lado de Java (el de la fase 7, para la $MC_VERSION)"
-bash ../fase-7/build.sh > /dev/null
+SIN_HOST=1 bash ../fase-7/build.sh > /dev/null
 (
   source ../fase-2/rutas.sh
   rm -rf build/clases; mkdir -p build/clases

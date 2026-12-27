@@ -9,7 +9,7 @@
 set -uo pipefail
 cd "$(dirname "$0")"; F=$PWD; R=$(cd .. && pwd)
 : "${MINECRAFT_DIR:=$R/local/minecraft}"; : "${MC_VERSION:=26.4.1}"; export MINECRAFT_DIR MC_VERSION
-source ../fase-2/rutas.sh
+source ../fase-2/rutas.sh; source ../mod/datos-donde.sh
 export JAVA_HOME="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")}"
 H=$R/local/horizon; CTL=$H/target/fast/horizon-ctl; JAVA_LADO=$R/mod/build/java
 JUEGO_DIR=${JUEGO_DIR:-$(readlink -f "$R/mod/build/juego")}; MODS=$(paste -sd';' "$R/mod/build/mods.txt") || { echo "Primero corre mod/build.sh con el mod"; exit 1; }
@@ -44,7 +44,7 @@ pantalla_virtual() {
 }
 abrir() {
   LD_LIBRARY_PATH="$JAVA_HOME/lib/server" timeout 420 nice -n 10 "${AISLADO[@]}" "${DONDE[@]}" "$JUEGO_DIR/horizon-client" "${FORMA[@]}" --width 854 --height 480 --control-socket "$Z/s.sock" \
-    --resources "$H/.local/horizon-client/$MC_VERSION" --game-dir "$T/juego" --home "$T/casa" >> "$SALIDA/$1.txt" 2>&1 &
+    --resources "$DATOS" --game-dir "$T/juego" --home "$T/casa" >> "$SALIDA/$1.txt" 2>&1 &
   JUEGO=$!
   for _ in $(seq 300); do [ -S "$Z/s.sock" ] && break; kill -0 $JUEGO 2>/dev/null || { echo "  FALLÓ  Horizon no abrió"; tail -5 "$SALIDA/$1.txt"; return 1; }; sleep 0.2; done
   ctl open prueba 8 survival > /dev/null; ctl wait-ready 120 > /dev/null

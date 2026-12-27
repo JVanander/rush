@@ -340,6 +340,21 @@ Los mods de rendimiento, como Sodium o Lithium, quedan fuera a propósito: reemp
 
 ## Pruébalo
 
+### Jugar con mods
+
+Necesitas Linux de 64 bits, un [JDK](https://adoptium.net/) 25 o más nuevo, `gcc`, `git`, `curl`, `unzip`, Python 3, unos 6 GB libres y Minecraft 26.4.1, abierto al menos una vez desde un launcher.
+
+```bash
+bash instalar.sh        # la primera vez descarga Horizon y los mods
+bash mod/jugar.sh       # entra con tu cuenta de Microsoft y juega
+```
+
+Instala [97 archivos de mods](packs/sensible.txt) de Sensible MC que ya probamos juntos, cada uno desde su página oficial en Modrinth. Para usar los tuyos: `bash instalar.sh carpeta-con-jars`. Pueden fallar, porque [no todos funcionan todavía](docs/ruta.md).
+
+Todo queda dentro de la carpeta `local/`, y tu Minecraft no se toca. Es una prueba: no lo uses con un mundo que te importe.
+
+### Correr una de las primeras fases
+
 La fase 7 es la más completa de las que no necesitan compilar Horizon. Necesitas:
 
 - Linux
@@ -357,7 +372,7 @@ El script usa tu copia de Minecraft y no la modifica. La busca en la carpeta de 
 
 ¿No tienes Minecraft instalado? La [fase 1](fase-1/README.md#cómo-compilarlo-y-correrlo) no lo necesita.
 
-**¿Quieres ver los mods en Horizon?** Toma más tiempo, porque la primera vez hay que compilar Horizon entero. Los pasos están en la [fase 11](fase-11/README.md#cómo-correrlo) para Farmer's Delight, y en la [12](fase-12/README.md#cómo-correrlo), la [13](fase-13/README.md#cómo-correrlo), la [15](fase-15/README.md#cómo-correrlo) y la [16](fase-16/README.md#cómo-correrlo) para varios mods.
+**¿Quieres ver los mods en Horizon?** Ya no hace falta compilar Horizon entero: `mod/build.sh` descarga lo necesario y saca los datos de tu Minecraft. Los pasos están en la [fase 11](fase-11/README.md#cómo-correrlo) para Farmer's Delight, y en la [12](fase-12/README.md#cómo-correrlo), la [13](fase-13/README.md#cómo-correrlo), la [15](fase-15/README.md#cómo-correrlo) y la [16](fase-16/README.md#cómo-correrlo) para varios mods.
 
 ## Preguntas frecuentes
 
@@ -409,6 +424,9 @@ No. Todo se genera en tu computadora con tu copia, y nada de eso se sube aquí.
 | [`fase-15/`](fase-15/README.md) | Siete mods que cambian criaturas: arañas, gólems, conejos, calamares, vacas y aldeanos |
 | [`fase-16/`](fase-16/README.md) | Cuatro mods que cambian bloques de Minecraft: cultivos, arbustos, faroles y cercas |
 | [`fase-17/`](fase-17/README.md) | Los animales de los mods, a la mitad de costo, y cómo medirlo |
+| [`instalar.sh`](instalar.sh) y [`packs/`](packs/) | Instala todo con una orden, y la lista de mods que usa |
+| [`probar.sh`](probar.sh) | Todas las pruebas que se juegan en Horizon, en una sola ronda |
+| [`docs/cambios.md`](docs/cambios.md) | Registro de lo pequeño que cambia entre fases |
 | [`mod/`](mod/README.md) | El mod nativo para Horizon, que crece desde la fase 9. **Lo más avanzado del proyecto** |
 | [`capa/`](capa/README.md) | El código de Java que comparten las fases 2 y 4 a 16 |
 

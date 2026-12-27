@@ -40,6 +40,8 @@ jar --create --file build/mod-granja.jar -C build/clases/mod .
 # El jar de Minecraft NO va en el classpath: lo carga el CargadorCascaron.
 echo "$PWD/build/capa-runtime.jar:$CP" > build/classpath.txt
 
+# El mod de Horizon solo usa el lado de Java.
+[ -z "${SIN_HOST:-}" ] || exit 0
 echo "==> Host de Rust"
 cargo build --release --manifest-path rust-host/Cargo.toml
 echo; echo "Listo. Ahora corre:  bash run.sh   o   bash probar.sh"

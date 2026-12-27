@@ -32,7 +32,7 @@ public final class Cliente {
     /** El hilo de la ventana de Horizon, que es donde pasan los tics del cliente. */
     static Thread hilo;
     /** Horizon dibuja, adivina clics y avanza el cliente en hilos distintos, de uno en uno. Quien tiene el candado es el cliente. */
-    static boolean enSuHilo() { return Thread.currentThread() == hilo || Thread.holdsLock(Prediccion.class); }
+    public static boolean enSuHilo() { return Thread.currentThread() == hilo || Thread.holdsLock(Prediccion.class); }
 
     public static synchronized Minecraft mudo() {
         if (mc == null) {
