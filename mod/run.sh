@@ -37,7 +37,7 @@ CASO=$([ $ESPECIE = cow ] || echo "-$ESPECIE")${ZOMBI:+-zombi}${JUGADOR:+-jugado
 SALIDA=$PWD/build/salida$CASO.txt; GUION=$T/guion.txt
 ctl() { "$CTL" --socket "$T/s.sock" "$@"; }
 cerrar() { ctl quit >/dev/null 2>&1 || true; [ -z "${JUEGO:-}" ] || wait "$JUEGO" 2>/dev/null || true; rm -rf "$T"; }
-trap cerrar EXIT
+trap cerrar EXIT; trap 'echo "La prueba se cortó en la línea $LINENO de run.sh. Lo último que dijo el juego:"; tail -5 "$SALIDA" 2>/dev/null' ERR
 
 mkdir -p "$T"/{casa,datos,config,juego,mundo,mundo2,fabric2}
 export HORIZON_HOME=$T/casa HORIZON_LAUNCHER_HOME=$T/casa XDG_DATA_HOME=$T/datos XDG_CONFIG_HOME=$T/config HORIZON_NO_AUDIO=1 HORIZON_LAUNCHER_NO_SELF_UPDATE=1

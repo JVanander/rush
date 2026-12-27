@@ -300,13 +300,25 @@ Repetimos cada turno de 35 especies en Minecraft puro con los mismos mods: 250 6
 
 → [Detalles de la fase 15](fase-15/README.md)
 
+### ✅ Fase 16: ¿y a los bloques de siempre?
+
+**Sí.** Muchos mods no agregan bloques: cambian el trigo, los arbustos o los faroles que ya trae Minecraft. Ahora rush averigua solo qué parte de cada bloque cambiaron tus mods, y esa parte la hace Java. El resto sigue en Horizon.
+
+![Dos campos de trigo iguales bajo la lluvia. El de la izquierda está al aire libre y se pone amarillo mucho antes que el de la derecha, que tiene un techo de vidrio](fase-16/lluvia.gif)
+
+*Con el mod Crops Love Rain, los cultivos crecen más rápido si se mojan. El campo de la derecha tiene un techo de vidrio.*
+
+También hay faroles que cuelgan de la pared y arbustos que no pinchan si llevas pantalones. En la prueba automática corren 23 cambios más que antes, y ninguno dejó de correr.
+
+→ [Detalles de la fase 16](fase-16/README.md)
+
 ## Qué falta
 
 | Falta | Por qué importa |
 |---|---|
 | **El resto del modpack** | De sus 135 mods, 44 están revisados a mano y 83 cargan juntos. [El plan, grupo por grupo](docs/ruta.md) |
 | **Mods que agregan criaturas** | No está hecho. Los que cambian a las que ya existen sí funcionan, salvo en [unos casos](fase-15/README.md#lo-que-todavía-no-cubre) |
-| **Mods que cambian lo de siempre** | De los cambios que los mods le hacen a Minecraft corren 213 de 578. Las criaturas ya están; faltan los bloques, los mapas y mucho de lo que se dibuja. [Lo que falta, por tema](fase-14/README.md#lo-que-falta) |
+| **Mods que cambian lo de siempre** | De los cambios que los mods le hacen a Minecraft corren 236 de 575. Las criaturas y los bloques ya están, en su mayor parte; faltan los mapas, el jugador y mucho de lo que se dibuja. [Lo que falta, por tema](fase-14/README.md#lo-que-falta) |
 | **Instalarlo con un clic** | Ya es un mod nativo, pero hoy se compila con un script, y hay que repetirlo para agregar un mod |
 | **Varios jugadores** | El código los tiene en cuenta en algunas partes, pero nunca lo hemos probado |
 | **Terminar Farmer's Delight** | Faltan el libro de recetas y otros detalles. [La lista completa](fase-11/README.md#lo-que-todavía-no-cubre) |
@@ -332,12 +344,12 @@ El script usa tu copia de Minecraft y no la modifica. La busca en la carpeta de 
 
 ¿No tienes Minecraft instalado? La [fase 1](fase-1/README.md#cómo-compilarlo-y-correrlo) no lo necesita.
 
-**¿Quieres ver los mods en Horizon?** Toma más tiempo, porque la primera vez hay que compilar Horizon entero. Los pasos están en la [fase 11](fase-11/README.md#cómo-correrlo) para Farmer's Delight, y en la [12](fase-12/README.md#cómo-correrlo), la [13](fase-13/README.md#cómo-correrlo) y la [15](fase-15/README.md#cómo-correrlo) para varios mods.
+**¿Quieres ver los mods en Horizon?** Toma más tiempo, porque la primera vez hay que compilar Horizon entero. Los pasos están en la [fase 11](fase-11/README.md#cómo-correrlo) para Farmer's Delight, y en la [12](fase-12/README.md#cómo-correrlo), la [13](fase-13/README.md#cómo-correrlo), la [15](fase-15/README.md#cómo-correrlo) y la [16](fase-16/README.md#cómo-correrlo) para varios mods.
 
 ## Preguntas frecuentes
 
 **¿Puedo usar esto para jugar?**
-Puedes abrirlo y probar los mods de las listas: [36 de la fase 12](fase-12/mods.md), [4 de la 13](fase-13/mods.md) y [8 de la 15](fase-15/mods.md). No lo uses en un mundo que te importe: es una prueba de que la idea funciona, no un producto.
+Puedes abrirlo y probar los mods de las listas: [36 de la fase 12](fase-12/mods.md), [4 de la 13](fase-13/mods.md), [8 de la 15](fase-15/mods.md) y [4 de la 16](fase-16/mods.md). No lo uses en un mundo que te importe: es una prueba de que la idea funciona, no un producto.
 
 **¿No existe ya algo así?**
 Sí: [horizon-java-bridge](https://github.com/iaxivers/horizon-java-bridge) está mucho más avanzado y corre mods de Fabric en Horizon, en beta. Sirve sobre todo para mods que agregan cosas. rush empezó por lo que le falta, que es cambiar el comportamiento de lo que ya existe, como el tick de una criatura, y comprueba cada resultado contra Minecraft puro. [Aquí los comparamos](docs/horizon.md#ya-existe-un-puente-de-java).
@@ -382,8 +394,9 @@ No. Todo se genera en tu computadora con tu copia, y nada de eso se sube aquí.
 | [`fase-13/`](fase-13/README.md) | Mensajes, comandos y dibujos en pantalla, con AppleSkin y otros tres mods |
 | [`fase-14/`](fase-14/README.md) | La prueba automática para cualquier mod, y [qué corre de cada uno](fase-14/resultados.md) |
 | [`fase-15/`](fase-15/README.md) | Siete mods que cambian criaturas: arañas, gólems, conejos, calamares, vacas y aldeanos |
+| [`fase-16/`](fase-16/README.md) | Cuatro mods que cambian bloques de Minecraft: cultivos, arbustos, faroles y cercas |
 | [`mod/`](mod/README.md) | El mod nativo para Horizon, que crece desde la fase 9. **Lo más avanzado del proyecto** |
-| [`capa/`](capa/README.md) | El código de Java que comparten las fases 2 y 4 a 15 |
+| [`capa/`](capa/README.md) | El código de Java que comparten las fases 2 y 4 a 16 |
 
 Dentro de cada fase, `rust-host/` es el lado de Rust y `java/` el lado de Java. La fase 3 solo tiene Java y un script de Python.
 

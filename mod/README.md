@@ -8,6 +8,7 @@ Lo que sabe hacer hoy:
 - que un mod de Fabric agregue bloques, objetos, recetas, efectos y pantallas, y que dibuje y suene ([fase 11](../fase-11/README.md))
 - que muchos mods corran juntos, y se enteren cuando alguien usa, rompe o golpea algo ([fase 12](../fase-12/README.md))
 - que se manden mensajes, agreguen comandos y dibujen sobre las barras del juego ([fase 13](../fase-13/README.md))
+- que un mod cambie los bloques que ya trae Minecraft, como el trigo o los faroles ([fase 16](../fase-16/README.md))
 
 ## Cómo se usa
 

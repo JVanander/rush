@@ -85,6 +85,7 @@ impl mod_api::Hooks for Mod {
     fn entity_interact(&self, h: mod_api::HostSide, e: &mut mod_api::EntityInteractEvent<'_>) -> Option<mod_api::InteractionResult> {
         if e.dimension == "minecraft:overworld" { toques::clic_en_criatura(h, 0, e.hand, e.entity, e.stack) } else { None }
     }
+    fn living_incoming_damage(&self, _: &mut dyn mod_api::LevelRandomHost, e: &mut mod_api::LivingIncomingDamageEvent<'_>) -> mod_api::Flow { toques::sin_golpe(e) }
     fn right_click_item(&self, h: mod_api::HostSide, e: &mut mod_api::RightClickItemEvent<'_>) -> mod_api::Flow { toques::clic_con_objeto(h, e) }
     fn break_block(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::BreakBlockEvent<'_>) -> mod_api::Flow { toques::antes_de_romper(h, e) }
     fn player_destroyed_block(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::PlayerDestroyedBlockEvent) { toques::roto(h, e); }

@@ -1,5 +1,6 @@
 package horizon.juego;
 
+import horizon.capa.Injertos;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -37,8 +38,15 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
@@ -349,7 +357,7 @@ public final class Bloques {
     /** Un objeto que todavía no puede volver a usar, y cuántos tics le faltan. */
     public static void espera(String grupo, int tics) { jugador.descansa(grupo, tics); }
 
-    static final int CON_OBJETO = 0, SIN_OBJETO = 1, OBJETO_EN_BLOQUE = 2, OBJETO = 3, EVENTO = 4, EVENTO_OBJETO = 5;
+    static final int CON_OBJETO = 0, SIN_OBJETO = 1, OBJETO_EN_BLOQUE = 2, OBJETO = 3, EVENTO = 4, EVENTO_OBJETO = 5, PONER_OTRO = 6;
 
     /** El jugador usa el bloque, o el objeto que tiene en la mano. El resultado viene en los bits 48 en adelante. */
     public static long usar(int que, int x, int y, int z, int estado, int cara, double hx, double hy, double hz, boolean adentro, boolean otraMano, long hora, long azar) {
@@ -389,6 +397,7 @@ public final class Bloques {
         return switch (que) {
             case CON_OBJETO -> b.useItemOn(s, n, j, mano, donde);
             case SIN_OBJETO -> b.useWithoutItem(n, j, donde);
+            case PONER_OTRO -> Toques.poneOtro(j, s, mano, donde) ? s.useOn(new net.minecraft.world.item.context.UseOnContext(j, mano, donde)) : InteractionResult.PASS;
             case OBJETO_EN_BLOQUE -> s.useOn(new net.minecraft.world.item.context.UseOnContext(j, mano, donde));
             case EVENTO -> j instanceof JugadorRust s1 ? Comienzo.de(() -> s1.gameMode.useItemOn(s1, n, s, mano, donde)) : Eventos.<InteractionResult>disparar(Eventos.BLOQUE, InteractionResult.PASS, j, n, mano, donde);
             case EVENTO_OBJETO -> j instanceof JugadorRust s1 ? Comienzo.de(() -> s1.gameMode.useItem(s1, n, s, mano)) : Eventos.<InteractionResult>disparar(Eventos.OBJETO, InteractionResult.PASS, j, n, mano);
@@ -540,7 +549,7 @@ public final class Bloques {
     static void avisarVecinos(BlockPos p, Block b) { Salidas.avisarVecinos(p.getX(), p.getY(), p.getZ(), Block.getId(b.defaultBlockState())); }
 
     /** La última señal que se le contó a Horizon de cada bloque: guardar algo no siempre la cambia. */
-    private static final java.util.Map<BlockPos, Integer> senales = new java.util.HashMap<>();
+    private static final Map<BlockPos, Integer> senales = new HashMap<>();
     static void avisarComparadores(BlockPos p) {
         if (sustituto != null) return;
         BlockState s = nivel.getBlockState(p);
@@ -627,13 +636,66 @@ public final class Bloques {
                 .map(e -> "turno|" + e.getKey().identifier()).sorted().collect(Collectors.joining("\n"));
     }
 
+    /** Lo que un mod pudo cambiar en un bloque de Minecraft y sabemos pasar por Java, en el orden de los bits. */
+    private static final String[][] DE_SIEMPRE = java.util.stream.Stream.concat(Arrays.stream(DE_BLOQUE).map(v -> Arrays.copyOf(v, v.length, String[].class)),
+            java.util.stream.Stream.<String[]>of(new String[]{"isValidBonemealTarget", "isBonemealSuccess", "performBonemeal"})).toArray(String[][]::new);
+    private static final int ADENTRO = 23; // un mod metió algo en entityInside: ver Toques.anula
+    private static final int ROMPE_JAVA = 1 << 22, AL_ROMPER = 1 << 10 | 1 << 11;
+    private static final Map<Class<?>, Map<Integer, String>> CAMBIADOS = new HashMap<>();
+
+    /** Qué cambiaron los mods en un bloque de Minecraft: el bit de cada cosa y quién la cambió. Lo que está en Block es de todos los bloques, y no cuenta. */
+    private static Map<Integer, String> cambiado(Block b) {
+        return CAMBIADOS.computeIfAbsent(b.getClass(), k -> {
+            var r = new TreeMap<Integer, String>();
+            var clases = new ArrayList<String>();
+            for (Class<?> c = k; c != null && c != Block.class && c != BlockBehaviour.class; c = c.getSuperclass()) clases.add(c.getName());
+            // Los que guardan algo adentro, y dormir: eso lo tiene Horizon, y Java los vería vacíos.
+            if (b instanceof EntityBlock || b instanceof net.minecraft.world.level.block.AbstractBedBlock) return r;
+            if (clases.stream().allMatch(c -> Injertos.cambiados(c).isEmpty())) return r;
+            for (int i = 0; i < DE_SIEMPRE.length; i++) for (String m : DE_SIEMPRE[i]) {
+                String por = cambia(k, m) ? Injertos.porDentro(clases, m) : null;
+                if (por != null) r.putIfAbsent(i, por);
+            }
+            for (String c : clases) if (Injertos.hay(c, "entityInside")) r.put(ADENTRO, "entityInside por " + Injertos.cambiados(c).get("entityInside"));
+            return r;
+        });
+    }
+
+    /** Con qué hiere ese bloque a quien está adentro, si un mod cambió esa parte: "minecraft:sweet_berry_bush". */
+    static List<String> hiere(Block b) {
+        List<String> r = new ArrayList<>();
+        if (!cambiado(b).containsKey(ADENTRO)) return r;
+        for (Class<?> c = b.getClass(); c != Block.class && c != BlockBehaviour.class; c = c.getSuperclass())
+            for (String m : Injertos.llamaA(c.getName(), "entityInside", "net.minecraft.world.damagesource.DamageSources")) try {
+                r.add(((net.minecraft.world.damagesource.DamageSource) net.minecraft.world.damagesource.DamageSources.class.getMethod(m).invoke(nivel.damageSources())).typeHolder().getRegisteredName());
+            } catch (ReflectiveOperationException x) { /* pide a alguien: no es el daño de un bloque */ }
+        return r;
+    }
+
+    /** Los bloques de Minecraft que un mod cambió por dentro, como "siempre|minecraft:wheat". Se pregunta al compilar. */
+    public static String cambiados() {
+        StringBuilder sb = new StringBuilder();
+        for (Block b : BuiltInRegistries.BLOCK) {
+            Identifier id = BuiltInRegistries.BLOCK.getKey(b);
+            if (!id.getNamespace().equals("minecraft") || cambiado(b).isEmpty()) continue;
+            sb.append("siempre|").append(id).append('\n');
+            System.err.println("[rush] " + id + " pasa por Java: " + new TreeSet<>(cambiado(b).values()));
+        }
+        return sb.toString();
+    }
+
     /** Un bit por cada cosa que este bloque hace a su manera. A lo demás ni se le pregunta. */
     public static int ganchos(String id) {
         Identifier i = Identifier.parse(id);
         if (!BuiltInRegistries.BLOCK.containsKey(i)) return 0;
-        Testigo.nuestro(id);
         Block b = BuiltInRegistries.BLOCK.getValue(i);
         int bits = 0;
+        if (i.getNamespace().equals("minecraft")) { // de los de siempre, solo lo que un mod cambió
+            for (int k : cambiado(b).keySet()) bits |= 1 << k;
+            return (bits & AL_ROMPER) != 0 ? bits | ROMPE_JAVA : bits;
+        }
+        Testigo.nuestro(id);
+        bits |= ROMPE_JAVA;
         for (int k = 0; k < DE_BLOQUE.length; k++) for (Object m : DE_BLOQUE[k]) if (cambia(b.getClass(), (String) m)) bits |= 1 << k;
         for (int k = 0; k < MAS_DE_BLOQUE.length; k++) if (cambia(b.getClass(), MAS_DE_BLOQUE[k])) bits |= 1 << DESDE + k;
         if (b instanceof BonemealableBlock) bits |= 1 << 12;

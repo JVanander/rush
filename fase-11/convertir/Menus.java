@@ -13,7 +13,8 @@ public final class Menus {
         Files.writeString(Path.of(a[4]), (String) p.getMethod("menus").invoke(null));
         Files.writeString(Path.of(a[5]), (String) Puente.clase("horizon.juego.Huespedes").getMethod("lanzables").invoke(null));
         Files.writeString(Path.of(a[6]), (String) p.getMethod("carteles").invoke(null));
-        Files.writeString(Path.of(a[7]), p.getMethod("comandos").invoke(null) + "\n" + Puente.clase("horizon.juego.Bloques").getMethod("conTurno").invoke(null) + "\n" + Puente.clase("horizon.juego.Turnos").getMethod("especies").invoke(null));
+        Files.writeString(Path.of(a[7]), p.getMethod("comandos").invoke(null) + "\n" + Puente.clase("horizon.juego.Bloques").getMethod("conTurno").invoke(null) + "\n" + Puente.clase("horizon.juego.Turnos").getMethod("especies").invoke(null)
+                + "\n" + Puente.clase("horizon.juego.Bloques").getMethod("cambiados").invoke(null));
         System.exit(0); // el servidor de Minecraft deja hilos abiertos
     }
 }

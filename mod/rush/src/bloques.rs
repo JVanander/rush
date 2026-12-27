@@ -155,13 +155,13 @@ enum M { Adoptar, Nombres, Ganchos, GanchosObjeto, TicAzaroso, Tic, Vecino, AlPo
     Colocar, Colocado, Jugador, Casilla, Usar, Romper, TicEntidad, AntesDeQuitar, Pendiente, Vaciar, Efecto, Terminar, AlComer, Cerrar, Experiencia, Espera,
     // Desde aquí son de horizon.juego.Toques.
     UsoTic, SoltarUso, TocarCriatura, Pegar, Pisar, Caer, Dentro, Impacto, EfectoToca, EfectoTic, Comparador, Copiar, Dispensador, Botin, QueEscuchan, Rarezas, SeUne,
-    AntesDeRomper, Roto, GolpearBloque, GolpearCriatura, Entra, Sale, TicGeneral, Mensajes, Recibe, TicJugador, AvisaVecinos, Velocidad, Orbe, Ambiente, Muere, Repone,
+    AntesDeRomper, Roto, GolpearBloque, GolpearCriatura, Entra, Sale, TicGeneral, Mensajes, Recibe, TicJugador, AvisaVecinos, Velocidad, Orbe, Ambiente, Muere, Repone, Anula,
     // Y estos, de horizon.juego.Comandos.
     Comando, ComandoDeNadie }
 const DE_BLOQUES: usize = M::UsoTic as usize;
 const DE_TOQUES: usize = M::Comando as usize;
 
-const METODOS: [(&str, &str); 64] = [
+const METODOS: [(&str, &str); 65] = [
     ("adoptar", "()V"), ("nombres", "()Ljava/lang/String;"), ("ganchos", "(Ljava/lang/String;)I"), ("ganchosObjeto", "(Ljava/lang/String;)I"),
     ("ticAzaroso", "(IIIIJJ)J"), ("tic", "(IIIIJJ)J"), ("vecino", "(IIIIIZJJ)J"), ("alPoner", "(IIIIIZJJ)J"), ("forma", "(IIIIIIJ)I"),
     ("sobrevive", "(IIIIJ)Z"), ("aceptaHuesos", "(IIIIJ)Z"), ("hacenEfectoHuesos", "(IIIIJJ)J"), ("huesos", "(IIIIJJ)J"),
@@ -176,7 +176,7 @@ const METODOS: [(&str, &str); 64] = [
     ("rarezas", "()Ljava/lang/String;"), ("seUne", "(IIIZ)I"),
     ("antesDeRomper", "(IIIIJJ)J"), ("roto", "(IIII[BJJ)J"), ("golpearBloque", "(IIIIJJ)J"), ("golpearCriatura", "(IJJ)J"), ("entra", "(Ljava/lang/String;IZJJ)J"), ("sale", "(JJJJ)J"), ("ticGeneral", "(IJJ)J"),
     ("mensajes", "()I"), ("recibe", "(JJ)J"), ("ticJugador", "(JJ)J"), ("avisaVecinos", "(IIIIIJ)V"), ("velocidad", "(IIIIFJ)F"), ("orbe", "(IIIDDDJJ)J"), ("ambiente", "(Ljava/lang/String;)V"),
-    ("muere", "(ILjava/lang/String;IJJ)J"), ("repone", "(IJJJ)J"),
+    ("muere", "(ILjava/lang/String;IJJ)J"), ("repone", "(IJJJ)J"), ("anula", "(IIIIJJ)J"),
     ("comando", "(Ljava/lang/String;IDDDFFJJ)J"), ("comandoDeNadie", "(Ljava/lang/String;IIDDDFFJJ)J"),
 ];
 
@@ -232,7 +232,11 @@ fn conectar(vm: &'static JavaVM, clase: impl Fn(&str) -> Result<GlobalRef>) -> R
     // Qué cambia cada bloque y cada objeto. A lo que no cambia, ni se le pregunta.
     let (b, o) = PEDIDOS.get_or_init(Default::default);
     let bits = |m, id: &str| -> Result<u32> { let t = env.new_string(id)?; let r = j.entero(m, &[obj(&t)])? as u32; Ok(r) };
-    let _ = BLOQUES.set(b.iter().map(|(k, id)| Ok((*k, bits(M::Ganchos, id)?))).collect::<Result<_>>()?);
+    // Para comparar: con RUSH_SIN_BLOQUES=1, los de Minecraft los atiende Horizon, como si ningún mod los hubiera cambiado.
+    let sin = std::env::var_os("RUSH_SIN_BLOQUES").is_some();
+    let bloques: HashMap<BlockKey, u32> = b.iter().map(|(k, id)| Ok((*k, if sin && id.starts_with("minecraft:") { 0 } else { bits(M::Ganchos, id)? }))).collect::<Result<_>>()?;
+    toques::HAY_QUE_ANULAR.store(bloques.values().any(|b| b & ANULA != 0), std::sync::atomic::Ordering::Relaxed);
+    let _ = BLOQUES.set(bloques);
     toques::conectar(&j, &clase)?;
     let _ = OBJETOS.set(o.iter().map(|(k, id)| Ok((*k, bits(M::GanchosObjeto, id)?))).collect::<Result<_>>()?);
     Ok(j)
@@ -251,7 +255,9 @@ impl Java {
         let mut env = jvm::entrar(self.vm)?;
         let n = m as usize;
         let (de, nombre) = if n < DE_BLOQUES { (&self.clase, "Bloques") } else if n < DE_TOQUES { (&self.toques, "Toques") } else { (&self.comandos, "Comandos") };
+        let antes = midiendo().then(Instant::now);
         let r = unsafe { env.call_static_method_unchecked(<&JClass>::from(de.as_obj()), self.metodos[n], tipo, args) };
+        if let Some(antes) = antes { VECES[n].fetch_add(1, Ordering::Relaxed); TARDA[n].fetch_add(antes.elapsed().as_nanos() as u64, Ordering::Relaxed); }
         jvm::revisar(&mut env, r).with_context(|| format!("en {nombre}.{}", METODOS[n].0))
     }
     /// El mundo que ve este equipo empieza de nuevo.
@@ -394,6 +400,10 @@ const PISAR: u32 = 1 << 18;
 const CAER: u32 = 1 << 19;
 const DENTRO: u32 = 1 << 20;
 const COPIAR: u32 = 1 << 21;
+/// Romperlo lo hace Java: los de los mods siempre, y los de Minecraft solo si un mod cambió esa parte.
+const ROMPER: u32 = 1 << 22;
+/// Un mod metió algo en lo que pasa al estar dentro de un bloque de Minecraft: ver toques::mirar_alrededor.
+const ANULA: u32 = 1 << 23;
 /// Lo que devuelve usar() cuando el mod quiso abrir una pantalla.
 const ABRIR: i32 = 6;
 /// Y cuando empezó a usar algo poco a poco.
@@ -429,6 +439,8 @@ pub fn registrar(r: &mut dyn Registrar, lista: &str) {
             (Some("componente" | "cambio" | "pestana" | "oficio" | "criatura" | "momento"), ..) => {} // los usan `component_types`, `modify_default_components`, `edit_creative_mode_tab_contents` y `register_villager_professions`, en lib.rs
             (Some("proyectil"), Some(id), _) => { proyectiles.insert(id.to_string()); }
             (Some("turno"), Some(id), _) => con_turno.push(id),
+            // Un bloque de Minecraft que un mod cambió por dentro. Java hace solo esa parte; lo demás sigue en Horizon.
+            (Some("siempre"), Some(id), _) => if !con_entidad.contains(id) { let k = r.block_key(id); r.block_part(k, Bloque); b.push((k, id.to_string())); },
             _ => {}
         }
     }
@@ -615,7 +627,7 @@ impl BlockPart for Bloque {
     /// Romperlo lo hace Java de principio a fin, como en ServerPlayerGameMode.destroyBlock: lo que
     /// suelta puede depender de código del mod. "Falso" le dice a Horizon que ya no haga nada más.
     fn on_destroyed_by_player(&self, h: &mut dyn ServerHost, e: &mut OnDestroyedByPlayerEvent<'_>) -> Option<bool> {
-        if !le_importa(e.state, !0) { return None; }
+        if !le_importa(e.state, ROMPER) { return None; }
         let nivel = h.player(e.player)?.level(&*h)?;
         if !en_la_superficie(h, nivel) { return None; }
         let m = mano_todo(h, nivel);
@@ -824,16 +836,27 @@ pub fn fin_del_tick(h: &mut dyn ServerHost, nivel: LevelRef) {
     medir();
 }
 
-/// Cuánto cuesta, una vez por minuto de juego, si se pide con RUSH_MEDIR_BLOQUES.
+/// Cuántas veces se llamó a cada método de Java, y cuánto tardó. Solo si se está midiendo.
+static VECES: [AtomicU64; METODOS.len()] = [const { AtomicU64::new(0) }; METODOS.len()];
+static TARDA: [AtomicU64; METODOS.len()] = [const { AtomicU64::new(0) }; METODOS.len()];
+fn midiendo() -> bool {
+    static SI: OnceLock<bool> = OnceLock::new();
+    *SI.get_or_init(|| std::env::var_os("RUSH_MEDIR_BLOQUES").is_some())
+}
+
+/// Cuánto cuesta, cada diez segundos de juego, si se pide con RUSH_MEDIR_BLOQUES. Al final, los ocho métodos que más tardan.
 fn medir() {
     static TICKS: AtomicU64 = AtomicU64::new(0);
-    static SI: OnceLock<bool> = OnceLock::new();
-    if !*SI.get_or_init(|| std::env::var_os("RUSH_MEDIR_BLOQUES").is_some()) { return; }
+    if !midiendo() { return; }
     let t = TICKS.fetch_add(1, Ordering::Relaxed) + 1;
     if t % 200 != 0 { return; }
     let [n, ns, en, ens] = [0, 1, 2, 3].map(|k| CUENTA[k].swap(0, Ordering::Relaxed) as f64);
     eprintln!("[rush] bloques de mods, por tick: {:.2} entradas a Java, {:.1} µs; de ellas {:.2} entidades de bloque ({:.1} µs cada una); {} cambiadas por Horizon",
         n / 200.0, ns / 200e3, en / 200.0, ens / 1e3 / en.max(1.0), REHECHAS.swap(0, Ordering::Relaxed));
+    let mut m: Vec<_> = METODOS.iter().zip(VECES.iter().zip(&TARDA)).map(|((n, _), (v, t))| (t.swap(0, Ordering::Relaxed) as f64, v.swap(0, Ordering::Relaxed) as f64, n)).collect();
+    m.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let partes: Vec<_> = m.iter().take(8).filter(|m| m.1 > 0.0).map(|(t, v, n)| format!("{n} {:.2} veces, {:.1} µs cada una", v / 200.0, t / 1e3 / v)).collect();
+    eprintln!("[rush]   por tick: {}", partes.join(" · "));
 }
 
 fn hecho(r: Option<i32>) -> Flow { if r.is_some() { Flow::Cancel } else { Flow::Continue } }

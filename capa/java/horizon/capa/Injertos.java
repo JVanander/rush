@@ -40,13 +40,13 @@ public final class Injertos {
             LISTA = "net.minecraft.server.players.PlayerList", RED_CLIENTE = "net.minecraft.client.multiplayer.ClientPacketListener", MUNDO_CLIENTE = "net.minecraft.client.multiplayer.ClientLevel",
             CABLE = "net.minecraft.network.Connection", JUGADOR_SERVIDOR = "net.minecraft.server.level.ServerPlayer", JUGADOR = "net.minecraft.world.entity.player.Player",
             MUNDO = "net.minecraft.server.level.ServerLevel", BLOQUE = "net.minecraft.world.level.block.state.BlockBehaviour",
-            ORBE = "net.minecraft.world.entity.ExperienceOrb", HUD = "net.minecraft.client.gui.Hud", PILA = "net.minecraft.world.item.ItemStack", VIVA = "net.minecraft.world.entity.LivingEntity";
+            ORBE = "net.minecraft.world.entity.ExperienceOrb", HUD = "net.minecraft.client.gui.Hud", PILA = "net.minecraft.world.item.ItemStack", VIVA = "net.minecraft.world.entity.LivingEntity", COLOCA = "net.minecraft.world.item.BlockItem";
 
-    /** Las criaturas interesan todas: cualquiera pudo cambiar. */
-    static boolean interesa(String clase) { return CLASES.contains(clase) || clase.startsWith("net.minecraft.world.entity."); }
+    /** Las criaturas y los bloques interesan todos: cualquiera pudo cambiar. */
+    static boolean interesa(String clase) { return CLASES.contains(clase) || clase.startsWith("net.minecraft.world.entity.") || clase.startsWith("net.minecraft.world.level.block."); }
 
     /** Las clases que interesan. CargadorCascaron guarda cómo quedaron después de Mixin. */
-    static final Set<String> CLASES = Set.of(CLIENTE, SERVIDOR, LISTA, RED_CLIENTE, MUNDO_CLIENTE, CABLE, JUGADOR_SERVIDOR, JUGADOR, MUNDO, BLOQUE, ORBE, HUD, PILA);
+    static final Set<String> CLASES = Set.of(CLIENTE, SERVIDOR, LISTA, RED_CLIENTE, MUNDO_CLIENTE, CABLE, JUGADOR_SERVIDOR, JUGADOR, MUNDO, BLOQUE, ORBE, HUD, PILA, COLOCA);
 
     /**
      * @param aviso   en qué lugar va el CallbackInfo: antes están los datos del método, y después sus variables, que aquí no hay
@@ -79,6 +79,62 @@ public final class Injertos {
         }
         return r;
     }
+    /** A qué otros métodos de su propia familia llama cada método de una clase. */
+    private static final Map<String, Map<String, Set<String>>> LLAMADAS = new ConcurrentHashMap<>();
+
+    private static Map<String, Set<String>> llamadas(String clase, Set<String> familia) {
+        return LLAMADAS.computeIfAbsent(clase, k -> {
+            Map<String, Set<String>> r = new HashMap<>();
+            ClassNode n = new ClassNode();
+            byte[] bytes = Puente.cargador.parchadas.get(clase);
+            try (var in = bytes != null ? new java.io.ByteArrayInputStream(bytes) : Puente.cargador.getResourceAsStream(clase.replace('.', '/') + ".class")) {
+                new ClassReader(in).accept(n, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            } catch (java.io.IOException | RuntimeException x) { return r; }
+            for (var m : n.methods) for (var i : m.instructions) {
+                Set<String> a = r.computeIfAbsent(m.name, q -> new HashSet<>());
+                if (i instanceof MethodInsnNode l && familia.contains(l.owner)) a.add(l.name);
+                if (i instanceof org.objectweb.asm.tree.InvokeDynamicInsnNode d)
+                    for (Object x : d.bsmArgs) if (x instanceof org.objectweb.asm.Handle h && familia.contains(h.getOwner())) a.add(h.getName());
+            }
+            return r;
+        });
+    }
+
+    /**
+     * ¿Algún mod cambió ese método, o alguno de los que usa por dentro? Un mod que apura los cultivos puede haber tocado
+     * randomTick, pero también getGrowthSpeed, que solo lo llama randomTick. Devuelve qué cambió y quién, o null.
+     *
+     * @param clases la clase y las de más arriba, hasta donde interese
+     */
+    public static String porDentro(List<String> clases, String metodo) {
+        // Lo que pase por Block vuelve a la clase: wheat.updateShape llama a state.canSurvive, y ese es el suyo.
+        Set<String> familia = new HashSet<>(List.of("net/minecraft/world/level/block/Block", "net/minecraft/world/level/block/state/BlockBehaviour", "net/minecraft/world/level/block/state/BlockState"));
+        for (String c : clases) familia.add(c.replace('.', '/'));
+        Set<String> vistos = new HashSet<>(Set.of(metodo));
+        var cola = new java.util.ArrayDeque<>(vistos);
+        while (!cola.isEmpty()) {
+            String m = cola.poll();
+            for (String c : clases) {
+                String quien = cambiados(c).get(m);
+                if (quien != null) return m + " por " + quien.substring(quien.lastIndexOf('.') + 1);
+                for (String o : llamadas(c, familia).getOrDefault(m, Set.of())) if (vistos.add(o)) cola.add(o);
+            }
+        }
+        return null;
+    }
+
+    /** A qué métodos de otra clase llama ese método: los daños que puede hacer un bloque están en DamageSources. */
+    public static Set<String> llamaA(String clase, String metodo, String otra) {
+        Set<String> r = new java.util.TreeSet<>();
+        try (var in = Puente.cargador.getResourceAsStream(clase.replace('.', '/') + ".class")) {
+            ClassNode n = new ClassNode();
+            new ClassReader(in).accept(n, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            for (var m : n.methods) if (m.name.equals(metodo) || m.name.startsWith("lambda$" + metodo + "$"))
+                for (var i : m.instructions) if (i instanceof MethodInsnNode l && l.owner.equals(otra.replace('.', '/'))) r.add(l.name);
+        } catch (java.io.IOException | RuntimeException x) { /* sin ella no se sabe, y Horizon sigue como siempre */ }
+        return r;
+    }
+
     /** Los métodos que esa clase tenía antes de los mods, con los de las clases de arriba. */
     private static Set<String> deMinecraft(String clase) {
         Set<String> r = new HashSet<>();

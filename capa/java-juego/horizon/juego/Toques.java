@@ -339,6 +339,41 @@ public final class Toques {
         } finally { Bloques.salir(antes, 0); }
     }
 
+    /**
+     * El jugador está dentro de un bloque de Minecraft, o a punto. Frenarlo y herirlo lo hace Horizon mientras lo mueve,
+     * pero un mod pudo cambiar esa parte. Aquí se prueba qué haría Minecraft con el mod, como si el jugador caminara, sin
+     * entregarle nada a Horizon. Suma 1 si no lo frena y 2 si no lo hiere.
+     */
+    public static long anula(int x, int y, int z, int estado, long hora, long azar) {
+        int antes = Bloques.entrar(TODO, hora, azar), r = 0;
+        JugadorRust j = Bloques.jugador();
+        Bloques.anotar(j, azar, "anula", x, y, z, estado);
+        try {
+            Huespedes.sacarGolpe();
+            Vec3 iba = Interno.leer(net.minecraft.server.level.ServerPlayer.class, "lastKnownClientMovement", j);
+            Interno.poner(net.minecraft.server.level.ServerPlayer.class, "lastKnownClientMovement", j, new Vec3(1, 0, 0));
+            Interno.poner(Entity.class, "stuckSpeedMultiplier", j, Vec3.ZERO);
+            Block.stateById(estado).entityInside(Bloques.nivel, new BlockPos(x, y, z), j, new InsideBlockEffectApplier() {
+                @Override public void apply(InsideBlockEffectType t) { }
+                @Override public void runBefore(InsideBlockEffectType t, Consumer<Entity> c) { c.accept(j); }
+                @Override public void runAfter(InsideBlockEffectType t, Consumer<Entity> c) { c.accept(j); }
+            }, true);
+            Vec3 freno = Interno.leer(Entity.class, "stuckSpeedMultiplier", j);
+            r = (freno.equals(Vec3.ZERO) ? 1 : 0) | (Huespedes.sacarGolpe() == 0 ? 2 : 0);
+            Interno.poner(Entity.class, "stuckSpeedMultiplier", j, Vec3.ZERO);
+            Interno.poner(net.minecraft.server.level.ServerPlayer.class, "lastKnownClientMovement", j, iba);
+        } finally { azar = Bloques.salir(antes, r); }
+        return azar;
+    }
+
+    /** Va a colocar un bloque de Minecraft: ¿algún mod quiere que ahí quede otro? Por ejemplo, un farol colgado de la pared. */
+    static boolean poneOtro(net.minecraft.world.entity.player.Player j, ItemStack s, InteractionHand mano, BlockHitResult donde) {
+        if (!(s.getItem() instanceof net.minecraft.world.item.BlockItem b)) return false;
+        var c = new net.minecraft.world.item.context.BlockPlaceContext(j, mano, s, donde);
+        if (!c.canPlace() || (c = b.updatePlacementContext(c)) == null) return false;
+        return Injertos.<BlockState>contestar(() -> b, Injertos.COLOCA, "getPlacementState", null, null, c) != null;
+    }
+
     /** Algo que inventó un mod y que alguien lanzó pegó en una criatura (victima) o en un bloque. Lo demás del golpe lo hace Horizon. */
     public static long impacto(String clase, int victima, boolean victimaEsJugador, boolean loLanzoJugador, int bx, int by, int bz, int cara, double x, double y, double z, long hora, long azar) {
         int antes = Bloques.entrar(TODO, hora, azar);
@@ -612,6 +647,7 @@ public final class Toques {
         if (Injertos.hay(Injertos.MUNDO, "updateNeighborsAt") || Injertos.hay(Injertos.MUNDO, "updateNeighborsAtExceptFromFacing")) n |= 1 << 16;
         if (Injertos.cambiado(Injertos.BLOQUE, "getDestroyProgress") || Injertos.cambiado(Injertos.JUGADOR, "getDestroySpeed")) n |= 1 << 17;
         if (Injertos.cambiado(Injertos.ORBE, "playerTouch")) n |= 1 << 18;
+        if (Injertos.hay(Injertos.COLOCA, "getPlacementState")) n |= 1 << 19;
         // Los que no usan los avisos de Fabric sino su propio mixin: no se sabe en cuál método, así que se les pregunta en todos.
         if (ajena(net.minecraft.server.level.ServerPlayerGameMode.class, null)) n |= 1 | 64 << 0 | 64 << 3;
         if (ajena(net.minecraft.world.entity.player.Player.class, Entity.class)) n |= 64 << 4;
@@ -647,11 +683,15 @@ public final class Toques {
     /**
      * De los bloques de los mods, una línea por cada cosa: por dónde no quieren pasar las criaturas ("número camino TIPO"),
      * cuáles hacen subir más el humo ("número humo") y con qué facilidad se prenden y se queman ("número fuego 5 20").
+     * De los de Minecraft, con qué hieren los que cambió un mod ("número hiere minecraft:cactus").
      */
     public static String rarezas() {
         StringBuilder sb = new StringBuilder();
         for (Block b : BuiltInRegistries.BLOCK) {
-            if (BuiltInRegistries.BLOCK.getKey(b).getNamespace().equals(Identifier.DEFAULT_NAMESPACE)) continue;
+            if (BuiltInRegistries.BLOCK.getKey(b).getNamespace().equals(Identifier.DEFAULT_NAMESPACE)) {
+                for (String con : Bloques.hiere(b)) for (BlockState s : b.getStateDefinition().getPossibleStates()) sb.append(Block.getId(s)).append(" hiere ").append(con).append('\n');
+                continue;
+            }
             for (BlockState s : b.getStateDefinition().getPossibleStates()) {
                 Object camino = camino(s);
                 if (camino != null) sb.append(Block.getId(s)).append(" camino ").append(camino).append('\n');
@@ -704,6 +744,7 @@ public final class Toques {
             case "dentro" -> sinResultado(azar, () -> dentro(x, y, z, n[7], t[8], n[9] == 1, hora));
             case "comparador" -> sinResultado(azar, () -> comparador(x, y, z, n[7], n[8], hora));
             case "muere" -> muere(n[7], t[8], n[9], hora, azar);
+            case "anula" -> anula(x, y, z, n[7], hora, azar);
             case "repone" -> repone(n[7], Long.parseLong(t[8]), hora, azar);
             case "orbe" -> orbe(n[7], n[8], n[9], Double.parseDouble(t[10]), Double.parseDouble(t[11]), Double.parseDouble(t[12]), hora, azar);
             case "velocidad" -> sinResultado(azar, () -> velocidad(x, y, z, n[7], Float.parseFloat(t[8]), hora));

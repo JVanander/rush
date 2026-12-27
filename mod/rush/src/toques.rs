@@ -8,6 +8,7 @@ use super::*;
 use crate::pantalla;
 use jni::sys::{jdoubleArray, jintArray};
 use mod_api::serde_json::Value;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -37,10 +38,11 @@ const TIC_JUGADOR: u32 = 1 << 15;
 const VECINOS: u32 = 1 << 16;
 const VELOCIDAD: u32 = 1 << 17;
 const ORBE: u32 = 1 << 18;
+const PONER_OTRO: u32 = 1 << 19;
 
 /// Lo raro de cada estado de bloque, por su número.
 #[derive(Default)]
-struct Rarezas { camino: HashMap<i32, PathType>, humo: HashSet<i32>, fuego: HashMap<i32, (i32, i32)> }
+struct Rarezas { camino: HashMap<i32, PathType>, humo: HashSet<i32>, fuego: HashMap<i32, (i32, i32)>, hiere: HashMap<i32, Vec<String>> }
 static RAREZAS: OnceLock<Rarezas> = OnceLock::new();
 /// Los proyectiles que inventó un mod.
 pub static PROYECTILES: OnceLock<HashSet<String>> = OnceLock::new();
@@ -52,13 +54,15 @@ enum De { Vista, Globos, Modelo, Sesion, Comandos, Tablero, Prediccion }
 static CLIENTE: OnceLock<Cliente> = OnceLock::new();
 
 pub(super) fn conectar(j: &Java, clase: &impl Fn(&str) -> Result<GlobalRef>) -> Result<()> {
-    let _ = ESCUCHAN.set(j.entero(M::QueEscuchan, &[])? as u32);
+    let quita = if std::env::var_os("RUSH_SIN_BLOQUES").is_some() { PONER_OTRO } else { 0 };
+    let _ = ESCUCHAN.set(j.entero(M::QueEscuchan, &[])? as u32 & !quita);
     let mut r = Rarezas::default();
     for linea in j.texto(M::Rarezas, &[])?.lines() {
         let p: Vec<&str> = linea.split(' ').collect();
         let n: i32 = p[0].parse()?;
         match p[1] {
             "humo" => { r.humo.insert(n); }
+            "hiere" => r.hiere.entry(n).or_default().push(p[2].to_string()),
             "fuego" => { r.fuego.insert(n, (p[2].parse()?, p[3].parse()?)); }
             _ => if let Some(c) = camino(p[2]) { r.camino.insert(n, c); },
         }
@@ -193,8 +197,71 @@ pub fn empieza_el_tic(h: &mut dyn ServerHost) {
         if !ENTRAN.lock().unwrap().is_empty() { recibir(h); }
         mensajes(h);
         if escuchan(TIC_JUGADOR) { tic_de_los_jugadores(h); }
+        if HAY_QUE_ANULAR.load(Relaxed) { mirar_alrededor(h); }
     }
     momento(h, 1);
+}
+
+/// ¿Algún mod metió algo en lo que un bloque de Minecraft le hace a quien está adentro?
+pub(super) static HAY_QUE_ANULAR: AtomicBool = AtomicBool::new(false);
+/// Los lugares donde un bloque no le hace nada al jugador de esta partida. El lado del cliente los copia.
+static ANULADOS: Mutex<Vec<Caja>> = Mutex::new(Vec::new());
+type Caja = [f64; 6];
+/// Lo que se decidió para un jugador en este tic: los lugares que no cuentan, y los daños que no le hacen nada, como "minecraft:sweet_berry_bush".
+#[derive(Default)]
+struct Anulado { cajas: Vec<Caja>, golpes: Vec<String>, numero: i32 }
+thread_local! { static ANULADO: RefCell<HashMap<u128, Anulado>> = RefCell::default(); static PUESTOS_AQUI: RefCell<Vec<Caja>> = RefCell::default(); }
+
+/// Horizon frena y lastima mientras mueve al jugador, y ahí no se le puede preguntar nada a Java. Se le pregunta al empezar
+/// cada tic, por los bloques que el jugador toca o podría llegar a tocar.
+///
+/// Si no debe ni frenarlo ni herirlo, Horizon deja de contar ese bloque entre los que el jugador atraviesa: basta con
+/// apuntarle al centro, que no cambia por dónde se puede caminar. Si solo no debe herirlo, se cancela el golpe (`sin_golpe`).
+fn mirar_alrededor(h: &mut dyn ServerHost) {
+    let (Some(nivel), Some(raro)) = (h.level("minecraft:overworld"), RAREZAS.get()) else { return };
+    let estan: Vec<_> = nivel.online_players(&*h).into_iter().flatten().filter_map(|p| Some((p.uuid(), p.entity(), p.entity().position(&*h)?))).collect();
+    for (quien, cuerpo, donde) in estan {
+        let [x, y, z] = donde.map(|v| v.floor() as i32);
+        let (mut vistos, mut cajas) = (Vec::<(BlockState, i32)>::new(), Vec::new());
+        for (dx, dy, dz) in (-1..=1).flat_map(|a| (-1..=2).flat_map(move |b| (-1..=1).map(move |c| (a, b, c)))) {
+            let p = [x + dx, y + dy, z + dz];
+            let Some(s) = nivel.block_state(&*h, p) else { continue };
+            if !le_importa(s, ANULA) { continue; }
+            let r = match vistos.iter().find(|(v, _)| *v == s) {
+                Some((_, r)) => *r,
+                None => {
+                    let r = por(h, nivel, quien, |j, hora, azar| j.largo(M::Anula, &[i(p[0]), i(p[1]), i(p[2]), i(numero(s)), l(hora), l(azar)])).unwrap_or(0);
+                    vistos.push((s, r));
+                    r
+                }
+            };
+            if r == 3 { let c = p.map(|v| v as f64 + 0.5); cajas.push([c[0] - 0.01, c[1] - 0.01, c[2] - 0.01, c[0] + 0.01, c[1] + 0.01, c[2] + 0.01]); }
+        }
+        // Un arbusto recién plantado no hiere a nadie, y eso no salva de uno grande que esté al lado.
+        let de = |s: BlockState| raro.hiere.get(&numero(s)).into_iter().flatten();
+        let hieren: Vec<&String> = vistos.iter().filter(|(_, r)| r & 2 == 0).flat_map(|(s, _)| de(*s)).collect();
+        let golpes = vistos.iter().filter(|(_, r)| r & 2 != 0).flat_map(|(s, _)| de(*s)).filter(|g| !hieren.contains(g)).cloned().collect();
+        ANULADO.with_borrow_mut(|a| {
+            let a = a.entry(quien).or_default();
+            (a.golpes, a.numero) = (golpes, cuerpo.id() as i32);
+            if a.cajas == cajas { return; }
+            if let Err(x) = cuerpo.set_collision_exclusions(h, &cajas) { return eprintln!("[rush] no se pudo anular un bloque: {x:?}"); }
+            if DE_AQUI.get().is_none_or(|q| q == quien) { ANULADOS.lock().unwrap().clone_from(&cajas); }
+            a.cajas = cajas;
+        });
+    }
+}
+/// Lo mismo para el lado del cliente, que mueve a su jugador sin esperar al servidor.
+fn anular_aqui(h: &mut dyn ClientHost) {
+    if !HAY_QUE_ANULAR.load(Relaxed) { return; }
+    let cajas = ANULADOS.lock().unwrap().clone();
+    PUESTOS_AQUI.with_borrow_mut(|p| if *p != cajas && h.set_collision_exclusions(&cajas).is_ok() { *p = cajas; });
+}
+/// `Hooks::living_incoming_damage`: un bloque va a herir a un jugador, y con el mod puesto no debería.
+pub fn sin_golpe(e: &LivingIncomingDamageEvent<'_>) -> Flow {
+    if !HAY_QUE_ANULAR.load(Relaxed) || e.kind != "minecraft:player" { return Flow::Continue; }
+    let no = ANULADO.with_borrow(|a| a.values().any(|a| a.numero == e.entity && a.golpes.iter().any(|g| *g == e.source.damage_type)));
+    if no { Flow::Cancel } else { Flow::Continue }
 }
 
 /// Lo que miran los bloques y las criaturas de Java para saber cómo está el mundo: ver NivelServidor.ambiente.
@@ -280,6 +347,7 @@ fn por(h: &mut dyn ServerHost, nivel: LevelRef, quien: u128, f: impl FnOnce(&Jav
 pub fn sale(h: &mut dyn ServerHost, quien: u128) {
     ENTRAN.lock().unwrap().retain(|q| *q != quien);
     MOCHILAS.with(|m| m.borrow_mut().remove(&quien));
+    ANULADO.with_borrow_mut(|a| a.remove(&quien));
     if DE_AQUI.get() == Some(quien) { DE_AQUI.set(None); }
     if JAVA.get().is_none_or(Option::is_none) { return; }
     let Some(nivel) = h.level("minecraft:overworld") else { return };
@@ -300,15 +368,17 @@ pub fn cualquier_objeto(h: HostSide, e: &mut UseItemOnBlockEvent<'_>) -> Flow {
     static USOS: Mutex<Option<HashMap<ItemKey, bool>>> = Mutex::new(None);
     let c = e.click;
     let (Some(j), Some(s)) = (JAVA.get().and_then(Option::as_ref), c.stack) else { return Flow::Continue };
-    if !escuchan(CUALQUIER_OBJETO) || !aqui(&c.dimension) { return Flow::Continue; }
+    if !escuchan(CUALQUIER_OBJETO | PONER_OTRO) || !aqui(&c.dimension) { return Flow::Continue; }
     let host: &dyn Host = match &h { HostSide::Server(h) => &**h, HostSide::Client(h) => &**h };
     let sin_uso = *USOS.lock().unwrap().get_or_insert_default().entry(s.item()).or_insert_with(|| {
         cadena(j, &s.item().id(host)).and_then(|t| j.entero(M::GanchosObjeto, &[obj(&t)])).is_ok_and(|b| b as u32 & USO_PROPIO == 0)
     });
-    if !sin_uso { return Flow::Continue; }
+    // Los que ponen un bloque tienen su propio uso. Java solo los usa si un mod quiere que quede otro: ver Toques.poneOtro.
+    let que = if sin_uso { 2 } else { 6 };
+    if !escuchan(if sin_uso { CUALQUIER_OBJETO } else { PONER_OTRO }) { return Flow::Continue; }
     contestar(match h {
-        HostSide::Server(h) => usar_(h, 2, None, c.player, c.hand, c.pos, c.hit.face, c.hit),
-        HostSide::Client(h) => predecir(h, 2, c.hand, c.stack, c.pos, c.hit).and_then(resultado),
+        HostSide::Server(h) => usar_(h, que, None, c.player, c.hand, c.pos, c.hit.face, c.hit),
+        HostSide::Client(h) => predecir(h, que, c.hand, c.stack, c.pos, c.hit).and_then(resultado),
     }, e.cancellation_result)
 }
 
@@ -323,6 +393,7 @@ fn con_jugador(h: &mut dyn ServerHost, f: impl FnOnce(&Java, i64, i64) -> Result
 pub fn tic_del_cliente(h: &mut dyn ClientHost) {
     static HAY: OnceLock<bool> = OnceLock::new();
     if JAVA.get().is_none_or(Option::is_none) || CLIENTE.get().is_none() { return; }
+    anular_aqui(h);
     let Some(p) = h.local_player() else { return };
     let conteste = |que| cliente(De::Sesion, que, "()Z", |_, f| Ok(f(&[])?.z()?)).unwrap_or(false);
     let dibujan = tablero::tic(); // sus mods también leen al jugador que se pone al día aquí
