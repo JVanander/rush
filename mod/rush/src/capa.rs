@@ -142,6 +142,10 @@ pub fn arrancar() {
     });
 }
 
+/// Las que movió Java en este tic. Se pregunta una vez, cuando termina.
+static CON_TURNO: Mutex<Vec<u32>> = Mutex::new(Vec::new());
+pub fn con_turno() -> HashSet<u32> { std::mem::take(&mut *CON_TURNO.lock().unwrap()).into_iter().collect() }
+
 /// Hace el turno en Java. `None` es "que lo haga Horizon".
 pub fn turno(t: &Turno) -> Option<Hecho> {
     // La prueba avisa con un archivo cuándo empezar, para no tomar una criatura que nació con el mundo.
@@ -153,7 +157,7 @@ pub fn turno(t: &Turno) -> Option<Hecho> {
     // Mientras se graba, solo las que están donde el árbitro tiene el terreno.
     if capa.fallaron.contains(t.tipo) || capa.guion.as_ref().is_some_and(|g| g.fuera(t.datos.posicion.map(|v| v.floor() as i32))) { return None; }
     match bloques::con_todo(unsafe { &mut *t.juego }, t.nivel, || capa.turno(t))? {
-        Ok(h) => Some(h),
+        Ok(h) => { CON_TURNO.lock().unwrap().push(t.id); Some(h) }
         Err(e) => {
             eprintln!("[rush] error en el turno de {} {}, y a esa especie la vuelve a mover Horizon: {e:#}", t.tipo, t.id);
             capa.fallaron.insert(t.tipo);

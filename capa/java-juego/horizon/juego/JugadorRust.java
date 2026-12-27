@@ -24,6 +24,7 @@ import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.MenuProvider;
+import net.minecraft.stats.Stat;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -241,6 +242,11 @@ public final class JugadorRust extends ServerPlayer implements Pica {
         return Bloques.activo() || Testigo.puro ? Huespedes.golpe(this, d, cuanto) : super.hurtServer(n, d, cuanto);
     }
 
+    // En medio de un golpe (Golpes.duele) solo importa cuánto quita: si le entra, lo que cansa y las estadísticas son de Horizon.
+    @Override public boolean isInvulnerableTo(ServerLevel n, DamageSource d) { return !Golpes.entra(this) && super.isInvulnerableTo(n, d); }
+    @Override public void causeFoodExhaustion(float cuanto) { if (!Golpes.entra(this)) super.causeFoodExhaustion(cuanto); }
+    @Override public void awardStat(Stat<?> cual, int cuanto) { if (!Golpes.entra(this)) super.awardStat(cual, cuanto); }
+
     @Override public void sendOverlayMessage(Component c) { aviso(c, true); }
     @Override public void sendSystemMessage(Component c) { aviso(c, false); }
     @Override public void sendSystemMessage(Component c, boolean sobreLaBarra) { aviso(c, sobreLaBarra); }
@@ -325,6 +331,8 @@ public final class JugadorRust extends ServerPlayer implements Pica {
         lista().remove(this);
         porNombre().remove(getUUID());
     }
+    /** El que tiene ese número en Horizon, o null. */
+    static JugadorRust conNumero(int id) { for (ServerPlayer p : lista()) if (p.getId() == id && p instanceof JugadorRust j) return j; return null; }
     private static List<ServerPlayer> lista() { return Interno.leer(PlayerList.class, "players", Bloques.nivel.getServer().getPlayerList()); }
     private static Map<UUID, ServerPlayer> porNombre() { return Interno.leer(PlayerList.class, "playersByUUID", Bloques.nivel.getServer().getPlayerList()); }
 

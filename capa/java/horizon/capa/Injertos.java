@@ -187,10 +187,18 @@ public final class Injertos {
         return (T) r[0];
     }
 
-    private static boolean correr(Supplier<Object> quien, String clase, String metodo, String menos, Runnable enMedio, Object[] respuesta, Object[] datos) {
+    /** Solo las que van al principio del método, cuando el resto pasa más tarde. Devuelve si un mod dijo que no siguiera. */
+    public static boolean alPrincipio(Supplier<Object> quien, String clase, String metodo, String menos, Object respuesta, Object... datos) { return correr(lista(clase, metodo).stream().filter(Injerto::primero).toList(), quien, metodo, menos, () -> { }, new Object[]{respuesta}, datos); }
+    /** Y solo las demás, cuando ya pasó. */
+    public static void alFinal(Supplier<Object> quien, String clase, String metodo, String menos, Object respuesta, Object... datos) { correr(lista(clase, metodo).stream().filter(i -> !i.primero).toList(), quien, metodo, menos, () -> { }, new Object[]{respuesta}, datos); }
+    public static boolean hayAlFinal(String clase, String metodo) { return lista(clase, metodo).stream().anyMatch(i -> !i.primero && !i.nombre().startsWith("fabric-")); }
+
+    private static boolean correr(Supplier<Object> quien, String clase, String metodo, String menos, Runnable enMedio, Object[] respuesta, Object[] datos) { return correr(lista(clase, metodo), quien, metodo, menos, enMedio, respuesta, datos); }
+
+    private static boolean correr(List<Injerto> cuales, Supplier<Object> quien, String metodo, String menos, Runnable enMedio, Object[] respuesta, Object[] datos) {
         boolean falta = true;
         Map<String, Object> cajas = new HashMap<>();
-        for (Injerto i : lista(clase, metodo)) {
+        for (Injerto i : cuales) {
             if (falta && !i.primero) { falta = false; enMedio.run(); }
             if (menos != null && i.que.getName().contains(menos)) continue;
             try {
@@ -244,12 +252,12 @@ public final class Injertos {
                 if (!m.name.equals(metodo)) continue;
                 boolean primero = true;
                 for (var i : m.instructions) {
-                    if (!(i instanceof MethodInsnNode l) || l.owner.startsWith("org/spongepowered/asm/mixin/injection/callback/")) continue;
-                    primero &= l.name.startsWith("handler$");
+                    if (!(i instanceof MethodInsnNode l) || l.owner.startsWith("org/spongepowered/asm/mixin/injection/callback/") || l.owner.startsWith("com/llamalad7/mixinextras/")) continue;
+                    primero &= l.owner.equals(n.name) && l.name.matches("(handler|localvar|modify\\w*)\\$.*"); // cambiar un dato al entrar también es el principio
                     if (!l.owner.equals(n.name) || !vistos.add(l.name + l.desc)) continue;
                     if (l.name.matches("(redirect|modify|wrap)\\w*\\$.*") && !l.name.contains("$fabric-"))
                         System.err.println("[rush] un mod cambia por dentro " + clase.substring(clase.lastIndexOf('.') + 1) + '.' + metodo + ", que aquí lo hace Horizon: ese cambio no se va a notar (" + l.name + ")");
-                    if (!l.name.startsWith("handler$")) continue;
+                    if (!l.name.startsWith("handler$") || l.name.contains("$capa$")) continue; // los nuestros no son de ningún mod
                     Class<?>[] tipos = MethodType.fromMethodDescriptorString(l.desc, Puente.cargador).parameterArray();
                     int aviso = 0;
                     while (aviso < tipos.length && !CallbackInfo.class.isAssignableFrom(tipos[aviso])) aviso++;

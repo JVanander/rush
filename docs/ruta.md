@@ -57,13 +57,13 @@ Solo se decide al terminar un grupo, nunca en medio.
 
 *Cómo leerla: tener las piezas es necesario, pero no alcanza. Antes de la [fase 13](../fase-13/README.md) eran 66.*
 
-**¿Y cuántos de esos 84 hacen lo suyo?** Desde la [fase 14](../fase-14/README.md) ya no hay que adivinarlo: una prueba automática los juega en Minecraft y en Horizon, y compara. De los 83 que cargan juntos, 14 corren completos, 20 corren una parte y 8 ninguno de sus cambios. Los demás solo agregan cosas o datos. [La lista, mod por mod](../fase-14/resultados.md).
+**¿Y cuántos de esos 84 hacen lo suyo?** Desde la [fase 14](../fase-14/README.md) ya no hay que adivinarlo: una prueba automática los juega en Minecraft y en Horizon, y compara. De los 83 que cargan juntos, 16 corren completos, 18 corren una parte y 8 ninguno de sus cambios. Los demás solo agregan cosas o datos. [La lista, mod por mod](../fase-14/resultados.md).
 
 | Grupo | Estado | Qué hay que construir | Mods de ejemplo |
 |---|---|---|---|
 | **1 y 2** | ✅ [Fase 12](../fase-12/README.md): 36 mods, 33 funcionando | Varios mods a la vez, paquetes de datos, avisos del jugador | Beautify, Stoneworks, Visual Workbench, Gardener's Dream |
 | **3** | ✅ [Fase 13](../fase-13/README.md): 4 mods probados, 10 más cargan | Mensajes entre cliente y servidor, comandos, teclas, dibujos en pantalla | AppleSkin, FallingTree, KleeSlabs |
-| **Repaso** | En marcha. Ya están las criaturas ([fase 15](../fase-15/README.md)) y los bloques de siempre ([fase 16](../fase-16/README.md)), y los animales cuestan la mitad ([fase 17](../fase-17/README.md)) | Lo que la [prueba automática](../fase-14/README.md#lo-que-falta) encontró en los mods que ya cargan. Siguen los mapas y el jugador | Better Nether Map, Crawl |
+| **Repaso** | En marcha. Ya están las criaturas ([fase 15](../fase-15/README.md)) y los bloques de siempre ([fase 16](../fase-16/README.md)), los animales cuestan la mitad ([fase 17](../fase-17/README.md)) y los mods cambian los golpes y las muertes ([fase 18](../fase-18/README.md)) | Lo que la [prueba automática](../fase-14/README.md#lo-que-falta) encontró en los mods que ya cargan. Siguen los mapas y el jugador | Better Nether Map, Crawl |
 | **4** | | Archivos de datos propios, avisos de criaturas | Client Sort, Universal Bone Meal, Penchant |
 | **5** | | Datos guardados en el mundo, asientos y barcos, ropa | Serene Seasons, Trinkets, Old Cannons |
 | **6** | | Colores, líneas en el mundo y construcciones | Simple Voice Chat, Damage Numbers, Not Enough Trials |

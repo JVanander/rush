@@ -16,6 +16,8 @@ use std::time::Duration;
 pub mod comandos;
 #[path = "tablero.rs"]
 pub mod tablero;
+#[path = "golpes.rs"]
+pub mod golpes;
 
 // ---- Lo que hay que saber una sola vez ----
 
@@ -194,6 +196,7 @@ pub fn entra(quien: u128) { ENTRAN.lock().unwrap().push(quien); }
 pub fn empieza_el_tic(h: &mut dyn ServerHost) {
     if JAVA.get().is_some_and(Option::is_some) {
         decir_ambiente(h);
+        golpes::aprender_clases(h);
         if !ENTRAN.lock().unwrap().is_empty() { recibir(h); }
         mensajes(h);
         if escuchan(TIC_JUGADOR) { tic_de_los_jugadores(h); }
@@ -258,7 +261,7 @@ fn anular_aqui(h: &mut dyn ClientHost) {
     PUESTOS_AQUI.with_borrow_mut(|p| if *p != cajas && h.set_collision_exclusions(&cajas).is_ok() { *p = cajas; });
 }
 /// `Hooks::living_incoming_damage`: un bloque va a herir a un jugador, y con el mod puesto no debería.
-pub fn sin_golpe(e: &LivingIncomingDamageEvent<'_>) -> Flow {
+fn sin_golpe(e: &LivingIncomingDamageEvent<'_>) -> Flow {
     if !HAY_QUE_ANULAR.load(Relaxed) || e.kind != "minecraft:player" { return Flow::Continue; }
     let no = ANULADO.with_borrow(|a| a.values().any(|a| a.numero == e.entity && a.golpes.iter().any(|g| *g == e.source.damage_type)));
     if no { Flow::Cancel } else { Flow::Continue }
@@ -789,6 +792,7 @@ pub fn pisar(e: &BlockStepOnEvent<'_>) {
 
 pub(super) fn fin_del_tick(h: &mut dyn ServerHost, nivel: LevelRef) {
     recordar_efectos(h, nivel);
+    golpes::fin_del_tic(h, nivel);
     for (id, es_jugador, s, p) in std::mem::take(&mut *PISADAS.lock().unwrap()) {
         let quien = if es_jugador { let Some(q) = jugador_con(h, nivel, id as u32) else { continue }; Some(q) } else { None };
         let m = mano_todo(h, nivel);
@@ -853,20 +857,6 @@ pub fn botin(h: &mut dyn ServerHost, e: &mut LootDropsEvent<'_>) {
 }
 
 // ---- Lo que les pasa a las criaturas ----
-
-/// Una criatura murió y Horizon ya soltó su botín. Falta lo que los mods le agregaron a su muerte.
-pub fn muere(h: &mut dyn ServerHost, e: &LivingDeathPostEvent<'_>) {
-    let Some(nivel) = h.level(SUPERFICIE) else { return };
-    let Some(c) = h.entity(e.entity) else { return };
-    if c.level(&*h) != Some(nivel) || !c.kind(&*h).is_some_and(|k| crate::tiene_momento(&k.id(&*h).to_string(), "muere")) { return; }
-    let quien = jugador_con(h, nivel, e.attacker);
-    let m = mano_todo(h, nivel);
-    mover(m, |j, hora, azar| {
-        let conocido = match quien { Some(q) => presentar(j, h_de(m), q)?, None => false };
-        let conque = cadena(j, e.damage_type)?;
-        j.largo(M::Muere, &[i(e.entity as i32), obj(&conque), i(if conocido { -1 } else { e.attacker as i32 }), l(hora), l(azar)])
-    });
-}
 
 /// Un aldeano decide si renueva su mercancía. `false` es que Java no está.
 pub fn repone(h: &mut dyn ServerHost, quien: u32, dia_visto: i64) -> bool {

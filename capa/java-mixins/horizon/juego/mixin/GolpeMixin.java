@@ -1,5 +1,6 @@
 package horizon.juego.mixin;
 
+import horizon.juego.Golpes;
 import horizon.juego.Huespedes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
@@ -14,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class GolpeMixin {
     @Inject(method = "hurtServer", at = @At("HEAD"), cancellable = true)
     private void capa$golpe(ServerLevel nivel, DamageSource d, float cuanto, CallbackInfoReturnable<Boolean> r) {
-        if (Huespedes.golpe((LivingEntity) (Object) this, d, cuanto)) r.setReturnValue(true);
+        // Si Horizon está preguntando por un golpe suyo, no hay que devolvérselo: ver Golpes.llega.
+        if (!Golpes.en(Golpes.LLEGA, this) && Huespedes.golpe((LivingEntity) (Object) this, d, cuanto)) r.setReturnValue(true);
     }
 }

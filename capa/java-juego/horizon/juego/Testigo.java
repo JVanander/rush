@@ -144,6 +144,11 @@ final class Testigo {
         return sb.toString();
     }
 
+    /** En medio de una entrada pasa otra cosa que no es suya, como un golpe: lo de una no se mezcla con lo de la otra. */
+    record Aparte(List<String> hechos, Set<String> luces) { }
+    static Aparte aparte() { var a = new Aparte(List.copyOf(hechos), Set.copyOf(luces)); hechos.clear(); luces.clear(); return a; }
+    static void volver(Aparte a) { hechos.clear(); luces.clear(); hechos.addAll(a.hechos); luces.addAll(a.luces); }
+
     static void ambiente(String s) { if (anota()) guion.println("ambiente " + s); }
 
     /** Un mensaje de un mod para el cliente, con sus bytes. */

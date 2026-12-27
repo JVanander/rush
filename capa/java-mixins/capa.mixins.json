@@ -3,6 +3,7 @@
   "minVersion": "0.8",
   "package": "horizon.juego.mixin",
   "compatibilityLevel": "JAVA_25",
-  "mixins": ["AtaqueMixin", "BotinMixin", "ComandosMixin", "ComienzosMixin", "GolpeMixin", "HiloMixin", "RatonMixin", "TeclasMixin", "VelocidadMixin"],
+  "mixins": ["AtaqueMixin", "BaseMixin", "BotinMixin", "ComandosMixin", "ComienzosMixin", "CuentaMixin", "EmpujeMixin", "GolpeMixin", "GolpesMixin", "HerirMixin", "HiloMixin", "OrbesMixin",
+             "RatonMixin", "TeclasMixin", "VelocidadMixin"],
   "injectors": { "defaultRequire": 1 }
 }

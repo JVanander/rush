@@ -31,6 +31,7 @@ PARTIDAS=(
   "12 datos     datos paquetes objetos mesa beautify campanas llave mas_cocina"
   "13 mensajes  cartero arbol losas experiencia tablero"
   "11 campo     mesa huerta vaca dibujos"
+  "18 golpes    golpes muertes manada"
   "16 bloques   lluvia arbusto farol cercas plantas"
 )
 

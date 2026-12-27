@@ -80,8 +80,8 @@ public final class Turnos {
     /** Lo que los mods hacen cuando alguien le pega. El daño ya lo hizo Horizon; esto corre al empezar su turno. */
     private static final List<Runnable> golpes = new ArrayList<>();
     static void golpeada(LivingEntity v, DamageSource d, float cuanto) {
-        // Lo de Fabric se salta: pide variables de adentro del método, que aquí no hay.
-        if (completo) golpes.add(() -> Injertos.contestar(() -> v, Injertos.VIVA, "hurtServer", "fabric-", true, Bloques.nivel, d, cuanto));
+        // Lo del principio ya corrió antes del golpe (Golpes.llega). Lo de Fabric se salta: pide variables de adentro del método, que aquí no hay.
+        if (completo) golpes.add(() -> Injertos.alFinal(() -> v, Injertos.VIVA, "hurtServer", "fabric-", true, Bloques.nivel, d, cuanto));
     }
     /** Las que murieron en su propio turno: los mods ya se enteraron. */
     private static final Set<Integer> muertas = new java.util.HashSet<>();
@@ -229,7 +229,7 @@ public final class Turnos {
 
     /** Lo que Horizon hace solo, pero un mod pudo cambiar, y los métodos de Minecraft que lo hacen. */
     private static final Map<String, Set<String>> MOMENTOS = new TreeMap<>(Map.of("muere", Set.of("die"), "repone", Set.of("restock", "shouldRestock", "catchUpDemand", "needsToRestock", "allowedToRestock")));
-    private static final List<String> AL_MORIR = List.of("net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DEATH",
+    private static final List<String> AL_MORIR = List.of("net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DEATH", "net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DEATH",
             "net.fabricmc.fabric.api.entity.event.v1.ServerEntityCombatEvents.AFTER_KILLED_OTHER_ENTITY");
 
     /**

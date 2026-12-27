@@ -231,7 +231,7 @@ public final class NivelServidor extends NivelBase {
         if (deBloques() || Testigo.puro) Huespedes.<T>cerca(t.getBaseClass(), null, caja, e -> t.tryCast(e) != null && cual.test(e), lista, maximo);
     }
 
-    @Override public boolean addFreshEntity(Entity e) { return !Turnos.yendose && (deBloques() || Testigo.puro ? Bloques.nacer(e) : super.addFreshEntity(e)); }
+    @Override public boolean addFreshEntity(Entity e) { return Golpes.recoge(e) || !Turnos.yendose && (deBloques() || Testigo.puro ? Bloques.nacer(e) : super.addFreshEntity(e)); }
 
     @Override public void scheduleTick(BlockPos p, Block b, int demora, TickPriority t) { scheduleTick(p, b, demora); }
     @Override public void scheduleTick(BlockPos p, Block b, int demora) { if (deBloques() || Testigo.puro) Bloques.programar(p, b, "", demora); else super.scheduleTick(p, b, demora); }

@@ -7,7 +7,7 @@ cd "$(dirname "$0")"; CTL=$PWD/../local/horizon/target/fast/horizon-ctl
 mkdir -p build; T=$(mktemp -d "$PWD/build/mundo-XXXXXX"); Z=$(mktemp -d); trap 'kill ${JUEGO:-} 2>/dev/null; rm -rf "$T" "$Z"' EXIT; mkdir -p "$T/partida/juego"
 printf "tutorialStep:none\nguiScale:3\nchatVisibility:2\n" > "$T/partida/juego/options.txt"
 AISLADO=(); command -v bwrap > /dev/null && AISLADO=(bwrap --dev-bind / / --tmpfs /dev/input --die-with-parent)
-RUSH_MEDIR_BLOQUES=1 PARTIDA=$T/partida HORIZON_NO_AUDIO=1 HORIZON_CONTROLLER_OUTPUT=0 timeout 240 "${AISLADO[@]}" bash ../mod/jugar.sh --offscreen --width 854 --height 480 --control-socket "$Z/s.sock" > build/medir.txt 2>&1 & JUEGO=$!
+RUSH_MEDIR_BLOQUES=1 PARTIDA=$T/partida HORIZON_NO_AUDIO=1 HORIZON_CONTROLLER_OUTPUT=0 timeout 240 "${AISLADO[@]}" bash ../mod/jugar.sh --directo --offscreen --width 854 --height 480 --control-socket "$Z/s.sock" > build/medir.txt 2>&1 & JUEGO=$!
 ctl() { timeout 60 "$CTL" --socket "$Z/s.sock" "$@" 2>&1; }
 o() { ctl command "$1" > /dev/null; }
 tick() { sleep "${2:-6}"; echo "$1: $(ctl command "tick query" | grep -oiE '(average|percentiles|avg)[^"]*' | tr '\n' ' ')"; }

@@ -12,11 +12,11 @@ mod vista; // de la fase 11: lo que los bloques de los mods dibujan y hacen sona
 mod zonas;
 
 pub use bloques::toques::repone;
-pub use capa::{Golpe, Hecho, Herida, Jugador, Mundo, Otra, Otras, Trozo, Turno, cronometro, empieza_a_medir, encendido, parte, la_mueve_java, solo_medir, tiene_momento, turno};
+pub use capa::{Golpe, Hecho, Herida, Jugador, Mundo, Otra, Otras, Trozo, Turno, con_turno, cronometro, empieza_a_medir, encendido, parte, la_mueve_java, solo_medir, tiene_momento, turno};
 pub use criaturas::{Prestada, V3};
 pub use pantalla::guardar;
 
-use bloques::toques::{self, comandos, tablero};
+use bloques::toques::{self, comandos, golpes, tablero};
 
 #[derive(Default)]
 struct Mod;
@@ -85,7 +85,16 @@ impl mod_api::Hooks for Mod {
     fn entity_interact(&self, h: mod_api::HostSide, e: &mut mod_api::EntityInteractEvent<'_>) -> Option<mod_api::InteractionResult> {
         if e.dimension == "minecraft:overworld" { toques::clic_en_criatura(h, 0, e.hand, e.entity, e.stack) } else { None }
     }
-    fn living_incoming_damage(&self, _: &mut dyn mod_api::LevelRandomHost, e: &mut mod_api::LivingIncomingDamageEvent<'_>) -> mod_api::Flow { toques::sin_golpe(e) }
+    // Los golpes y las muertes, en el orden en que pasan: src/golpes.rs.
+    fn living_incoming_damage(&self, h: &mut dyn mod_api::LevelRandomHost, e: &mut mod_api::LivingIncomingDamageEvent<'_>) -> mod_api::Flow { golpes::llega(h, e) }
+    fn living_damage_pre(&self, h: &mut dyn mod_api::LevelRandomHost, e: &mut mod_api::LivingDamagePreEvent<'_>) { golpes::duele(h, e); }
+    fn living_knockback(&self, h: &mut dyn mod_api::LevelRandomHost, e: &mut mod_api::LivingKnockbackEvent<'_>) -> mod_api::Flow { golpes::empuja(h, e) }
+    fn living_damage_post(&self, h: &mut dyn mod_api::LevelRandomHost, e: &mut mod_api::LivingDamagePostEvent<'_>) { golpes::ya_paso(h, e); }
+    fn living_death(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::LivingDeathEvent<'_>) -> mod_api::Flow { golpes::muriendo(h, e) }
+    fn living_drops(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::LivingDropsEvent<'_>) -> mod_api::Flow { golpes::suelta(h, e) }
+    fn living_experience_drop(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::LivingExperienceDropEvent<'_>) -> mod_api::Flow { golpes::experiencia(h, e) }
+    fn living_death_post(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::LivingDeathPostEvent<'_>) { golpes::muere(h, e); }
+
     fn right_click_item(&self, h: mod_api::HostSide, e: &mut mod_api::RightClickItemEvent<'_>) -> mod_api::Flow { toques::clic_con_objeto(h, e) }
     fn break_block(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::BreakBlockEvent<'_>) -> mod_api::Flow { toques::antes_de_romper(h, e) }
     fn player_destroyed_block(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::PlayerDestroyedBlockEvent) { toques::roto(h, e); }
@@ -113,7 +122,6 @@ impl mod_api::Hooks for Mod {
     fn dispenser_acts(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::DispenserActsEvent<'_>) -> Option<mod_api::Dispensed> { toques::dispensador(h, e) }
     fn loot_drops(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::LootDropsEvent<'_>) { toques::botin(h, e); }
     fn hears_projectile_impacts(&self, _: &dyn mod_api::Host, e: &mut mod_api::HearsProjectileImpactsEvent) { toques::escuchar_proyectiles(e); }
-    fn living_death_post(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::LivingDeathPostEvent<'_>) { toques::muere(h, e); }
     fn projectile_impact(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::ProjectileImpactEvent<'_>) -> mod_api::Flow { toques::impacto(h, e); mod_api::Flow::Continue }
     fn should_apply_effect_tick_this_tick(&self, h: &dyn mod_api::Host, e: &mut mod_api::ShouldApplyEffectTickThisTickEvent) { toques::efecto_toca(h, e); }
     fn apply_effect_tick(&self, h: &dyn mod_api::Host, e: &mut mod_api::ApplyEffectTickEvent<'_>) { toques::efecto_tic(h, e); }

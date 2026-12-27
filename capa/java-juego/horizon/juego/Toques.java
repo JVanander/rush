@@ -178,6 +178,7 @@ public final class Toques {
     public static long golpearCriatura(int id, long hora, long azar) {
         return conJugador(hora, azar, "golpearCriatura", new Object[]{id}, j -> {
             Entity e = Huespedes.traer(id);
+            if (Golpes.cambianElAtaque() && e instanceof LivingEntity l) return Golpes.atacar(j, l); // cambiaron algo por dentro: hay que correrlo
             return e != null && Comienzo.cortado(() -> j.attack(e)) ? 1 : 0;
         });
     }
@@ -576,30 +577,6 @@ public final class Toques {
         } finally { Bloques.salir(antes, 0); }
     }
 
-    /**
-     * Una criatura de Horizon murió. Horizon ya soltó su botín y su experiencia; aquí corre solo lo que los mods agregaron a su muerte.
-     *
-     * @param quien  quién la mató: su número en Horizon, 0 si nadie. Si fue un jugador, ya se presentó y esto es -1
-     */
-    public static long muere(int id, String conQue, int quien, long hora, long azar) {
-        if (Turnos.yaMurio(id)) return azar;
-        int antes = Bloques.entrar(TODO, hora, azar);
-        Bloques.anotar(quien < 0 ? Bloques.jugador() : null, azar, "muere", 0, 0, 0, id, conQue, quien);
-        try {
-            if (Huespedes.traer(id) instanceof LivingEntity v) {
-                Entity q = quien < 0 ? Bloques.jugador() : quien == 0 ? null : Huespedes.traer(quien);
-                var tipos = Bloques.nivel.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE);
-                var t = tipos.get(ResourceKey.create(Registries.DAMAGE_TYPE, Identifier.parse(conQue))).orElseGet(() -> tipos.getOrThrow(DamageTypes.GENERIC));
-                // De la clase más general a la suya, que es el orden en que terminan.
-                var clases = new java.util.ArrayDeque<Class<?>>();
-                for (Class<?> c = v.getClass(); LivingEntity.class.isAssignableFrom(c); c = c.getSuperclass()) clases.push(c);
-                for (Class<?> c : clases) Injertos.correr(() -> v, c.getName(), "die", new DamageSource(t, q));
-            }
-            Bloques.cerrarEntrada();
-        } finally { azar = Bloques.salir(antes, 0); }
-        return azar;
-    }
-
     /** Un aldeano llegó a su puesto de trabajo, y ahí decide si renueva su mercancía. */
     public static long repone(int id, long diaVisto, long hora, long azar) {
         int antes = Bloques.entrar(TODO, hora, azar);
@@ -651,7 +628,8 @@ public final class Toques {
         // Los que no usan los avisos de Fabric sino su propio mixin: no se sabe en cuál método, así que se les pregunta en todos.
         if (ajena(net.minecraft.server.level.ServerPlayerGameMode.class, null)) n |= 1 | 64 << 0 | 64 << 3;
         if (ajena(net.minecraft.world.entity.player.Player.class, Entity.class)) n |= 64 << 4;
-        System.err.println("[rush] los mods escuchan " + Integer.toBinaryString(n) + " (de derecha a izquierda: clic en bloques, en criaturas, botines, dispensadores, cualquier objeto, comer, usar, antes de romper, roto, golpear bloques, golpear criaturas, cuatro momentos del tic, tic del jugador, avisos a los vecinos, velocidad al picar, orbes de experiencia)");
+        n |= Golpes.cuales();
+        System.err.println("[rush] los mods escuchan " + Integer.toBinaryString(n) + " (de derecha a izquierda: clic en bloques, en criaturas, botines, dispensadores, cualquier objeto, comer, usar, antes de romper, roto, golpear bloques, golpear criaturas, cuatro momentos del tic, tic del jugador, avisos a los vecinos, velocidad al picar, orbes de experiencia, poner otro bloque, y de los golpes: si llegan, cuánto duelen, cuánto empujan, cuando ya pasaron, qué se suelta al morir, con cuánta experiencia, y la muerte de un jugador)");
         return n;
     }
 
@@ -743,7 +721,6 @@ public final class Toques {
             case "caer" -> sinResultado(azar, () -> caer(x, y, z, n[7], t[8], Double.parseDouble(t[9]), Float.parseFloat(t[10]), hora));
             case "dentro" -> sinResultado(azar, () -> dentro(x, y, z, n[7], t[8], n[9] == 1, hora));
             case "comparador" -> sinResultado(azar, () -> comparador(x, y, z, n[7], n[8], hora));
-            case "muere" -> muere(n[7], t[8], n[9], hora, azar);
             case "anula" -> anula(x, y, z, n[7], hora, azar);
             case "repone" -> repone(n[7], Long.parseLong(t[8]), hora, azar);
             case "orbe" -> orbe(n[7], n[8], n[9], Double.parseDouble(t[10]), Double.parseDouble(t[11]), Double.parseDouble(t[12]), hora, azar);
@@ -751,11 +728,11 @@ public final class Toques {
             case "copiar" -> sinResultado(azar, () -> copiar(x, y, z, n[7], n[8] == 1, hora));
             case "dispensador" -> sinResultado(azar, () -> dispensador(x, y, z, bytes(t[7]), hora));
             case "botin" -> sinResultado(azar, () -> botin(t[7], nada(t[8]), n[9], n[10] == 1, nada(t[11]), Double.parseDouble(t[12]), Double.parseDouble(t[13]), Double.parseDouble(t[14]), bytes(t[15]), t.length > 16 ? bytes(t[16]) : new byte[0], hora));
-            default -> throw new IllegalArgumentException("el árbitro no sabe repetir " + t[6]);
+            default -> Golpes.repetir(t, n, hora, azar);
         };
     }
 
-    private static long sinResultado(long azar, java.util.concurrent.Callable<?> f) {
+    static long sinResultado(long azar, java.util.concurrent.Callable<?> f) {
         Bloques.azar(azar);
         try { f.call(); } catch (Exception e) { throw new IllegalStateException(e); }
         return Bloques.azar();

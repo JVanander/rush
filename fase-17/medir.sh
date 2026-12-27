@@ -14,7 +14,7 @@ mide() { # mide NOMBRE VARIABLE=VALOR…
   local n=$1; shift
   # El mundo va al disco: en muchos equipos /tmp vive en la memoria. Allá queda solo el canal para hablar con el juego.
   T=$(mktemp -d "$PWD/build/mundo-XXXXXX"); Z=$(mktemp -d); mkdir -p "$T/partida/juego"; printf "tutorialStep:none\n" > "$T/partida/juego/options.txt"
-  env "$@" PARTIDA="$T/partida" HORIZON_NO_AUDIO=1 HORIZON_CONTROLLER_OUTPUT=0 timeout 150 "${AISLADO[@]}" bash ../mod/jugar.sh --offscreen --width 854 --height 480 --control-socket "$Z/s.sock" > "build/$n.txt" 2>&1 & JUEGO=$!
+  env "$@" PARTIDA="$T/partida" HORIZON_NO_AUDIO=1 HORIZON_CONTROLLER_OUTPUT=0 timeout 150 "${AISLADO[@]}" bash ../mod/jugar.sh --directo --offscreen --width 854 --height 480 --control-socket "$Z/s.sock" > "build/$n.txt" 2>&1 & JUEGO=$!
   for _ in $(seq 200); do [ -S "$Z/s.sock" ] && break; sleep 0.2; done
   ctl open medir 8 creative > /dev/null; ctl wait-ready 120 > /dev/null
   o "gamerule spawn_mobs false"; o "time set noon"; o "gamerule advance_time false"; o "weather clear"

@@ -325,13 +325,25 @@ También hay faroles que cuelgan de la pared y arbustos que no pinchan si llevas
 
 → [Detalles de la fase 17](fase-17/README.md)
 
+### ✅ Fase 18: ¿pueden los mods cambiar una pelea?
+
+**Sí.** Las peleas las calcula Horizon, y ahora en cada momento de un golpe le pregunta a Java si algún mod opina distinto: cuánto duele, cuánto empuja, si llega, y qué suelta el que muere.
+
+![Un jugador en modo creativo golpea a un gólem de hierro con la mano vacía. El gólem cae de un solo golpe y suelta hierro](fase-18/golpe.gif)
+
+*Un gólem de hierro aguanta cien puñetazos. Con el mod Creative One-Punch, cae de uno.*
+
+También huye toda la manada cuando le pegas a una vaca, y los cuchillos de Farmer's Delight empujan menos.
+
+→ [Detalles de la fase 18](fase-18/README.md)
+
 ## Qué falta
 
 | Falta | Por qué importa |
 |---|---|
 | **El resto del modpack** | De sus 135 mods, 44 están revisados a mano y 83 cargan juntos. [El plan, grupo por grupo](docs/ruta.md) |
 | **Mods que agregan criaturas** | No está hecho. Los que cambian a las que ya existen sí funcionan, salvo en [unos casos](fase-15/README.md#lo-que-todavía-no-cubre) |
-| **Mods que cambian lo de siempre** | De los cambios que los mods le hacen a Minecraft corren 236 de 575. Las criaturas y los bloques ya están, en su mayor parte; faltan los mapas, el jugador y mucho de lo que se dibuja. [Lo que falta, por tema](fase-14/README.md#lo-que-falta) |
+| **Mods que cambian lo de siempre** | De los cambios que los mods le hacen a Minecraft corren 258 de 585. Las criaturas, los bloques y los golpes ya están, en su mayor parte; faltan los mapas, el jugador y mucho de lo que se dibuja. [Lo que falta, por tema](fase-14/README.md#lo-que-falta) |
 | **Instalarlo con un clic** | Ya es un mod nativo, pero hoy se compila con un script, y hay que repetirlo para agregar un mod |
 | **Varios jugadores** | El código los tiene en cuenta en algunas partes, pero nunca lo hemos probado |
 | **Terminar Farmer's Delight** | Faltan el libro de recetas y otros detalles. [La lista completa](fase-11/README.md#lo-que-todavía-no-cubre) |
@@ -392,7 +404,7 @@ Se puede, y hay [un plan para eso](docs/planes/03-portador-universal.md). Pero h
 En parte, solo en lo que los mods cambian. En los packs medidos, eso es del 2 al 4 % de los métodos de la lógica del juego. Cuánto código más termina corriendo en Java es una de las preguntas abiertas.
 
 **¿Qué porcentaje de mods funciona?**
-De los 83 que cargamos juntos, 14 corren completos, 14 solo agregan cosas y corren casi enteros, y 25 son solo datos. A los demás les falta una parte o todo. [La lista completa](fase-14/resultados.md). Con otros mods puede ser distinto.
+De los 83 que cargamos juntos, 16 corren completos, 14 solo agregan cosas y corren casi enteros, y 25 son solo datos. A los demás les falta una parte o todo. [La lista completa](fase-14/resultados.md). Con otros mods puede ser distinto.
 
 **¿Esto distribuye código de Minecraft?**
 No. Todo se genera en tu computadora con tu copia, y nada de eso se sube aquí.
@@ -424,11 +436,12 @@ No. Todo se genera en tu computadora con tu copia, y nada de eso se sube aquí.
 | [`fase-15/`](fase-15/README.md) | Siete mods que cambian criaturas: arañas, gólems, conejos, calamares, vacas y aldeanos |
 | [`fase-16/`](fase-16/README.md) | Cuatro mods que cambian bloques de Minecraft: cultivos, arbustos, faroles y cercas |
 | [`fase-17/`](fase-17/README.md) | Los animales de los mods, a la mitad de costo, y cómo medirlo |
+| [`fase-18/`](fase-18/README.md) | Los golpes y las muertes, con lo que los mods les cambian |
 | [`instalar.sh`](instalar.sh) y [`packs/`](packs/) | Instala todo con una orden, y la lista de mods que usa |
 | [`probar.sh`](probar.sh) | Todas las pruebas que se juegan en Horizon, en una sola ronda |
 | [`docs/cambios.md`](docs/cambios.md) | Registro de lo pequeño que cambia entre fases |
 | [`mod/`](mod/README.md) | El mod nativo para Horizon, que crece desde la fase 9. **Lo más avanzado del proyecto** |
-| [`capa/`](capa/README.md) | El código de Java que comparten las fases 2 y 4 a 16 |
+| [`capa/`](capa/README.md) | El código de Java que comparten las fases 2 y 4 a 18 |
 
 Dentro de cada fase, `rust-host/` es el lado de Rust y `java/` el lado de Java. La fase 3 solo tiene Java y un script de Python.
 

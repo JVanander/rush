@@ -227,6 +227,7 @@ public final class Repetidor {
             BlockState s = Block.stateById(Integer.parseInt(par.substring(0, m)));
             for (int i = Integer.parseInt(par.substring(m + 1)); i > 0; i--) {
                 BlockPos p = it.next();
+                if (nivel.isOutsideBuildHeight(p)) continue; // al que cae al vacío lo hieren donde ya no hay mundo
                 var c = nivel.getChunkAt(p);
                 if (sigue(p, s, f.entidades.get(p), hora)) vivas.get(p).quien.setBlockState(s); else { c.removeBlockEntity(p); vivas.remove(p); }
                 c.getSection(nivel.getSectionIndex(p.getY())).setBlockState(p.getX() & 15, p.getY() & 15, p.getZ() & 15, s, false);
