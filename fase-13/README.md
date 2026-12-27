@@ -169,7 +169,6 @@ Con otros mods puede salir mal, o no pasar nada. Si lo intentas, nos sirve mucho
 
 ## Lo que todavía no cubre
 
-- **Dibujos que dependen de un efecto de otro mod.** A la mitad que dibuja solo le llegan los efectos de Minecraft que cambian las barras, como el veneno. Por eso Farmer's Delight todavía no muestra sus íconos de "nutrido" y "reconfortado".
 - **Cambios por dentro de la mira o de la barra de objetos.** Un mod puede dibujar antes, después o en su lugar. Si cambia una línea de en medio, no se nota. En las barras de vida y comida, sí.
 - **Otras dimensiones.** Los comandos de los mods solo corren en el mundo principal, y los mensajes esperan a que vuelvas.
 - **Mensajes antes de entrar.** Algunos mods se ponen de acuerdo con el servidor mientras te conectas. Eso no está hecho.

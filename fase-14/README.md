@@ -13,7 +13,7 @@
 
 **No todo son buenas noticias, y para eso sirve.** Antes decíamos que a 84 mods no les faltaba ninguna pieza. Ahora sabemos cuáles de esos, además, hacen lo suyo.
 
-> **Después de esta fase:** conectamos las criaturas, que eran lo que más faltaba ([fase 15](../fase-15/README.md#cuánto-avanzamos)), los bloques de siempre ([fase 16](../fase-16/README.md#cuánto-avanzamos)), los golpes ([fase 18](../fase-18/README.md#cuánto-avanzamos)) y los mapas ([fase 19](../fase-19/README.md#cuánto-avanzamos)). Ahora 20 mods corren todo, y la [lista mod por mod](resultados.md) ya lo refleja. Los números de esta página son los de la primera vez.
+> **Después de esta fase:** conectamos las criaturas, que eran lo que más faltaba ([fase 15](../fase-15/README.md#cuánto-avanzamos)), los bloques de siempre ([fase 16](../fase-16/README.md#cuánto-avanzamos)), los golpes ([fase 18](../fase-18/README.md#cuánto-avanzamos)), los mapas ([fase 19](../fase-19/README.md#cuánto-avanzamos)) y el jugador ([fase 20](../fase-20/README.md#cuánto-avanzamos)). Ahora 22 mods corren todo, y la [lista mod por mod](resultados.md) ya lo refleja. Los números de esta página son los de la primera vez.
 
 Si es lo primero que lees del proyecto, empieza por [Cómo funciona](../docs/como-funciona.md). Las palabras técnicas están en el [glosario](../docs/glosario.md).
 
@@ -116,7 +116,8 @@ Antes elegíamos el siguiente mod por las piezas que pedía. Ahora se empieza po
 | ✅ **Los bloques de siempre** ([fase 16](../fase-16/README.md)). Que un cultivo, un arbusto o una cerca de Minecraft pase por Java si un mod lo cambió. Los portales esperan a que lleguemos al Nether | Crops Love Rain, Thorny Bush Protection, Lanterns Belong on Walls |
 | ✅ **Los golpes y las muertes** ([fase 18](../fase-18/README.md)) | Creative One-Punch, HerdMentality, Farmer's Delight |
 | ✅ **Los mapas** ([fase 19](../fase-19/README.md)) | Better Nether Map, MapDistanceFix, Interdimensional Map Markers |
-| **El jugador** | Crawl, Tax Free Levels |
+| ✅ **El jugador** ([fase 20](../fase-20/README.md)) | Crawl, Tax Free Levels, Clumps, CoolRain, Seaworthy Boats |
+| **Lo que se dibuja**: poses, capas sobre una criatura, niebla y la caja de texto de los objetos | Room For Two, Player Animation Library, Architectury |
 
 Cada una debería arreglar varios mods a la vez, incluso algunos que todavía no probamos. [La ruta completa](../docs/ruta.md).
 

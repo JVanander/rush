@@ -67,6 +67,7 @@ partida() ( # partida NOMBRE escena...: varias escenas seguidas en un mismo Hori
   [ -z "${AJUSTES:-}" ] || for f in juego fabric2; do cp -r "$AJUSTES" "$T/$f/config"; done # los de los mods, en Horizon y en Minecraft puro
   local jar; while read -r jar; do ln -s "$jar" "$T/casa/jars/$(sha512sum "$jar" | cut -d' ' -f1).jar"; done < "$R/mod/build/mods.txt"
   printf "tutorialStep:none\nguiScale:3\nrenderDistance:4\nsimulationDistance:5\n" > "$T/juego/options.txt" # todo pasa en una plataforma: cargar menos mundo ahorra memoria
+  [ -z "${TECLAS:-}" ] || printf '%s\n' $TECLAS > "$T/juego/horizon-mods.txt" # una tecla de un mod, como quedaría al elegirla en los controles
   export HORIZON_HOME=$T/casa HORIZON_LAUNCHER_HOME=$T/casa XDG_DATA_HOME=$T/datos XDG_CONFIG_HOME=$T/config HORIZON_NO_AUDIO=1 HORIZON_LAUNCHER_NO_SELF_UPDATE=1
   export CARPETA_MUNDO=$T/mundo RUSH_BUILD=$JAVA_LADO RUSH_MINECRAFT=$MC_JAR RUSH_MODS=$MODS RUSH_GUION_BLOQUES=$SALIDA/$nombre.guion
   rm -f "$SALIDA/$nombre".{txt,guion,turnos}
@@ -91,7 +92,9 @@ partida() ( # partida NOMBRE escena...: varias escenas seguidas en un mismo Hori
     "$SALIDA/$nombre.guion" "$MC_JAR" "$JAVA_LADO/prueba.jar" "$MODS" "$T/fabric2" 2> "$SALIDA/$nombre-arbitro.txt" | grep -aE '^(DISTINTO|ÁRBITRO|    |  )' | cut -c1-300 > "$T/arbitro"
   echo "== árbitro ($*)"; { grep -v "^ÁRBITRO" "$T/arbitro" || true; } | head -${DISTINTOS:-14}; grep "^ÁRBITRO" "$T/arbitro" || true
   grep -q 'todas iguales' "$T/arbitro" || echo "  FALLÓ  el árbitro encontró diferencias, o no tuvo nada que comparar"
-  if [ -n "${TURNOS:-}" ]; then
+  # Una escena sola puede no llegar a darle turno a ninguna criatura, y ahí no hay nada que repetir.
+  if [ -n "${TURNOS:-}" ] && [ ! -s "$SALIDA/$nombre.turnos" ]; then echo "  ningún turno de criatura que comparar"
+  elif [ -n "${TURNOS:-}" ]; then
     CARPETA_MUNDO=$T/mundo2 timeout 170 nice -n 10 env -u RUSH_GUION -u RUSH_GUION_BLOQUES "$JAVA_HOME/bin/java" -Xmx1500m -XX:+UseSerialGC -cp "$(cat "$JAVA_LADO/classpath.txt"):$JAVA_LADO/prueba.jar" horizon.prueba.Arbitro \
       "$MC_JAR;$JAVA_LADO/prueba.jar" "azar.mixins.json;capa.mixins.json" "$RUSH_GUION" "$MODS" "$T/fabric2" > "$SALIDA/$nombre-turnos.txt" 2>&1 || echo "el árbitro terminó con el código $?" >> "$SALIDA/$nombre-turnos.txt"
     grep -aoE 'ARBITRO .*' "$SALIDA/$nombre-turnos.txt" | sed 's/^ARBITRO/ÁRBITRO DE CRIATURAS/' ||

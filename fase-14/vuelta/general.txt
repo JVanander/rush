@@ -396,6 +396,17 @@ cierra
 /time set noon
 /tp @s 0.5 200 0.5
 
+paso aire
+limpia
+mano air
+mira 180 -20
+pega
+espera 0.2
+usa
+espera 0.2
+/advancement grant @s only minecraft:story/root
+espera 0.5
+
 paso morir
 limpia
 mano iron_ingot 3

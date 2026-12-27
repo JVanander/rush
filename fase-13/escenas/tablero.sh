@@ -13,13 +13,16 @@ ctl options-set chatVisibility 2 > /dev/null; ctl select 1 > /dev/null; ctl look
 hacer "effect give @s hunger 4 80 true"; pasar 4.5; hacer "damage @s 6"; sleep 1.5; hacer "effect clear @s"; hacer "effect give @s resistance 600 4 true"; sleep 1
 mano air; foto nada; sleep 0.4; foto nada2
 ver "con la mano vacía, las barras están quietas" '^0 0$' "$(cambio nada nada2 "${corazones[@]}") $(cambio nada nada2 "${muslos[@]}")"
-mano "stone 1"; ver "una piedra no quita el hambre" '^0$' "$(late nada "${muslos[@]}")"
+# Sin saturación, Minecraft sacude la barra un instante cada tantos tics: si cambió, se mira otra vez.
+mano "stone 1"; n=$(late nada "${muslos[@]}"); [ "$n" = 0 ] || n=$(late nada "${muslos[@]}"); ver "una piedra no quita el hambre" '^0$' "$n"
 mano "cooked_beef 5"; ver "con un bistec en la mano se ve cuánta hambre quitaría" '^([5-9]|[1-9][0-9])$' "$(late nada "${muslos[@]}")"
 mano air; foto sin
 hacer "gamemode creative"; sleep 0.6; foto creativo; ver "en creativo no hay barras" '^([3-9][0-9]|100)$' "$(cambio sin creativo "${corazones[@]}")"; hacer "gamemode survival"; sleep 0.4
 hacer "effect give @s saturation 1 20 true"; sleep 1.5; hacer "effect clear @s saturation"; foto lleno
 hacer "effect give @s hunger 3 60 true"; pasar 3.4; hacer "effect clear @s hunger"; sleep 0.5; foto gastado
 ver "lleno, un borde dorado cuenta la saturación, que Minecraft no muestra" '^([3-9]|[1-9][0-9])$' "$(cambio lleno gastado "${muslos[@]}")"
+hacer "effect give @s instant_health 1 5 true"; sleep 0.8; hacer "effect give @s farmersdelight:nourishment 60 0 true"; sleep 0.6; foto nutrido; hacer "effect clear @s farmersdelight:nourishment"; sleep 0.6; foto sin-nutrir
+ver "estar bien nutrido cambia el color de la comida" '^[1-9]' "$(cambio sin-nutrir nutrido "${muslos[@]}")"
 
 globo() { hacer "item replace entity @s inventory.4 with $1"; ctl open-inventory > /dev/null; sleep 0.8; foto "$2"; ctl close > /dev/null; sleep 0.3; }
 # Se mira solo donde irían los dibujos, y no el borde de la caja, que también crece.

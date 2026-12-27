@@ -11,12 +11,12 @@ mod pantalla; // de la fase 11: las pantallas de los mods
 mod vista; // de la fase 11: lo que los bloques de los mods dibujan y hacen sonar
 mod zonas;
 
-pub use bloques::toques::{mapas, repone};
+pub use bloques::toques::{cuerpo::postura, mapas, repone};
 pub use capa::{Golpe, Hecho, Herida, Jugador, Mundo, Otra, Otras, Trozo, Turno, con_turno, cronometro, empieza_a_medir, encendido, parte, la_mueve_java, solo_medir, tiene_momento, turno};
 pub use criaturas::{Prestada, V3};
 pub use pantalla::guardar;
 
-use bloques::toques::{self, comandos, golpes, tablero};
+use bloques::toques::{self, comandos, cuerpo, golpes, mesas, momentos, tablero};
 
 #[derive(Default)]
 struct Mod;
@@ -34,6 +34,7 @@ impl mod_api::Hooks for Mod {
             bloques::registrar(r, include!("contenido.rs"));
             pantalla::registrar(r);
             comandos::registrar(r, include!("contenido.rs"));
+            cuerpo::registrar(r, include!("contenido.rs"));
         }
         capa::arrancar();
     }
@@ -67,6 +68,7 @@ impl mod_api::Hooks for Mod {
     fn level_tick_pre(&self, h: mod_api::HostSide, e: &mut mod_api::LevelTickPreEvent) {
         if let mod_api::HostSide::Server(h) = h && h.level("minecraft:overworld") == Some(e.level) { toques::empieza_el_tic(h); }
     }
+    fn play_sound(&self, _: &dyn mod_api::LoopContext, e: &mut mod_api::PlaySoundEvent<'_>) { toques::lluvia::al_sonar(e); }
     fn client_tick_post(&self, h: &mut dyn mod_api::ClientHost, _: &mut mod_api::ClientTickPostEvent) { toques::tic_del_cliente(h); }
     fn server_tick(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::ServerTickEvent<'_>) {
         toques::momento(h, if matches!(e.phase, mod_api::ServerTickPhase::ServerTickStart { .. }) { 0 } else { 3 });
@@ -77,7 +79,11 @@ impl mod_api::Hooks for Mod {
     fn block_animate_tick(&self, h: &mut dyn mod_api::ClientHost, e: &mut mod_api::BlockAnimateTickEvent<'_>) { vista::adorno(h, e); }
 
     fn use_item_on_block(&self, h: mod_api::HostSide, e: &mut mod_api::UseItemOnBlockEvent<'_>) -> mod_api::Flow { bloques::al_usar(h, e) }
-    fn living_entity_use_item_finish(&self, h: mod_api::HostSide, e: &mut mod_api::LivingEntityUseItemFinishEvent<'_>) { bloques::al_terminar(h, e); }
+    fn living_entity_use_item_finish(&self, h: mod_api::HostSide, e: &mut mod_api::LivingEntityUseItemFinishEvent<'_>) {
+        let mut h = h;
+        bloques::al_terminar(h.reborrow(), e);
+        momentos::termina_uso(h, e);
+    }
     fn consume_effect(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::ConsumeEffectEvent<'_>) { bloques::al_comer(h, e); }
 
     // Lo que un mod escucha o cambia en cualquier parte del juego: src/toques.rs.
@@ -95,8 +101,24 @@ impl mod_api::Hooks for Mod {
     fn living_experience_drop(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::LivingExperienceDropEvent<'_>) -> mod_api::Flow { golpes::experiencia(h, e) }
     fn living_death_post(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::LivingDeathPostEvent<'_>) { golpes::muere(h, e); }
 
-    fn right_click_item(&self, h: mod_api::HostSide, e: &mut mod_api::RightClickItemEvent<'_>) -> mod_api::Flow { toques::clic_con_objeto(h, e) }
-    fn break_block(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::BreakBlockEvent<'_>) -> mod_api::Flow { toques::antes_de_romper(h, e) }
+    // Las mesas, los orbes y lo que se lanza: src/mesas.rs.
+    fn anvil_update(&self, h: mod_api::HostSide, e: &mut mod_api::AnvilUpdateEvent<'_>) -> mod_api::Flow { mesas::yunque(h, e) }
+    fn anvil_craft_post(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::AnvilCraftPostEvent<'_>) { mesas::saca(h, e); }
+    fn prepare_item_enchant(&self, _: &mut dyn mod_api::ServerHost, e: &mut mod_api::PrepareItemEnchantEvent<'_>) { mesas::opciones(e); }
+    fn enchant_item(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::EnchantItemEvent<'_>) { mesas::encanta(h, e); }
+    fn experience_orb_can_merge(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::ExperienceOrbCanMergeEvent<'_>) { mesas::se_juntan(h, e); }
+    fn experience_orb_merge(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::ExperienceOrbMergeEvent<'_>) -> mod_api::Flow { mesas::junta(h, e) }
+    fn item_toss(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::ItemTossEvent) -> mod_api::Flow { mesas::lanza(h, e) }
+
+    fn movement_input(&self, _: &dyn mod_api::ClientHost, e: &mut mod_api::MovementInputEvent) { cuerpo::moverse(e); }
+
+    fn right_click_item(&self, h: mod_api::HostSide, e: &mut mod_api::RightClickItemEvent<'_>) -> mod_api::Flow {
+        let mut h = h;
+        let r = toques::clic_con_objeto(h.reborrow(), e);
+        if r == mod_api::Flow::Continue { momentos::uso_de_minecraft(h, e); }
+        r
+    }
+    fn break_block(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::BreakBlockEvent<'_>) -> mod_api::Flow { if momentos::rompe(h, e) == mod_api::Flow::Cancel { mod_api::Flow::Cancel } else { toques::antes_de_romper(h, e) } }
     fn player_destroyed_block(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::PlayerDestroyedBlockEvent) { toques::roto(h, e); }
     fn left_click_block(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::LeftClickBlockEvent) -> mod_api::Flow { toques::golpe_a_bloque(h, e) }
     fn attack_entity(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::AttackEntityEvent<'_>) -> mod_api::Flow { toques::golpe_a_criatura(h, e) }
@@ -117,6 +139,40 @@ impl mod_api::Hooks for Mod {
 
     fn input_key(&self, _: &mut dyn mod_api::ClientHost, e: &mut mod_api::InputKeyEvent<'_>) { if e.action != mod_api::KeyAction::Repeat { toques::aprieta(Some(e.key), 0, e.action == mod_api::KeyAction::Press); } }
     fn mouse_button_post(&self, _: &mut dyn mod_api::ClientHost, e: &mut mod_api::MouseButtonPostEvent) { toques::aprieta(None, e.button, e.pressed); }
+    // Lo mismo del lado de quien juega: src/avisos.rs.
+    fn left_click_empty(&self, _: &mut dyn mod_api::ClientHost, _: &mut mod_api::LeftClickEmptyEvent) { toques::avisos::pega_al_aire(); }
+    fn right_click_empty(&self, _: &mut dyn mod_api::ClientHost, e: &mut mod_api::RightClickEmptyEvent) { toques::avisos::usa_al_aire(e); }
+    fn client_player_clone(&self, _: &mut dyn mod_api::ClientHost, _: &mut mod_api::ClientPlayerCloneEvent) { toques::avisos::reaparece(); }
+    fn recipes_received(&self, _: &mut dyn mod_api::ClientHost, _: &mut mod_api::RecipesReceivedEvent<'_>) { toques::avisos::recetas(); }
+    fn client_chat_received(&self, _: &mut dyn mod_api::ClientHost, e: &mut mod_api::ClientChatReceivedEvent<'_>) -> mod_api::Flow { toques::avisos::chat(e) }
+    fn camera_pose(&self, _: &dyn mod_api::ClientHost, e: &mut mod_api::CameraPoseEvent<'_>) { toques::avisos::camara(e); }
+    fn compute_fov_modifier(&self, _: &dyn mod_api::ClientHost, e: &mut mod_api::ComputeFovModifierEvent<'_>) { toques::avisos::vista_del_jugador(e); }
+    fn compute_fov(&self, _: &dyn mod_api::ClientHost, e: &mut mod_api::ComputeFovEvent) { toques::avisos::grados(e); }
+    // Los momentos que hace Horizon y de los que un mod se quiere enterar.
+    fn living_entity_use_item_start(&self, h: mod_api::HostSide, e: &mut mod_api::LivingEntityUseItemStartEvent<'_>) -> mod_api::Flow { momentos::empieza_uso(h, e) }
+    fn living_entity_use_item_tick(&self, h: mod_api::HostSide, e: &mut mod_api::LivingEntityUseItemTickEvent<'_>) -> mod_api::Flow { momentos::sigue_uso(h, e) }
+    fn living_entity_use_item_stop(&self, h: mod_api::HostSide, e: &mut mod_api::LivingEntityUseItemStopEvent<'_>) -> mod_api::Flow { momentos::suelta_uso(h, e) }
+    fn living_get_projectile(&self, h: mod_api::HostSide, e: &mut mod_api::LivingGetProjectileEvent<'_>) { momentos::municion(h, e); }
+    fn arrow_nock(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::ArrowNockEvent<'_>) -> mod_api::Flow { momentos::tensa(h, e) }
+    fn arrow_loose(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::ArrowLooseEvent<'_>) -> mod_api::Flow { momentos::dispara(h, e) }
+    fn mob_effect_remove(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::MobEffectRemoveEvent) -> mod_api::Flow { momentos::pierde_efecto(h, e) }
+    fn entity_mount(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::EntityMountEvent<'_>) -> mod_api::Flow { momentos::monta(h, e) }
+    fn player_bed_enter(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::PlayerBedEnterEvent<'_>) -> mod_api::Flow { momentos::se_acuesta(h, e); mod_api::Flow::Continue }
+    fn player_bed_leave(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::PlayerBedLeaveEvent<'_>) { momentos::se_levanta(h, e); }
+    fn player_clone(&self, _: &mut dyn mod_api::ServerHost, e: &mut mod_api::PlayerCloneEvent<'_>) { momentos::revive(e); }
+    fn player_changed_dimension(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::PlayerChangedDimensionEvent<'_>) { momentos::vuelve(h, e); }
+    fn player_container_open(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::PlayerContainerOpenEvent<'_>) { momentos::abre(h, e); }
+    fn item_picked_up(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::ItemPickedUpEvent<'_>) { momentos::va_a_recoger(h, e); }
+    fn item_picked_up_post(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::ItemPickedUpPostEvent<'_>) { momentos::recogio(h, e); }
+    fn entity_place(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::EntityPlaceEvent) -> mod_api::Flow { momentos::pone(h, e) }
+    fn explosion_start(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::ExplosionStartEvent<'_>) -> mod_api::Flow { momentos::explota(h, e) }
+    fn explosion_detonate(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::ExplosionDetonateEvent<'_>) { momentos::detona(h, e); }
+    fn player_advancement_progress(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::PlayerAdvancementProgressEvent<'_>) { momentos::avanza_logro(h, e); }
+    fn player_advancement_done(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::PlayerAdvancementDoneEvent<'_>) { momentos::logro(h, e); }
+    fn level_save(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::LevelSaveEvent<'_>) { momentos::guarda(h, e); }
+    fn player_command(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::PlayerCommandEvent<'_>) -> mod_api::Flow { momentos::comando(h, e) }
+    fn piston_pre(&self, h: &dyn mod_api::LevelHost, e: &mut mod_api::PistonPreEvent<'_>) -> mod_api::Flow { momentos::piston(h, false, &e.dimension, e.piston, e.direction, e.extending) }
+    fn piston_post(&self, h: &dyn mod_api::LevelHost, e: &mut mod_api::PistonPostEvent<'_>) { momentos::piston(h, true, &e.dimension, e.piston, e.direction, e.extending); }
     fn pickup_xp(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::PickupXpEvent<'_>) -> mod_api::Flow { toques::orbe(h, e) }
     fn block_step_on(&self, e: &mut mod_api::BlockStepOnEvent<'_>) { toques::pisar(e); }
     fn dispenser_acts(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::DispenserActsEvent<'_>) -> Option<mod_api::Dispensed> { toques::dispensador(h, e) }

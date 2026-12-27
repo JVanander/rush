@@ -127,6 +127,14 @@ bindings = [
   { name = "nuevo", ty = "ItemStack", value = "$value" },
 ]
 
+# La postura en la que un mod tiene a quien juega, del lado que lo mueve.
+[[native.mixin]]
+id = "postura"
+target = "horizon_client::game::remote::tick::Game<'_>::tick_local_player_body"
+kind = "HEAD"
+helper = "src/mixins/postura.rs"
+bindings = [{ name = "juego", ty = "&mut Game<'_>", value = "&mut *self" }]
+
 # Nuestro código que necesita ver los tipos internos del juego.
 [[native.module]]
 id = "enlace"

@@ -1,5 +1,6 @@
 package horizon.juego;
 
+import horizon.capa.Injertos;
 import net.minecraft.client.ClientRecipeBook;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -18,6 +19,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Input;
@@ -51,8 +53,21 @@ public final class JugadorCliente extends LocalPlayer implements Pica {
         this.modo.updatePlayerAbilities(getAbilities());
         getFoodData().setFoodLevel(comida);
         stopUsingItem();
-        removeAllEffects();
+        getActiveEffectsMap().clear(); // removeAllEffects() aquí no hace nada: es cosa del servidor
+        getActiveEffectsMap().putAll(suyos);
         abrio = empezo = false;
+    }
+
+    /** Los efectos que le puso un mod: con ellos dibuja sus íconos. Los de Minecraft los cuenta Horizon. */
+    private final java.util.Map<Holder<MobEffect>, MobEffectInstance> suyos = new java.util.HashMap<>();
+    /** @param efectos cada uno con su nombre, su fuerza y lo que le queda, separados por comas; uno por línea */
+    void efectos(String efectos) {
+        suyos.clear();
+        for (String l : efectos.lines().toList()) {
+            String[] t = l.split(",");
+            net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.get(net.minecraft.resources.Identifier.parse(t[0]))
+                    .ifPresent(e -> suyos.put(e, new MobEffectInstance(e, Integer.parseInt(t[2]), Integer.parseInt(t[1]))));
+        }
     }
 
     /** Ya está usando lo que tiene en esa mano, y le quedan esos tics. */
@@ -116,6 +131,23 @@ public final class JugadorCliente extends LocalPlayer implements Pica {
 
     @Override public float pica() { return pica; }
     @Override public void pica(float rapidez) { pica = rapidez; }
+
+    // ---- Su cuerpo, cuando un mod lo cambia ----
+
+    private boolean dejaDeCorrer;
+    @Override public void setSprinting(boolean si) { super.setSprinting(si); dejaDeCorrer = !si; }
+    /** Si cabe o no lo decide el servidor. */
+    @Override protected boolean canPlayerFitWithinBlocksAndEntitiesWhen(Pose p) { return true; }
+
+    /** Corre lo que los mods meten en su tic. Devuelve 1 si no lo dejan correr y 2 si no lo dejan saltar. */
+    int moverse() {
+        setPose(Pose.STANDING);
+        updatePlayerPose();
+        dejaDeCorrer = false;
+        Injertos.correr(() -> this, Injertos.JUGADOR_CLIENTE, "aiStep");
+        return (dejaDeCorrer ? 1 : 0) | (getBlockJumpFactor() == 0 ? 2 : 0) | Cuerpo.cual(this, getPose(), false) << 2;
+    }
+    static boolean seMueve() { return Injertos.hay(Injertos.JUGADOR_CLIENTE, "aiStep") || Injertos.cambiado(Injertos.JUGADOR, "updatePlayerPose"); }
 
     boolean quiereAbrir() { return abrio; }
     boolean empezoAUsar() { return empezo; }

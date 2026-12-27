@@ -58,10 +58,10 @@ public final class Pantallas {
     /** Lo mismo cuando no hay nada más corriendo. La carpeta es temporal. */
     public static synchronized void conectar(String carpeta) throws Exception { conectar(ServidorVacio.crear(Path.of(carpeta))); }
 
-    /** Los comandos que agregan los mods, al servidor y al cliente. Ver Comandos.lista. */
+    /** Los comandos y las teclas que agregan los mods. Ver Comandos.lista y Teclas.lista. */
     public static synchronized String comandos() {
         MinecraftServer s = mundo.nivel.getServer();
-        return Comandos.lista(s) + '\n' + Sesion.comandos(s) + '\n';
+        return Comandos.lista(s) + '\n' + Sesion.comandos(s) + '\n' + Teclas.lista();
     }
 
     // ---- Lo que no depende de un bloque puesto en el mundo ----

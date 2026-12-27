@@ -30,7 +30,9 @@ def main(canal, vuelta, pasos):
             if not l or l.startswith("#"): continue
             t = l.split(" "); n = float(t[-1]) if len(t) > 1 and t[-1].replace(".", "").replace("-", "").isdigit() else 0
             r = {}
-            if l[0] == "/": r = j.pide("command " + l[1:])
+            # Este lo escribe quien juega en el chat, como todos en Minecraft. Los demás van por la consola, que dice si uno falló.
+            if l.startswith("/advancement"): r = j.pide("chat " + l)
+            elif l[0] == "/": r = j.pide("command " + l[1:])
             elif t[0] == "paso": paso = l[5:]; anotar(l); time.sleep(0.05)
             elif t[0] == "espera": time.sleep(n)
             elif t[0] == "mira": r = j.pide(f"look {t[1]} {t[2]}"); time.sleep(0.1)

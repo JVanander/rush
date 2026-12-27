@@ -185,6 +185,32 @@ public final class JugadorRust extends ServerPlayer implements Pica {
         setPose(agachado ? Pose.CROUCHING : Pose.STANDING); // de esto depende la altura de los ojos, y es lo que miran muchos mods
     }
 
+    /** Decide su postura como Minecraft, con los mods. Ver Cuerpo.postura. */
+    Pose seAcomoda(int como) {
+        mojado = (como & 1) != 0;
+        setSwimming((como & 2) != 0);
+        if ((como & 4) != 0) startFallFlying(); else stopFallFlying();
+        getAbilities().flying = (como & 8) != 0;
+        sentado = (como & 16) != 0;
+        try { updatePlayerPose(); return getPose(); }
+        finally { sentado = false; setSwimming(false); stopFallFlying(); mojado = false; setPose(isShiftKeyDown() ? Pose.CROUCHING : Pose.STANDING); }
+    }
+    /** Esté o no aquí el agua o el caballo: lo dice Horizon. */
+    private boolean sentado, mojado;
+    @Override public boolean isInWater() { return mojado || super.isInWater(); }
+    /** Dónde estaba en el tic anterior, y si pisa el suelo: con eso un mod sabe hacia dónde camina. */
+    void camina(boolean pisa) {
+        Vec3 ahora = position(), iba = antes == null || antes.distanceToSqr(ahora) > 100 ? ahora : antes;
+        xo = xOld = iba.x; yo = yOld = iba.y; zo = zOld = iba.z;
+        setKnownMovement(ahora.subtract(iba));
+        setOnGround(pisa);
+        antes = ahora;
+    }
+    private Vec3 antes;
+    @Override public boolean isPassenger() { return sentado || super.isPassenger(); }
+    /** Horizon dice que va montado, pero no siempre en qué: entonces lo de más abajo es él mismo. */
+    @Override public Entity getRootVehicle() { return getVehicle() == null ? this : super.getRootVehicle(); }
+
     void estar(double x, double y, double z, float giro, float inclinacion, boolean agachado, String modo, int ranura,
                int comida, float saturacion, float cansancio, float vida) {
         mirar(x, y, z, giro, inclinacion, agachado);

@@ -115,9 +115,16 @@ public final class Globos {
         if (tecla == null) Teclas.boton(boton, abajo); else Teclas.tecla(tecla, abajo);
     }
 
+    /** Una tecla de un mod cambió. Ver {@link Teclas#propia}. */
+    public static void tecla(String nombre, boolean abajo, int veces) { synchronized (horizon.juego.Prediccion.class) { Teclas.propia(nombre, abajo, veces); } }
+
     private static ClientTooltipComponent dibujo(byte[] item) {
         if (letra == null) letra = ClienteMudo.solo().font; // el dibujo de un mod la busca en Minecraft.getInstance()
-        return Vista.leerItem(item).getTooltipImage().map(ClientTooltipComponent::create).orElse(null);
+        ItemStack s = Vista.leerItem(item);
+        // El de los objetos de Minecraft ya lo pone Horizon: de esos, solo el que agregue un mod.
+        boolean deMinecraft = s.getItem().getClass().getName().startsWith("net.minecraft.");
+        if (deMinecraft && s.getItem().getTooltipImage(s).isPresent()) return null;
+        return s.getTooltipImage().map(ClientTooltipComponent::create).orElse(null);
     }
 
     /** Ancho y alto del dibujo, uno en cada mitad; o -1 si no lleva. */

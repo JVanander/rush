@@ -4,6 +4,10 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.CommandDispatcher;
 import horizon.capa.Injertos;
 import horizon.pantalla.Tablero;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.core.BlockPos;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -28,12 +32,12 @@ public final class Sesion {
     private static final List<String> TICS = List.of(VIDA + "START_CLIENT_TICK", VIDA + "START_LEVEL_TICK", VIDA + "END_LEVEL_TICK", VIDA + "END_CLIENT_TICK");
     private static final List<String> PARTIDA = List.of(RED + "INIT", RED + "JOIN", RED + "DISCONNECT");
 
-    private static boolean adentro;
+    private static boolean adentro, yaCargo;
 
     /** ¿Algún mod hace algo en cada tic del cliente? Si ninguno, solo hay que repartir mensajes. */
     public static boolean hayTics() {
         for (String e : PARTIDA) Eventos.hay(e); // que un mod roto no les corte el aviso a los demás
-        boolean si = Tablero.hayTic() || Injertos.hay(Injertos.CLIENTE, "tick") || Injertos.hay(Injertos.MUNDO_CLIENTE, "tick");
+        boolean si = cambiaLaLluvia() || JugadorCliente.seMueve() || Tablero.hayTic() || Injertos.hay(Injertos.CLIENTE, "tick") || Injertos.hay(Injertos.MUNDO_CLIENTE, "tick") || Injertos.hay(Injertos.MUNDO_CLIENTE, CLIMA);
         for (String e : TICS) si |= Eventos.hay(e);
         return si;
     }
@@ -42,13 +46,22 @@ public final class Sesion {
     public static boolean hayMensajes() { return Correo.hayParaElCliente() || !DICHO.isEmpty(); }
 
     /** Un tic del cliente, con el jugador donde lo tiene Horizon. Devuelve lo mismo que {@link #sacar}. */
-    public static String tic(double x, double y, double z, float giro, float inclinacion, boolean agachado, String modo, int comida, float saturacion, float vida, byte[] mano, byte[] otra, boolean conTics, long hora) {
+    public static String tic(double x, double y, double z, float giro, float inclinacion, boolean agachado, String modo, int comida, float saturacion, float vida, byte[] mano, byte[] otra, String efectos, float llueve, float truena, boolean conTics, long hora) {
         synchronized (Prediccion.class) {
             Cliente.hilo = Thread.currentThread();
             Cliente.hilo.setContextClassLoader(Sesion.class.getClassLoader());
             Vista.hora = hora;
             hablando = true;
-            try { repartir(); if (conTics && adentro) avanzar(x, y, z, giro, inclinacion, agachado, modo, comida, saturacion, vida, mano, otra); }
+            try {
+                suena = Vista.anotando(() -> {
+                    repartir();
+                    if (!conTics || !adentro) return;
+                    Prediccion.alguien().efectos(efectos);
+                    Prediccion.nivel.setRainLevel(llueve);
+                    Prediccion.nivel.setThunderLevel(truena);
+                    avanzar(x, y, z, giro, inclinacion, agachado, modo, comida, saturacion, vida, mano, otra);
+                });
+            }
             finally { hablando = false; }
             return sacar();
         }
@@ -73,10 +86,37 @@ public final class Sesion {
         j.getInventory().setItem(j.getInventory().getSelectedSlot(), Prediccion.datos.item(mano));
         j.getInventory().setItem(40, Prediccion.datos.item(otra));
         Cliente.prestado(() -> {
-            Injertos.correr(Cliente::mudo, Injertos.CLIENTE, "tick", null, () -> { Tablero.tic(); Injertos.correr(() -> Prediccion.nivel, Injertos.MUNDO_CLIENTE, "tick"); });
+            horizon.pantalla.ClienteMudo.mirar(j.getEyePosition(), giro, inclinacion);
+            Injertos.correr(Cliente::mudo, Injertos.CLIENTE, "tick", null, () -> { Tablero.tic(); Injertos.correr(() -> Prediccion.nivel, Injertos.MUNDO_CLIENTE, "tick"); clima(); if (JugadorCliente.seMueve()) cuerpo = j.moverse(); });
             return null;
         });
     }
+
+    private static byte[] suena;
+    /** Lo que los mods hicieron sonar y volar en el último tic, como lo escribe Vista; null si nada. */
+    public static byte[] suena() { return suena; }
+
+    private static final String CLIMA = "tickWeatherEffects";
+    private record Gota(BlockPos donde, boolean arriba) { }
+    private static final Queue<Gota> GOTAS = new ConcurrentLinkedQueue<>();
+    /** ¿Algún mod cambia cómo suena la lluvia? */
+    public static boolean cambiaLaLluvia() { return Injertos.redirige(Injertos.MUNDO_CLIENTE, CLIMA); }
+    /** Horizon iba a hacer sonar la lluvia ahí. "arriba" es que cae en el techo de quien la oye. */
+    public static void gota(int x, int y, int z, boolean arriba) { GOTAS.add(new Gota(new BlockPos(x, y, z), arriba)); }
+
+    private static void clima() {
+        NivelCliente n = Prediccion.nivel;
+        for (Gota g; (g = GOTAS.poll()) != null; ) {
+            SoundEvent s = g.arriba ? SoundEvents.WEATHER_RAIN_ABOVE : SoundEvents.WEATHER_RAIN;
+            float volumen = g.arriba ? 0.1F : 0.2F, tono = g.arriba ? 0.5F : 1;
+            if (!Injertos.redirigir(() -> n, Injertos.MUNDO_CLIENTE, CLIMA, n, g.donde, s, SoundSource.WEATHER, volumen, tono, false)) n.playLocalSound(g.donde, s, SoundSource.WEATHER, volumen, tono, false);
+        }
+        Injertos.correr(() -> n, Injertos.MUNDO_CLIENTE, CLIMA);
+    }
+
+    private static volatile int cuerpo;
+    /** Lo que los mods no lo dejaron hacer en el último tic. Ver {@link JugadorCliente#moverse}. */
+    public static int cuerpo() { return cuerpo; }
 
     // ---- Lo que el mod le dice a quien juega, y lo que manda en su nombre ----
 
@@ -148,6 +188,8 @@ public final class Sesion {
             var c = Prediccion.nivel.conexion();
             var saludo = Correo.presentacionDelServidor(); // qué mensajes entiende el servidor, antes de que un mod quiera mandarle uno
             if (saludo != null) c.handleCustomPayload(saludo);
+            if (!yaCargo) { yaCargo = true; Injertos.correr(Cliente::mudo, Injertos.CLIENTE, "onGameLoadFinished"); } // en Minecraft es al llegar al menú; aquí Java despierta después
+            Injertos.correr(Cliente::mudo, Injertos.CLIENTE, "setLevel", Prediccion.nivel);
             Injertos.correr(() -> c, Injertos.RED_CLIENTE, "handleLogin");
             return null;
         });
@@ -162,6 +204,7 @@ public final class Sesion {
             var c = Prediccion.nivel.conexion();
             Injertos.correr(() -> c.tubo, Injertos.CABLE, "handleDisconnection");
             Injertos.correr(() -> c, Injertos.RED_CLIENTE, "clearLevel");
+            Injertos.correr(Cliente::mudo, Injertos.CLIENTE, "disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)", null, false, false);
             return null;
         });
     }

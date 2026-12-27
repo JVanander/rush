@@ -30,6 +30,7 @@ import net.minecraft.world.food.FoodData;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CampfireBlock;
@@ -44,6 +45,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.entity.vehicle.VehicleEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -120,8 +122,25 @@ public final class Toques {
     public static long tocarCriatura(int que, int id, boolean otra, long hora, long azar) {
         return conJugador(hora, azar, "tocarCriatura", new Object[]{que, id, otra}, j -> {
             Entity e = Huespedes.traer(id);
-            return e == null ? 0 : Bloques.numero(probar(que, j, e, otra));
+            if (e == null) return 0;
+            // Lo que un mod mete en Player.interactOn, sin pasar por el aviso de Fabric.
+            if (que == EVENTO && Injertos.antes("interact", () -> j, Injertos.JUGADOR, "interactOn", InteractionResult.PASS, e, mano(otra), e.getBoundingBox().getCenter()))
+                return Bloques.numero(InteractionResult.SUCCESS_SERVER);
+            // Y lo que mete en lo que esa cosa hace al tocarla: agacharse y recoger un bote, por ejemplo.
+            if (que == EVENTO && e != null && !(e instanceof LivingEntity)) for (Class<?> c = e.getClass(); c != Object.class; c = c.getSuperclass()) {
+                if (Injertos.alPrincipio(() -> e, c.getName(), "interact", "fabric-", null, j, mano(otra), Vec3.ZERO)) return Bloques.numero(InteractionResult.SUCCESS_SERVER);
+            }
+            return Bloques.numero(probar(que, j, e, otra));
         });
+    }
+
+    /** Los avisos de usar un objeto en el aire, y lo que un mod mete al principio de lo que ese objeto hace. */
+    static InteractionResult antesDeUsar(JugadorRust j, Level n, ItemStack s, InteractionHand mano) {
+        InteractionResult r = Comienzo.de(() -> j.gameMode.useItem(j, n, s, mano));
+        if (r != InteractionResult.PASS) return r;
+        for (Class<?> c = s.getItem().getClass(); c != Object.class; c = c.getSuperclass())
+            if (Injertos.alPrincipio(s::getItem, c.getName(), "use", "fabric-", null, n, j, mano)) return InteractionResult.FAIL;
+        return r;
     }
 
     /** También lo llama Prediccion. */
@@ -136,7 +155,10 @@ public final class Toques {
     public static long pegar(int id, long hora, long azar) {
         return conJugador(hora, azar, "pegar", new Object[]{id}, j -> {
             ItemStack s = j.getMainHandItem();
-            if (Huespedes.traer(id) instanceof LivingEntity l) { s.getItem().hurtEnemy(s, l, j); s.getItem().postHurtEnemy(s, l, j); }
+            Entity v = Huespedes.traer(id);
+            if (v != null) Injertos.correr(() -> j, Injertos.JUGADOR, "itemAttackInteraction", v, s, j.damageSources().playerAttack(j), true);
+            Class<?> c = s.getItem().getClass(); // lo que hacen los de Minecraft al golpear ya lo hizo Horizon
+            if (v instanceof LivingEntity l && (Bloques.cambia(c, "hurtEnemy") || Bloques.cambia(c, "postHurtEnemy"))) { s.getItem().hurtEnemy(s, l, j); s.getItem().postHurtEnemy(s, l, j); }
             return 0;
         });
     }
@@ -179,6 +201,7 @@ public final class Toques {
         return conJugador(hora, azar, "golpearCriatura", new Object[]{id}, j -> {
             Entity e = Huespedes.traer(id);
             if (Golpes.cambianElAtaque() && e instanceof LivingEntity l) return Golpes.atacar(j, l); // cambiaron algo por dentro: hay que correrlo
+            if (e instanceof VehicleEntity v && Injertos.alPrincipio(() -> v, VehicleEntity.class.getName(), "hurtServer", "fabric-", false, Bloques.nivel, j.damageSources().playerAttack(j), 1F)) return 1;
             return e != null && Comienzo.cortado(() -> j.attack(e)) ? 1 : 0;
         });
     }
@@ -243,19 +266,31 @@ public final class Toques {
     /**
      * Lo que los mods meten en el tic del jugador. El tic en sí lo hace Horizon. No se anota para el árbitro,
      * por lo mismo que los otros momentos del tic.
+     *
+     * @param como un bit por cosa: 1 en el agua, 2 nada, 4 planea, 8 vuela, 16 va montado, 32 pisa el suelo
+     * @return la postura que le ponen los mods: ver Cuerpo.postura
      */
-    public static long ticJugador(long hora, long azar) {
-        int antes = Bloques.entrar(TODO, hora, azar);
+    public static long ticJugador(int como, long hora, long azar) {
+        int antes = Bloques.entrar(TODO, hora, azar), r = 0;
         try {
             JugadorRust j = Bloques.actua = Bloques.jugador();
+            j.camina((como & 32) != 0);
             Injertos.correr(() -> j, Injertos.JUGADOR_SERVIDOR, "tick");
-            Injertos.correr(() -> j, Injertos.JUGADOR_SERVIDOR, "doTick", null, () -> Injertos.correr(() -> j, Injertos.JUGADOR, "tick"));
+            // Uno llama al otro, así que lo que un mod mete al final de uno corre después de todo lo de adentro.
+            Runnable vive = () -> Injertos.correr(() -> j, Injertos.VIVA, "tick", "fabric-", () -> {
+                Injertos.correr(() -> j, Injertos.VIVA, "baseTick", "fabric-", () -> { });
+                Injertos.correr(() -> j, Injertos.JUGADOR, "aiStep", "fabric-", () -> Injertos.correr(() -> j, Injertos.VIVA, "aiStep", "fabric-", () -> { }));
+            });
+            Runnable tic = () -> Injertos.correr(() -> j, Injertos.JUGADOR_SERVIDOR, "doTick", null, () -> Injertos.correr(() -> j, Injertos.JUGADOR, "tick", null, () -> Injertos.correr(() -> j, AVATAR, "tick", null, vive)));
+            if ((como & 16) != 0) Injertos.correr(() -> j, "net.minecraft.world.entity.Entity", "rideTick", null, tic); else tic.run();
+            r = Cuerpo.postura(j, como);
             j.entregar(Bloques.entidades());
             Bloques.cerrarEntrada();
-        } finally { azar = Bloques.salir(antes, 0); }
+        } finally { azar = Bloques.salir(antes, r); }
         return azar;
     }
-    private static boolean hayTicJugador() { return Injertos.hay(Injertos.JUGADOR_SERVIDOR, "tick") || Injertos.hay(Injertos.JUGADOR_SERVIDOR, "doTick") || Injertos.hay(Injertos.JUGADOR, "tick"); }
+    private static final String AVATAR = "net.minecraft.world.entity.Avatar";
+    private static boolean hayTicJugador() { return Cuerpo.cambian() || Injertos.hay(AVATAR, "tick") || List.of("tick", "baseTick", "aiStep").stream().anyMatch(m -> Injertos.hay(Injertos.VIVA, m)) || Injertos.hay(Injertos.JUGADOR, "aiStep") || Injertos.hay(Injertos.JUGADOR_SERVIDOR, "tick") || Injertos.hay(Injertos.JUGADOR_SERVIDOR, "doTick") || Injertos.hay(Injertos.JUGADOR, "tick"); }
 
     /** Un momento del tic: ver Eventos.TICS. No se anota para el árbitro: ahí los mods hacen lo que dejaron pendiente en cualquier otro lugar. */
     public static long ticGeneral(int cual, long hora, long azar) {
@@ -462,9 +497,7 @@ public final class Toques {
      */
     public static long orbe(int id, int valor, int cuenta, double x, double y, double z, long hora, long azar) {
         return conJugador(BlockPos.containing(x, y, z), hora, azar, "orbe", new Object[]{id, valor, cuenta, x, y, z}, j -> {
-            ExperienceOrb o = new ExperienceOrb(Bloques.nivel, x, y, z, valor);
-            o.setId(id);
-            Interno.poner(ExperienceOrb.class, "count", o, cuenta);
+            ExperienceOrb o = Mesas.orbe(id, valor, cuenta, x, y, z);
             j.takeXpDelay = 0; // Horizon no avisa mientras todavía espera
             o.playerTouch(j);
             int quedan = o.isRemoved() ? 0 : Interno.<Integer>leer(ExperienceOrb.class, "count", o);
@@ -615,11 +648,13 @@ public final class Toques {
      * 32 si cambió cuándo se puede comer.
      */
     public static int queEscuchan() {
-        int n = (Eventos.hay(Eventos.BLOQUE) ? 1 : 0) | (Eventos.hay(Eventos.CRIATURA) ? 2 : 0) | (Eventos.hay(Eventos.BOTIN) ? 4 : 0)
+        int n = (Eventos.hay(Eventos.BLOQUE) ? 1 : 0) | (Eventos.hay(Eventos.CRIATURA) || Injertos.hay(Injertos.JUGADOR, "interactOn") || Injertos.hay(BOTE, "interact") ? 2 : 0) | (Eventos.hay(Eventos.BOTIN) ? 4 : 0)
                 | (cambiada(DispenserBlock.class, BlockPos.class) ? 8 : 0) | (cambiada(Item.class, net.minecraft.world.item.context.UseOnContext.class) ? 16 : 0)
                 | (cambiada(net.minecraft.world.entity.player.Player.class, boolean.class) ? 32 : 0);
         String[] otros = {Eventos.OBJETO, Eventos.ANTES_DE_ROMPER, Eventos.ROTO, Eventos.GOLPE_BLOQUE, Eventos.GOLPE_CRIATURA, Eventos.TICS.get(0), Eventos.TICS.get(1), Eventos.TICS.get(2), Eventos.TICS.get(3)};
         for (int i = 0; i < otros.length; i++) if (Eventos.hay(otros[i])) n |= 64 << i;
+        // En el clic del cliente, antes de que Minecraft pruebe con el bloque o con el objeto: ver Prediccion.antes.
+        if (Injertos.cambiado(Injertos.CLIENTE, "startUseItem") || Injertos.cambiado("net.minecraft.client.multiplayer.MultiPlayerGameMode", "useItemOn")) n |= 1 | 64;
         if (hayTicJugador()) n |= 1 << 15;
         if (Injertos.hay(Injertos.MUNDO, "updateNeighborsAt") || Injertos.hay(Injertos.MUNDO, "updateNeighborsAtExceptFromFacing")) n |= 1 << 16;
         if (Injertos.cambiado(Injertos.BLOQUE, "getDestroyProgress") || Injertos.cambiado(Injertos.JUGADOR, "getDestroySpeed")) n |= 1 << 17;
@@ -628,10 +663,18 @@ public final class Toques {
         // Los que no usan los avisos de Fabric sino su propio mixin: no se sabe en cuál método, así que se les pregunta en todos.
         if (ajena(net.minecraft.server.level.ServerPlayerGameMode.class, null)) n |= 1 | 64 << 0 | 64 << 3;
         if (ajena(net.minecraft.world.entity.player.Player.class, Entity.class)) n |= 64 << 4;
+        if (Injertos.hay(VehicleEntity.class.getName(), "hurtServer")) n |= 64 << 4;
         n |= Golpes.cuales() | Mapas.cuales() << 27;
         System.err.println("[rush] los mods escuchan " + Integer.toBinaryString(n) + " (de derecha a izquierda: clic en bloques, en criaturas, botines, dispensadores, cualquier objeto, comer, usar, antes de romper, roto, golpear bloques, golpear criaturas, cuatro momentos del tic, tic del jugador, avisos a los vecinos, velocidad al picar, orbes de experiencia, poner otro bloque, y de los golpes: si llegan, cuánto duelen, cuánto empujan, cuando ya pasaron, qué se suelta al morir, con cuánta experiencia, y la muerte de un jugador)");
         return n;
     }
+
+    private static final String BOTE = "net.minecraft.world.entity.vehicle.boat.AbstractBoat";
+
+    /** Lo que ya no cupo en {@link #queEscuchan}: ver Mesas. */
+    public static int queMas() { return Mesas.cuales(); }
+    /** Ni en ese: ver Momentos. */
+    public static int queMomentos() { return Momentos.cuales(); }
 
     /** Ver NivelServidor.ambiente. */
     public static void ambiente(String s) { Testigo.ambiente(s); Bloques.nivel.ambiente(s); }
@@ -728,6 +771,7 @@ public final class Toques {
             case "copiar" -> sinResultado(azar, () -> copiar(x, y, z, n[7], n[8] == 1, hora));
             case "dispensador" -> sinResultado(azar, () -> dispensador(x, y, z, bytes(t[7]), hora));
             case "botin" -> sinResultado(azar, () -> botin(t[7], nada(t[8]), n[9], n[10] == 1, nada(t[11]), Double.parseDouble(t[12]), Double.parseDouble(t[13]), Double.parseDouble(t[14]), bytes(t[15]), t.length > 16 ? bytes(t[16]) : new byte[0], hora));
+            case "yunque", "sacaDelYunque", "encanta", "seJuntan", "junta", "lanza" -> Mesas.repetir(t, n, hora, azar);
             case "pintar", "llevar", "nuevo" -> Mapas.repetir(t, n, hora, azar);
             default -> Golpes.repetir(t, n, hora, azar);
         };

@@ -1,11 +1,13 @@
 package horizon.juego;
 
 import com.mojang.authlib.GameProfile;
+import horizon.capa.Injertos;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -78,8 +80,21 @@ public final class Prediccion {
         var donde = new BlockHitResult(new Vec3(hx, hy, hz), Direction.from3DDataValue(cara), p, adentro);
         Cliente.mudo().hitResult = donde; // a lo que apunta
         ItemStack s = jugador.getItemInHand(mano);
-        int r = Bloques.numero(Cliente.prestado(() -> que == Bloques.OBJETO ? jugador.usar(s, mano) : Bloques.probar(nivel, jugador, que, b, s, mano, donde)));
+        int r = Bloques.numero(Cliente.prestado(() -> que == Bloques.OBJETO ? jugador.usar(s, mano) : antes(que, mano, donde, () -> Bloques.probar(nivel, jugador, que, b, s, mano, donde))));
         return jugador.quiereAbrir() ? 1 : jugador.empezoAUsar() ? Bloques.EMPEZAR : r;
+    }
+
+    private static final String MODO = "net.minecraft.client.multiplayer.MultiPlayerGameMode", CLIC = "startUseItem";
+
+    /** Lo que los mods meten en ese clic. Lo demás ya lo hace Horizon. */
+    private static InteractionResult antes(int que, InteractionHand mano, BlockHitResult donde, java.util.function.Supplier<InteractionResult> eventos) {
+        var modo = Cliente.mudo().gameMode;
+        if (que == Bloques.EVENTO) return Injertos.envolver(Cliente::mudo, Injertos.CLIENTE, CLIC, () -> {
+            InteractionResult r = Injertos.contestar(() -> modo, MODO, "useItemOn", "fabric-", InteractionResult.PASS, jugador, mano, donde);
+            return r == InteractionResult.PASS ? eventos.get() : r;
+        }, modo, jugador, mano, donde);
+        if (que == Bloques.EVENTO_OBJETO) return Injertos.envolver(Cliente::mudo, Injertos.CLIENTE, CLIC, eventos, modo, jugador, mano);
+        return eventos.get();
     }
 
     /**
@@ -98,5 +113,15 @@ public final class Prediccion {
         var c = nivel.getChunkAt(p);
         c.getBlockEntities().remove(p); // sin avisarle: puede ser una de las que guarda Vista
         c.getSection(nivel.getSectionIndex(p.getY())).setBlockState(p.getX() & 15, p.getY() & 15, p.getZ() & 15, s, false);
+    }
+
+    /** El precio que muestra el yunque: lo calcula quien juega, por su lado. */
+    public static byte[] yunque(byte[] a, byte[] b, String nombre, int niveles, boolean creativo) {
+        JugadorCliente j = alguien();
+        int antes = j.experienceLevel;
+        boolean era = j.getAbilities().instabuild;
+        j.experienceLevel = niveles;
+        j.getAbilities().instabuild = creativo;
+        try { return Mesas.cuesta(j, a, b, nombre); } finally { j.experienceLevel = antes; j.getAbilities().instabuild = era; }
     }
 }

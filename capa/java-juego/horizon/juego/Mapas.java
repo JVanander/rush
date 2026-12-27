@@ -126,7 +126,7 @@ public final class Mapas {
     }
 
     /** El terreno de esa dimensión. Se arma la primera vez que alguien usa un mapa ahí. */
-    private static Suelo suelo(ResourceKey<Level> cual) {
+    static Suelo suelo(ResourceKey<Level> cual) {
         return SUELOS.computeIfAbsent(cual, k -> {
             MinecraftServer s = Bloques.nivel.getServer();
             LevelStem d = s.registryAccess().lookupOrThrow(Registries.LEVEL_STEM).getValue(ResourceKey.create(Registries.LEVEL_STEM, k.identifier()));

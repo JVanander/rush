@@ -230,6 +230,8 @@ public final class Golpes {
             boolean no = false;
             // La dificultad del mundo ya la contó Horizon, así que de los métodos del jugador corre solo lo que metieron los mods.
             if (g.v instanceof JugadorRust) for (String c : List.of(Injertos.JUGADOR_SERVIDOR, Injertos.JUGADOR)) no |= Injertos.correr(() -> g.v, c, "hurtServer", "fabric-", () -> { }, Bloques.nivel, g.d, con);
+            // Lo que un mod vuelve invulnerable: una bota que no se quema, una caída que no duele.
+            no = no || Injertos.cambiar(() -> g.v, Injertos.VIVA, "isInvulnerableTo", "modifyReturnValue", Injertos.cambiar(() -> g.v, ENTIDAD, "isInvulnerableToBase", "modifyReturnValue", false, g.d), Bloques.nivel, g.d);
             Float n = no ? null : hasta(LLEGA, g.v, () -> { boolean x = (boolean) Metodos.HIERE.invokeExact(g.v, (ServerLevel) Bloques.nivel, g.d, con); });
             float r = n == null ? -1 : n;
             Bloques.contestar("" + r);
@@ -247,13 +249,15 @@ public final class Golpes {
     /**
      * El golpe entró. Horizon ya le restó la armadura y la magia; falta quitarle la vida.
      *
-     * @param iba      cuánto era antes de la armadura
+     * @param venia    cuánto era antes de la armadura
      * @param armadura cuánto quedó después
      * @param queda    cuánto quedó después de los encantamientos y los efectos: es lo que va a quitar si nadie dice otra cosa
      */
-    public static float duele(String quienes, String tipo, float iba, float armadura, float queda, long hora) {
-        return enMedio("duele", quienes, tipo, new Object[]{iba, armadura, queda}, hora, queda, g -> {
-            antes = iba; tras = armadura; factor = armadura > 0 ? queda / armadura : 1; duele = g;
+    public static float duele(String quienes, String tipo, float venia, float armadura, float queda, long hora) {
+        return enMedio("duele", quienes, tipo, new Object[]{venia, armadura, queda}, hora, queda, g -> {
+            // En el jugador, Minecraft lo cuenta en un método aparte. Aquí corre el de todas las criaturas: falta lo que un mod metió en el suyo.
+            float iba = g.v instanceof JugadorRust ? Injertos.cambiar(() -> g.v, Injertos.JUGADOR, "actuallyHurt", "localvar", venia, Bloques.nivel, g.d) : venia;
+            antes = venia; tras = armadura; factor = armadura > 0 ? queda / armadura : 1; duele = g;
             float abs = g.v.getAbsorptionAmount();
             Float n = hasta(DUELE, g.v, () -> { Metodos.DUELE.invokeExact(g.v, (ServerLevel) Bloques.nivel, g.d, iba); });
             // Lo que se llevaron los corazones dorados más lo que iba para la vida: Horizon vuelve a repartirlo igual.
@@ -361,6 +365,11 @@ public final class Golpes {
     // ---- Lo que suelta ----
 
     private static List<ItemEntity> salen;
+    /** Hace algo que deja cosas en el suelo, y en vez de dejarlas las devuelve. */
+    static List<ItemEntity> recogiendo(Runnable r) {
+        List<ItemEntity> antes = salen, l = salen = new ArrayList<>();
+        try { r.run(); return l; } finally { salen = antes; }
+    }
     /** Desde NivelServidor: lo que un mod o Minecraft iba a dejar en el suelo mientras alguien suelta lo suyo. */
     static boolean recoge(Entity e) { return salen != null && e instanceof ItemEntity i && salen.add(i); }
 
@@ -450,6 +459,7 @@ public final class Golpes {
 
     // ---- Lo que se pregunta una sola vez, al arrancar ----
 
+    private static final String ENTIDAD = "net.minecraft.world.entity.Entity";
     private static final String DE_FABRIC = "net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.";
     private static final String DEJA_HERIR = DE_FABRIC + "ALLOW_DAMAGE", TRAS_HERIR = DE_FABRIC + "AFTER_DAMAGE", DEJA_MORIR = DE_FABRIC + "ALLOW_DEATH", TRAS_MORIR = DE_FABRIC + "AFTER_DEATH";
     private static Boolean cambianElAtaque;
@@ -459,7 +469,8 @@ public final class Golpes {
     static int cuales() {
         Set<String> viva = new HashSet<>(Injertos.cambiados(Injertos.VIVA).keySet()), j = new HashSet<>(Injertos.cambiados(Injertos.JUGADOR).keySet()), s = Injertos.cambiados(Injertos.JUGADOR_SERVIDOR).keySet();
         boolean[] b = {
-                viva.contains("hurtServer") || j.contains("hurtServer") || s.contains("hurtServer") || cambianElAtaque() || Eventos.hay(DEJA_HERIR),
+                viva.contains("hurtServer") || j.contains("hurtServer") || s.contains("hurtServer") || cambianElAtaque() || Eventos.hay(DEJA_HERIR)
+                        || Injertos.cambiado(Injertos.VIVA, "isInvulnerableTo") || Injertos.cambiado(ENTIDAD, "isInvulnerableToBase"),
                 viva.contains("actuallyHurt") || j.contains("actuallyHurt"),
                 viva.contains("knockback"),
                 Injertos.hayAlFinal(Injertos.VIVA, "hurtServer") || Eventos.hay(TRAS_HERIR),

@@ -231,7 +231,6 @@ Para repetir las pruebas de esta página:
 
 - **El libro de recetas** de la olla. Se quita el botón.
 - **La sartén pierde sus encantamientos** al romperla, y en la mano no hace la voltereta ni cambia la pose del brazo.
-- **Los íconos sobre la barra de comida** que avisan que estás nutrido o reconfortado. Los efectos sí funcionan. [Por qué faltan](../fase-13/README.md#lo-que-todavía-no-cubre).
 - **Algunos cambios del mod al combate**, como el golpe por la espalda con cuchillo.
 - **Aldeanos, aldeas y plantas silvestres.** Se cargan sin errores, pero no comparamos el resultado con Minecraft puro.
 

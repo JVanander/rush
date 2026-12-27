@@ -228,6 +228,15 @@ public final class Vista {
 
     // ---- Lo que hace el bloque (llega desde NivelCliente) ----
 
+    /** Corre eso anotando lo que suene y vuele. Devuelve la nota, o null si no hubo nada. */
+    static byte[] anotando(Runnable que) {
+        DataOutputStream antes = apunte;
+        var nota = new ByteArrayOutputStream();
+        apunte = new DataOutputStream(nota);
+        try { que.run(); } finally { apunte = antes; }
+        return nota.size() == 0 ? null : nota.toByteArray();
+    }
+
     static void sonar(SoundEvent cual, SoundSource de, double x, double y, double z, float volumen, float tono) {
         if (apunte == null) return;
         try {

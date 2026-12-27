@@ -33,6 +33,7 @@ PARTIDAS=(
   "11 campo     mesa huerta vaca dibujos"
   "18 golpes    golpes muertes manada"
   "19 mapas     mapas"
+  "20 jugador   mesas cuerpo momentos clima"
   "16 bloques   lluvia arbusto farol cercas plantas"
 )
 
@@ -43,6 +44,7 @@ jugar() { # jugar FASE NOMBRE escena...
     11-campo) VENTANA=$1 ;; # esta abre la ventana de verdad, en una pantalla que no se ve
     13-*) export AJUSTES=$R/fase-13/ajustes ;;
     15-*) export TURNOS=1 ;;
+    20-*) export TECLAS="key.rush.key.crawl:key.keyboard.c" RUSH_OYE=1 ;;
   esac
   rm -rf "$SALIDA"; mkdir -p "$SALIDA"
   bash fase-11/probar.sh "$@" > "$S/$fase-$nombre.log" 2>&1

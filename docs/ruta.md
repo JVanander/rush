@@ -57,13 +57,13 @@ Solo se decide al terminar un grupo, nunca en medio.
 
 *Cómo leerla: tener las piezas es necesario, pero no alcanza. Antes de la [fase 13](../fase-13/README.md) eran 66.*
 
-**¿Y cuántos de esos 84 hacen lo suyo?** Desde la [fase 14](../fase-14/README.md) ya no hay que adivinarlo: una prueba automática los juega en Minecraft y en Horizon, y compara. De los 83 que cargan juntos, 20 corren completos, 17 corren una parte y 5 ninguno de sus cambios. Los demás solo agregan cosas o datos. [La lista, mod por mod](../fase-14/resultados.md).
+**¿Y cuántos de esos 84 hacen lo suyo?** Desde la [fase 14](../fase-14/README.md) ya no hay que adivinarlo: una prueba automática los juega en Minecraft y en Horizon, y compara. De los 83 que cargan juntos, 22 corren completos, 18 corren una parte y 2 ninguno de sus cambios. Los demás solo agregan cosas o datos. [La lista, mod por mod](../fase-14/resultados.md).
 
 | Grupo | Estado | Qué hay que construir | Mods de ejemplo |
 |---|---|---|---|
 | **1 y 2** | ✅ [Fase 12](../fase-12/README.md): 36 mods, 33 funcionando | Varios mods a la vez, paquetes de datos, avisos del jugador | Beautify, Stoneworks, Visual Workbench, Gardener's Dream |
 | **3** | ✅ [Fase 13](../fase-13/README.md): 4 mods probados, 10 más cargan | Mensajes entre cliente y servidor, comandos, teclas, dibujos en pantalla | AppleSkin, FallingTree, KleeSlabs |
-| **Repaso** | En marcha. Ya están las criaturas ([fase 15](../fase-15/README.md)) y los bloques de siempre ([fase 16](../fase-16/README.md)), los animales cuestan la mitad ([fase 17](../fase-17/README.md)), y los mods cambian los golpes y las muertes ([fase 18](../fase-18/README.md)) y los mapas ([fase 19](../fase-19/README.md)) | Lo que la [prueba automática](../fase-14/README.md#lo-que-falta) encontró en los mods que ya cargan. Sigue el jugador | Crawl, Tax Free Levels |
+| **Repaso** | En marcha. Ya están las criaturas ([fase 15](../fase-15/README.md)) y los bloques de siempre ([fase 16](../fase-16/README.md)), los animales cuestan la mitad ([fase 17](../fase-17/README.md)), y los mods cambian los golpes y las muertes ([fase 18](../fase-18/README.md)), los mapas ([fase 19](../fase-19/README.md)) y lo que hace el jugador ([fase 20](../fase-20/README.md)) | Lo que la [prueba automática](../fase-14/README.md#lo-que-falta) encontró en los mods que ya cargan. Sigue el jugador | Crawl, Tax Free Levels |
 | **4** | | Archivos de datos propios, avisos de criaturas | Client Sort, Universal Bone Meal, Penchant |
 | **5** | | Datos guardados en el mundo, asientos y barcos, ropa | Serene Seasons, Trinkets, Old Cannons |
 | **6** | | Colores, líneas en el mundo y construcciones | Simple Voice Chat, Damage Numbers, Not Enough Trials |
@@ -76,11 +76,11 @@ El orden puede cambiar. Los Mixins se van conectando en cada grupo, según los m
 
 Sensible MC no permite volver a distribuirlo, así que **no lo vamos a copiar**. Publicaremos nuestra propia lista, con enlaces a la descarga oficial de cada mod, y crecerá con cada grupo que pase las pruebas. Solo entran los mods que funcionan.
 
-Antes falta una instalación fácil, y es en lo que estamos ahora: vale más que sumar mods que nadie más puede probar. Ya se instala [con una sola orden](../README.md#jugar-con-mods), pero todavía desde una terminal y solo en Linux. Después seguiremos por la pieza que más mods tenga detenidos, sea de mapas, del jugador o de dibujo.
+Antes falta una instalación fácil, y es en lo que estamos ahora: vale más que sumar mods que nadie más puede probar. Ya se instala [con una sola orden](../README.md#jugar-con-mods), pero todavía desde una terminal y solo en Linux. Después seguiremos por la pieza que más mods tenga detenidos, casi siempre de dibujo.
 
 ## Qué tan seguro es esto
 
 - **Medido:** qué piezas y qué Mixins trae cada archivo, y las versiones y descargas que había en Modrinth el 25 de diciembre de 2026.
-- **Probado a mano:** los grupos 1 y 2, cuatro mods del 3, siete que cambian criaturas y tres que cambian bloques.
+- **Probado a mano:** los grupos 1 y 2, cuatro mods del 3, siete que cambian criaturas tres que cambian bloques y cinco que cambian al jugador.
 - **Probado con el robot:** 83 mods a la vez. Dice qué código corre, no cómo se ve.
 - **Estimado por nosotros:** el orden y la dificultad de lo que sigue. Contar piezas leyendo archivos deja escapar cosas, y ya nos pasó: Armor Statues y Superflat World No Slimes parecían listos, pero lo que les falta está escondido en sus librerías.

@@ -347,13 +347,23 @@ También huye toda la manada cuando le pegas a una vaca, y los cuchillos de Farm
 
 → [Detalles de la fase 19](fase-19/README.md)
 
+### ✅ Fase 20: ¿y lo que hace el jugador?
+
+**También.** Comer, montarse, dormir, usar el yunque, arrastrarse: Horizon hace todo eso, y ahora en cada momento le avisa a Java. Son unos treinta avisos nuevos, y con ellos ya corren dos de cada tres cambios de los mods.
+
+![El jugador acostado en el pasto, entrando por un hueco de un bloque en una pared de piedra](fase-20/arrastrarse.png)
+
+*Crawl: con una tecla te acuestas, y cabes donde el techo está a un bloque.*
+
+→ [Detalles de la fase 20](fase-20/README.md)
+
 ## Qué falta
 
 | Falta | Por qué importa |
 |---|---|
 | **El resto del modpack** | De sus 135 mods, 44 están revisados a mano y 83 cargan juntos. [El plan, grupo por grupo](docs/ruta.md) |
 | **Mods que agregan criaturas** | No está hecho. Los que cambian a las que ya existen sí funcionan, salvo en [unos casos](fase-15/README.md#lo-que-todavía-no-cubre) |
-| **Mods que cambian lo de siempre** | De los cambios que los mods le hacen a Minecraft corren 271 de 581. Las criaturas, los bloques, los golpes y los mapas ya están, en su mayor parte; faltan el jugador y mucho de lo que se dibuja. [Lo que falta, por tema](fase-14/README.md#lo-que-falta) |
+| **Mods que cambian lo de siempre** | De los cambios que los mods le hacen a Minecraft corren 384 de 582. Falta sobre todo lo que se dibuja: poses, niebla y capas sobre las criaturas. [Lo que falta, por tema](fase-14/README.md#lo-que-falta) |
 | **Instalarlo con un clic** | Ya es un mod nativo, pero hoy se compila con un script, y hay que repetirlo para agregar un mod |
 | **Varios jugadores** | El código los tiene en cuenta en algunas partes, pero nunca lo hemos probado |
 | **Terminar Farmer's Delight** | Faltan el libro de recetas y otros detalles. [La lista completa](fase-11/README.md#lo-que-todavía-no-cubre) |
@@ -448,11 +458,12 @@ No. Todo se genera en tu computadora con tu copia, y nada de eso se sube aquí.
 | [`fase-17/`](fase-17/README.md) | Los animales de los mods, a la mitad de costo, y cómo medirlo |
 | [`fase-18/`](fase-18/README.md) | Los golpes y las muertes, con lo que los mods les cambian |
 | [`fase-19/`](fase-19/README.md) | Los mapas: qué se pinta y dónde va cada marca, arriba y en el Nether |
+| [`fase-20/`](fase-20/README.md) | El jugador: arrastrarse, usar cosas, montarse, dormir, y la lluvia |
 | [`instalar.sh`](instalar.sh) y [`packs/`](packs/) | Instala todo con una orden, y la lista de mods que usa |
 | [`probar.sh`](probar.sh) | Todas las pruebas que se juegan en Horizon, en una sola ronda |
 | [`docs/cambios.md`](docs/cambios.md) | Registro de lo pequeño que cambia entre fases |
 | [`mod/`](mod/README.md) | El mod nativo para Horizon, que crece desde la fase 9. **Lo más avanzado del proyecto** |
-| [`capa/`](capa/README.md) | El código de Java que comparten las fases 2 y 4 a 18 |
+| [`capa/`](capa/README.md) | El código de Java que comparten las fases 2 y 4 a 20 |
 
 Dentro de cada fase, `rust-host/` es el lado de Rust y `java/` el lado de Java. La fase 3 solo tiene Java y un script de Python.
 

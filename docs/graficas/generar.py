@@ -71,6 +71,11 @@ BARRAS = [
      "83 mods cargados a la vez, con la misma partida en los dos juegos.",
      [("Corre todo", 9, "9", True), ("Corre una parte", 19, "19", False), ("Sus cambios no corren", 14, "14", False),
       ("Solo agrega cosas", 14, "14", False), ("Solo datos", 25, "25", False), ("Falta provocarlo", 2, "2", False)]),
+    # Los resultados.md de cada fase: la suma de «Cambios».
+    ("fase-20-avance", "Dos de cada tres cambios de los mods ya corren en Horizon",
+     "De cada 100 cambios que los mods le hacen a Minecraft, cuántos corren, según la prueba automática.",
+     [("Fase 14", 31.7, "32 %", False), ("Fase 15: criaturas", 36.9, "37 %", False), ("Fase 16: bloques", 41.0, "41 %", False), ("Fase 18: golpes", 44.1, "44 %", False),
+      ("Fase 19: mapas", 46.6, "47 %", False), ("Fase 20: el jugador", 66.0, "66 %", True)]),
     # fase-17/medir.sh, con 97 mods. Promedio de tres partidas de cada una, alternadas.
     ("fase-17-tick", "Los animales de los mods cuestan ahora la mitad",
      "Milisegundos por tick en un mundo recién creado, con los mismos 97 mods. Minecraft tiene 50 para cada tick.",

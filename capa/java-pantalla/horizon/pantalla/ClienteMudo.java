@@ -6,6 +6,7 @@ import horizon.juego.Cliente;
 import horizon.juego.JugadorCliente;
 import horizon.juego.Prediccion;
 import horizon.juego.Sesion;
+import net.minecraft.client.Camera;
 import net.minecraft.client.ClientRecipeBook;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.GameNarrator;
@@ -26,12 +27,15 @@ import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.multiplayer.chat.ChatListener;
 import net.minecraft.client.multiplayer.chat.GuiMessageTag;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundEngine;
 import net.minecraft.client.sounds.SoundManager;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.WritableRegistry;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MessageSignature;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.world.entity.player.Inventory;
@@ -40,6 +44,7 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 import java.io.File;
 import java.util.Optional;
@@ -88,7 +93,7 @@ public final class ClienteMudo {
         Fuerza.poner(Hud.class, "healthExtractionRandom", h, RandomSource.create());
         Fuerza.poner(Hud.class, "lastToolHighlight", h, ItemStack.EMPTY);
         Fuerza.poner(Gui.class, "hud", g, h);
-        Fuerza.poner(Gui.class, "chatListener", g, Fuerza.hueco(OidoMudo.class));
+        Fuerza.poner(Gui.class, "chatListener", g, new OidoMudo(m));
         Fuerza.poner(Minecraft.class, "gui", m, g);
         Fuerza.poner(Minecraft.class, "lastInputType", m, InputType.MOUSE);
         Fuerza.poner(Minecraft.class, "soundManager", m, Fuerza.hueco(SonidoMudo.class));
@@ -106,10 +111,30 @@ public final class ClienteMudo {
         Fuerza.poner(Minecraft.class, "window", m, w);
         Fuerza.poner(Minecraft.class, "textInputManager", m, Fuerza.hueco(EscrituraMuda.class));
         Fuerza.poner(Minecraft.class, "keyboardHandler", m, Fuerza.hueco(TecladoMudo.class));
+        // La cámara: dónde está la pone Sesion en cada tic.
+        GameRenderer dibujo = Fuerza.hueco(GameRenderer.class);
+        Fuerza.poner(GameRenderer.class, "mainCamera", dibujo, camara = Fuerza.hueco(Camera.class));
+        Fuerza.poner(Camera.class, "blockPosition", camara, new BlockPos.MutableBlockPos());
+        Fuerza.poner(Camera.class, "rotation", camara, new org.joml.Quaternionf());
+        for (String v : new String[]{"forwards", "panoramicForwards", "up", "left"}) Fuerza.poner(Camera.class, v, camara, new org.joml.Vector3f());
+        mirar(Vec3.ZERO, 0, 0);
+        Fuerza.poner(Minecraft.class, "gameRenderer", m, dibujo);
         // Quién juega. La cuenta de verdad es de Horizon, y un mod no la necesita: solo pregunta el nombre y el número.
         Fuerza.poner(Minecraft.class, "user", m, new User("Player", new UUID(0, 0), "", Optional.empty(), Optional.empty()));
         Fuerza.poner(Minecraft.class, "debugEntries", m, new DebugScreenEntryList(new File("no-existe"), DataFixers.getDataFixer()));
         return m;
+    }
+
+    private static Camera camara;
+    /** Dónde está el ojo de quien juega, y hacia dónde mira. */
+    public static Camera mirar(Vec3 donde, float giro, float inclinacion) {
+        Fuerza.poner(Camera.class, "position", camara, donde);
+        ((BlockPos.MutableBlockPos) camara.blockPosition()).set(donde.x, donde.y, donde.z);
+        camara.rotation().rotationYXZ((float) Math.PI - giro * Mth.DEG_TO_RAD, -inclinacion * Mth.DEG_TO_RAD, 0);
+        String[] ejes = {"forwards", "up", "left"};
+        float[][] hacia = {{0, 0, -1}, {0, 1, 0}, {-1, 0, 0}};
+        for (int k = 0; k < 3; k++) Fuerza.<org.joml.Vector3f>leer(Camera.class, ejes[k], camara).set(hacia[k]).rotate(camara.rotation());
+        return camara;
     }
 
     /** El tamaño de la ventana de Horizon, en los cuadritos con los que se dibuja: cada uno mide "escala" puntos de la pantalla. */
@@ -170,7 +195,7 @@ public final class ClienteMudo {
         @Override public void clearMessages(boolean todo) { }
     }
     static final class OidoMudo extends ChatListener {
-        private OidoMudo() { super(null); }
+        private OidoMudo(Minecraft m) { super(m); }
         @Override public void handleSystemMessage(Component c, boolean remoto) { Sesion.decir(c, false); }
         @Override public void handleOverlay(Component c) { Sesion.decir(c, true); }
     }

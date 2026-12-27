@@ -26,7 +26,7 @@ public final class Arbitro {
         try {
             Puente.clase("horizon.prueba.ServidorPuro").getMethod(medir ? "medir" : "repetir", String.class).invoke(null, a[2]);
         } catch (InvocationTargetException e) {
-            e.getCause().printStackTrace();
+            e.getCause().printStackTrace(new java.io.PrintStream(new java.io.FileOutputStream(java.io.FileDescriptor.err), true)); // Minecraft pasa System.err por su registro, y al salir se pierde
             System.exit(1); // el servidor de Minecraft deja hilos abiertos
         }
         System.exit(0);

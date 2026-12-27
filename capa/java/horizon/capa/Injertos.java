@@ -40,22 +40,25 @@ public final class Injertos {
             LISTA = "net.minecraft.server.players.PlayerList", RED_CLIENTE = "net.minecraft.client.multiplayer.ClientPacketListener", MUNDO_CLIENTE = "net.minecraft.client.multiplayer.ClientLevel",
             CABLE = "net.minecraft.network.Connection", JUGADOR_SERVIDOR = "net.minecraft.server.level.ServerPlayer", JUGADOR = "net.minecraft.world.entity.player.Player",
             MUNDO = "net.minecraft.server.level.ServerLevel", BLOQUE = "net.minecraft.world.level.block.state.BlockBehaviour",
+            JUGADOR_CLIENTE = "net.minecraft.client.player.LocalPlayer",
+            YUNQUE = "net.minecraft.world.inventory.AnvilMenu", ENCANTAR = "net.minecraft.world.inventory.EnchantmentMenu",
             MAPA = "net.minecraft.world.item.MapItem", MAPA_VACIO = "net.minecraft.world.item.EmptyMapItem", MAPA_DATOS = "net.minecraft.world.level.saveddata.maps.MapItemSavedData",
             ORBE = "net.minecraft.world.entity.ExperienceOrb", HUD = "net.minecraft.client.gui.Hud", PILA = "net.minecraft.world.item.ItemStack", VIVA = "net.minecraft.world.entity.LivingEntity", COLOCA = "net.minecraft.world.item.BlockItem";
 
     /** Las criaturas y los bloques interesan todos: cualquiera pudo cambiar. */
-    static boolean interesa(String clase) { return CLASES.contains(clase) || clase.startsWith("net.minecraft.world.entity.") || clase.startsWith("net.minecraft.world.level.block."); }
+    static boolean interesa(String clase) { return CLASES.contains(clase) || clase.matches("net\\.minecraft\\.(world\\.(entity|level\\.block|item)\\..*|server\\.level\\.Server\\w+|server\\.MinecraftServer|commands\\.Commands|world\\.level\\.(ServerExplosion|Level)|client\\.multiplayer\\.(chat\\.)?\\w+|client\\.Camera|client\\.player\\.\\w+|server\\.PlayerAdvancements)"); }
 
     /** Las clases que interesan. CargadorCascaron guarda cómo quedaron después de Mixin. */
-    static final Set<String> CLASES = Set.of(CLIENTE, SERVIDOR, LISTA, RED_CLIENTE, MUNDO_CLIENTE, CABLE, JUGADOR_SERVIDOR, JUGADOR, MUNDO, BLOQUE, ORBE, HUD, PILA, COLOCA, MAPA, MAPA_VACIO, MAPA_DATOS);
+    static final Set<String> CLASES = Set.of(CLIENTE, SERVIDOR, LISTA, RED_CLIENTE, MUNDO_CLIENTE, CABLE, JUGADOR_SERVIDOR, JUGADOR, MUNDO, BLOQUE, ORBE, HUD, PILA, COLOCA, MAPA, MAPA_VACIO, MAPA_DATOS, YUNQUE, ENCANTAR, JUGADOR_CLIENTE);
 
     /**
      * @param aviso   en qué lugar va el CallbackInfo: antes están los datos del método, y después sus variables, que aquí no hay
      * @param primero si corre antes de que el método haga cualquier otra cosa
+     * @param pasados lo que Minecraft ya habría llamado cuando le toca
      */
-    private record Injerto(Method que, Class<?>[] tipos, int aviso, boolean primero, boolean[] fallo) {
+    private record Injerto(Method que, Class<?>[] tipos, int aviso, boolean primero, Set<String> pasados, boolean[] fallo) {
         /** Mixin llama handler$abc000$mod$nombre a lo que un mod mete con @Inject. */
-        String nombre() { return que.getName().replaceFirst("^handler\\$\\w+?\\$", ""); }
+        String nombre() { return que.getName().replaceFirst("^\\w+\\$\\w+?\\$", ""); }
     }
 
     private static final Map<String, List<Injerto>> LISTAS = new ConcurrentHashMap<>();
@@ -72,8 +75,9 @@ public final class Injertos {
         new ClassReader(bytes).accept(n, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
         Set<String> deMinecraft = deMinecraft(clase);
         for (var m : n.methods) {
-            if (!deMinecraft.contains(m.name)) continue; // lo que un mod agrega y Minecraft no conoce, solo lo usa el mod
-            for (var i : m.instructions) if (i instanceof MethodInsnNode l && l.owner.equals(n.name) && l.name.matches(METIDO)) r.put(m.name, l.name.split("\\$")[2]);
+            String suyo = deQuien(m.name);
+            if (!deMinecraft.contains(suyo)) continue; // lo que un mod agrega y Minecraft no conoce, solo lo usa el mod
+            for (var i : m.instructions) if (i instanceof MethodInsnNode l && l.owner.equals(n.name) && l.name.matches(METIDO)) r.put(suyo, l.name.split("\\$")[2]);
             // Un método entero, nuevo o que reemplaza al de Minecraft.
             for (var a : m.visibleAnnotations == null ? List.<org.objectweb.asm.tree.AnnotationNode>of() : m.visibleAnnotations)
                 if (a.desc.endsWith("/MixinMerged;") && !a.values.get(1).toString().matches("(net\\.fabricmc|horizon)\\..*|.*(Accessor|Invoker)\\w*")) r.putIfAbsent(m.name, a.values.get(1).toString());
@@ -92,7 +96,7 @@ public final class Injertos {
                 new ClassReader(in).accept(n, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
             } catch (java.io.IOException | RuntimeException x) { return r; }
             for (var m : n.methods) for (var i : m.instructions) {
-                Set<String> a = r.computeIfAbsent(m.name, q -> new HashSet<>());
+                Set<String> a = r.computeIfAbsent(deQuien(m.name), q -> new HashSet<>());
                 if (i instanceof MethodInsnNode l && familia.contains(l.owner)) a.add(l.name);
                 if (i instanceof org.objectweb.asm.tree.InvokeDynamicInsnNode d)
                     for (Object x : d.bsmArgs) if (x instanceof org.objectweb.asm.Handle h && familia.contains(h.getOwner())) a.add(h.getName());
@@ -149,6 +153,8 @@ public final class Injertos {
         }
         return r;
     }
+    /** Si un mod envuelve un método entero (@WrapMethod), lo que traía pasa a otro: removeEffect$mixinextras$wrapped$12. Sigue siendo suyo. */
+    private static String deQuien(String metodo) { int i = metodo.indexOf("$mixinextras$wrapped"); return i < 0 ? metodo : metodo.substring(0, i); }
     /** Mixin llama así a lo que mete: qué hace, unas letras, el mod y el nombre. */
     private static final String METIDO = "[a-zA-Z]+\\$\\w+?\\$(?!fabric-|capa\\$).+";
 
@@ -161,7 +167,7 @@ public final class Injertos {
             if (bytes == null) return false;
             ClassNode n = new ClassNode();
             new ClassReader(bytes).accept(n, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
-            for (var m : n.methods) if (m.name.equals(metodo)) for (var i : m.instructions)
+            for (var m : n.methods) if (deQuien(m.name).equals(metodo)) for (var i : m.instructions)
                 if (i instanceof MethodInsnNode l && l.owner.equals(n.name) && l.name.matches(METIDO)) return true;
         } catch (ClassNotFoundException x) { System.err.println("[rush] no se pudo ver si un mod cambió " + clase + '.' + metodo + ": " + x); }
         return false;
@@ -192,20 +198,161 @@ public final class Injertos {
     public static boolean alPrincipio(Supplier<Object> quien, String clase, String metodo, String menos, Object respuesta, Object... datos) { return correr(lista(clase, metodo).stream().filter(Injerto::primero).toList(), quien, metodo, menos, () -> { }, new Object[]{respuesta}, datos); }
     /** Y solo las demás, cuando ya pasó. */
     public static void alFinal(Supplier<Object> quien, String clase, String metodo, String menos, Object respuesta, Object... datos) { correr(lista(clase, metodo).stream().filter(i -> !i.primero).toList(), quien, metodo, menos, () -> { }, new Object[]{respuesta}, datos); }
+    /** Las que van antes de que Minecraft llame a "llamada" dentro de ese método. Devuelve si un mod dijo que no siguiera. */
+    public static boolean antes(String llamada, Supplier<Object> quien, String clase, String metodo, Object respuesta, Object... datos) { return correr(lista(clase, metodo).stream().filter(i -> !i.pasados.contains(llamada)).toList(), quien, metodo, null, () -> { }, new Object[]{respuesta}, datos); }
+    /** Y las que van después. */
+    public static void despues(String llamada, Supplier<Object> quien, String clase, String metodo, Object respuesta, Object... datos) { correr(lista(clase, metodo).stream().filter(i -> i.pasados.contains(llamada)).toList(), quien, metodo, null, () -> { }, new Object[]{respuesta}, datos); }
+
+    /** Lo que comparten las que corren dentro del mismo método: sus variables, y las cajas donde un mod se deja cosas. */
+    private record Rato(Map<String, Object> cajas, Object[] variables) { }
+    private static final ThreadLocal<Rato> RATO = new ThreadLocal<>();
+    /**
+     * Todo lo que corra adentro cuenta como un mismo método de Minecraft.
+     *
+     * @param cajas     vacía al empezar; se guarda si el método se corre en dos pedazos
+     * @param variables las del método que un mod podría pedir. Se le da la primera que sea del tipo que pide
+     */
+    public static <T> T juntos(Map<String, Object> cajas, Object[] variables, Supplier<T> que) {
+        Rato antes = RATO.get();
+        RATO.set(new Rato(cajas, variables));
+        try { return que.get(); } finally { RATO.set(antes); }
+    }
+    private static Object variable(Class<?> t) {
+        Rato r = RATO.get();
+        if (r != null) for (Object o : r.variables) if (MethodType.methodType(t).wrap().returnType().isInstance(o)) return o;
+        return vacio(t);
+    }
+
+    private static final Map<String, List<Injerto>> CAMBIOS = new ConcurrentHashMap<>();
+    /** Si la última vez que se llamó a {@link #cambiar} un mod pidió además que el método no siguiera. */
+    public static boolean corto;
+
+    /**
+     * Un número o una cosa que los mods cambian de paso, sin el resto del método: cuánto cura algo, qué flecha se usa.
+     *
+     * @param cuales cómo lo cambian: "localvar", "modifyReturnValue"... uno o varios, separados por |
+     * @param valor  el que tiene ahora. Solo corren las que cambian algo de ese tipo
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> T cambiar(Supplier<Object> quien, String clase, String metodo, String cuales, T valor, Object... datos) {
+        Rato rato = RATO.get();
+        Map<String, Object> cajas = rato == null ? new HashMap<>() : rato.cajas;
+        Object ahora = valor;
+        corto = false;
+        for (Injerto i : CAMBIOS.computeIfAbsent(clase + '.' + metodo, k -> buscarCambios(clase, metodo))) {
+            Class<?> sale = MethodType.methodType(i.que.getReturnType()).wrap().returnType();
+            if (!i.que.getName().matches("(" + cuales + ")\\$.*") || !sale.isInstance(ahora) || i.tipos.length == 0 || i.tipos[0] != i.que.getReturnType()) continue;
+            CallbackInfo aviso = null;
+            try {
+                Object[] con = new Object[i.tipos.length];
+                con[0] = ahora;
+                for (int k = 1; k < con.length; k++) {
+                    Class<?> t = i.tipos[k];
+                    if (CallbackInfo.class.isAssignableFrom(t)) con[k] = aviso = t == CallbackInfo.class ? new CallbackInfo(metodo, true) : new CallbackInfoReturnable<>(metodo, true, ahora);
+                    else if (t.getName().startsWith(CAJA)) con[k] = caja(i, t, cajas);
+                    else con[k] = k - 1 < datos.length && MethodType.methodType(t).wrap().returnType().isInstance(datos[k - 1]) ? datos[k - 1] : variable(t);
+                }
+                ahora = i.que.invoke(Modifier.isStatic(i.que.getModifiers()) ? null : quien.get(), con);
+                if (aviso != null && aviso.isCancelled()) { corto = true; break; }
+            } catch (InvocationTargetException x) {
+                avisar(i, metodo, x.getCause());
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError x) {
+                avisar(i, metodo, x);
+            }
+        }
+        return (T) ahora;
+    }
+
+    /** ¿Algún mod reemplaza una de las llamadas que hace ese método? */
+    public static boolean redirige(String clase, String metodo) { return CAMBIOS.computeIfAbsent(clase + '.' + metodo, k -> buscarCambios(clase, metodo)).stream().anyMatch(i -> i.que.getName().startsWith("redirect$")); }
+
+    /**
+     * Minecraft iba a llamar a otro método, y un mod puso el suyo en su lugar.
+     *
+     * @param datos sobre qué se iba a llamar, y con qué. Corre el que recibe justo eso
+     * @return falso si ninguno: entonces sigue lo de siempre
+     */
+    public static boolean redirigir(Supplier<Object> quien, String clase, String metodo, Object... datos) {
+        if (!redirige(clase, metodo)) return false;
+        for (Injerto i : CAMBIOS.get(clase + '.' + metodo)) {
+            if (!i.que.getName().startsWith("redirect$") || i.tipos.length != datos.length) continue;
+            boolean son = true;
+            for (int k = 0; k < datos.length; k++) son &= MethodType.methodType(i.tipos[k]).wrap().returnType().isInstance(datos[k]);
+            if (!son) continue;
+            try { i.que.invoke(Modifier.isStatic(i.que.getModifiers()) ? null : quien.get(), datos); return true; }
+            catch (InvocationTargetException x) { avisar(i, metodo, x.getCause()); }
+            catch (ReflectiveOperationException | RuntimeException | LinkageError x) { avisar(i, metodo, x); }
+        }
+        return false;
+    }
+
+    /**
+     * Minecraft iba a llamar a otro método, y uno o varios mods lo envolvieron: cada uno decide si llama al de adentro.
+     *
+     * @param original lo que contestaría Minecraft
+     * @param datos    sobre qué se iba a llamar, y con qué. Corren los que reciben justo eso
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> T envolver(Supplier<Object> quien, String clase, String metodo, Supplier<T> original, Object... datos) {
+        Supplier<T> r = original;
+        for (Injerto i : CAMBIOS.computeIfAbsent(clase + '.' + metodo, k -> buscarCambios(clase, metodo))) {
+            int n = datos.length;
+            if (!i.que.getName().startsWith("wrapOperation$") || i.tipos.length != n + 1 || !i.tipos[n].getName().equals(ENVOLTURA)) continue;
+            boolean son = true;
+            for (int k = 0; k < n; k++) son &= MethodType.methodType(i.tipos[k]).wrap().returnType().isInstance(datos[k]);
+            if (!son) continue;
+            Supplier<T> adentro = r;
+            r = () -> {
+                Object[] con = java.util.Arrays.copyOf(datos, n + 1);
+                con[n] = java.lang.reflect.Proxy.newProxyInstance(i.tipos[n].getClassLoader(), new Class<?>[]{i.tipos[n]}, (p, m, a) -> adentro.get());
+                try { return (T) i.que.invoke(Modifier.isStatic(i.que.getModifiers()) ? null : quien.get(), con); }
+                catch (InvocationTargetException x) { avisar(i, metodo, x.getCause()); }
+                catch (ReflectiveOperationException | RuntimeException | LinkageError x) { avisar(i, metodo, x); }
+                return adentro.get();
+            };
+        }
+        return r.get();
+    }
+    private static final String ENVOLTURA = "com.llamalad7.mixinextras.injector.wrapoperation.Operation";
+
+    private static List<Injerto> buscarCambios(String clase, String metodo) {
+        List<Injerto> r = new ArrayList<>();
+        try {
+            if (Puente.cargador == null) return r;
+            Class<?> c = Puente.cargador.loadClass(clase);
+            byte[] bytes = Puente.cargador.parchadas.get(clase);
+            if (bytes == null) return r;
+            ClassNode n = new ClassNode();
+            new ClassReader(bytes).accept(n, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            Set<String> vistos = new HashSet<>();
+            for (var m : n.methods) if (es(m, metodo)) for (var i : m.instructions) {
+                if (!(i instanceof MethodInsnNode l) || !l.owner.equals(n.name) || !l.name.matches("(localvar|modify\\w*|redirect|wrapOperation)\\$.*") || l.name.matches(".*\\$(fabric-|capa\\$).*") || !vistos.add(l.name + l.desc)) continue;
+                Class<?>[] tipos = MethodType.fromMethodDescriptorString(l.desc, Puente.cargador).parameterArray();
+                Method que = c.getDeclaredMethod(l.name, tipos);
+                que.setAccessible(true);
+                r.add(new Injerto(que, tipos, -1, true, Set.of(), new boolean[1]));
+            }
+        } catch (ReflectiveOperationException | LinkageError x) { System.err.println("[rush] no se pudo ver qué cambian los mods en " + clase + '.' + metodo + ": " + x); }
+        return r;
+    }
+    /** "drop" son todos los que se llaman así; "drop(Z)" es uno solo. */
+    private static boolean es(org.objectweb.asm.tree.MethodNode m, String metodo) { return metodo.indexOf('(') < 0 ? deQuien(m.name).equals(metodo) : (deQuien(m.name) + m.desc).startsWith(metodo); }
+
     public static boolean hayAlFinal(String clase, String metodo) { return lista(clase, metodo).stream().anyMatch(i -> !i.primero && !i.nombre().startsWith("fabric-")); }
 
     private static boolean correr(Supplier<Object> quien, String clase, String metodo, String menos, Runnable enMedio, Object[] respuesta, Object[] datos) { return correr(lista(clase, metodo), quien, metodo, menos, enMedio, respuesta, datos); }
 
     private static boolean correr(List<Injerto> cuales, Supplier<Object> quien, String metodo, String menos, Runnable enMedio, Object[] respuesta, Object[] datos) {
         boolean falta = true;
-        Map<String, Object> cajas = new HashMap<>();
+        Rato rato = RATO.get();
+        Map<String, Object> cajas = rato == null ? new HashMap<>() : rato.cajas;
         for (Injerto i : cuales) {
             if (falta && !i.primero) { falta = false; enMedio.run(); }
             if (menos != null && i.que.getName().contains(menos)) continue;
             try {
                 CallbackInfo aviso = i.tipos[i.aviso] == CallbackInfo.class ? new CallbackInfo(metodo, true) : new CallbackInfoReturnable<>(metodo, true, respuesta[0]);
                 Object[] con = new Object[i.tipos.length];
-                for (int k = 0; k < con.length; k++) con[k] = k == i.aviso ? aviso : k < i.aviso && k < datos.length ? datos[k] : i.tipos[k].getName().startsWith(CAJA) ? caja(i, i.tipos[k], cajas) : vacio(i.tipos[k]);
+                for (int k = 0; k < con.length; k++) con[k] = k == i.aviso ? aviso : k < i.aviso && k < datos.length ? datos[k] : i.tipos[k].getName().startsWith(CAJA) ? caja(i, i.tipos[k], cajas) : k > i.aviso ? variable(i.tipos[k]) : vacio(i.tipos[k]);
                 i.que.invoke(Modifier.isStatic(i.que.getModifiers()) ? null : quien.get(), con);
                 if (aviso instanceof CallbackInfoReturnable<?> c) respuesta[0] = c.getReturnValue();
                 if (aviso.isCancelled()) return true; // el mod dijo "hasta aquí", y las que siguen no correrían
@@ -250,13 +397,15 @@ public final class Injertos {
             new ClassReader(bytes).accept(n, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
             Set<String> vistos = new HashSet<>();
             for (var m : n.methods) {
-                if (!m.name.equals(metodo)) continue;
+                if (!es(m, metodo)) continue;
                 boolean primero = true;
+                Set<String> ya = new HashSet<>();
                 for (var i : m.instructions) {
                     if (!(i instanceof MethodInsnNode l) || l.owner.startsWith("org/spongepowered/asm/mixin/injection/callback/") || l.owner.startsWith("com/llamalad7/mixinextras/")) continue;
                     primero &= l.owner.equals(n.name) && l.name.matches("(handler|localvar|modify\\w*)\\$.*"); // cambiar un dato al entrar también es el principio
+                    if (!l.name.matches(METIDO)) ya.add(l.name);
                     if (!l.owner.equals(n.name) || !vistos.add(l.name + l.desc)) continue;
-                    if (l.name.matches("(redirect|modify|wrap)\\w*\\$.*") && !l.name.contains("$fabric-"))
+                    if (l.name.matches("(redirect|modify|wrap)\\w*\\$.*") && !l.name.contains("$fabric-") && !CAMBIOS.containsKey(clase + '.' + metodo)) // los que sí corren aquí se buscan antes
                         System.err.println("[rush] un mod cambia por dentro " + clase.substring(clase.lastIndexOf('.') + 1) + '.' + metodo + ", que aquí lo hace Horizon: ese cambio no se va a notar (" + l.name + ")");
                     if (!l.name.startsWith("handler$") || l.name.contains("$capa$")) continue; // los nuestros no son de ningún mod
                     Class<?>[] tipos = MethodType.fromMethodDescriptorString(l.desc, Puente.cargador).parameterArray();
@@ -265,7 +414,7 @@ public final class Injertos {
                     if (aviso == tipos.length) continue;
                     Method que = c.getDeclaredMethod(l.name, tipos);
                     que.setAccessible(true);
-                    r.add(new Injerto(que, tipos, aviso, primero, new boolean[1]));
+                    r.add(new Injerto(que, tipos, aviso, primero, Set.copyOf(ya), new boolean[1]));
                 }
             }
         } catch (ReflectiveOperationException | LinkageError x) { System.err.println("[rush] no se pudo ver qué meten los mods en " + clase + '.' + metodo + ": " + x); }

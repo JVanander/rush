@@ -20,6 +20,16 @@ pub mod tablero;
 pub mod golpes;
 #[path = "mapas.rs"]
 pub mod mapas;
+#[path = "mesas.rs"]
+pub mod mesas;
+#[path = "cuerpo.rs"]
+pub mod cuerpo;
+#[path = "lluvia.rs"]
+pub mod lluvia;
+#[path = "avisos.rs"]
+pub mod avisos;
+#[path = "momentos.rs"]
+pub mod momentos;
 
 // ---- Lo que hay que saber una sola vez ----
 
@@ -52,14 +62,16 @@ static RAREZAS: OnceLock<Rarezas> = OnceLock::new();
 pub static PROYECTILES: OnceLock<HashSet<String>> = OnceLock::new();
 
 /// Las clases de Java que solo se usan aquí, con el candado del cliente adentro.
-struct Cliente { vista: GlobalRef, globos: GlobalRef, modelo: GlobalRef, sesion: GlobalRef, comandos: GlobalRef, tablero: GlobalRef }
+struct Cliente { vista: GlobalRef, globos: GlobalRef, modelo: GlobalRef, sesion: GlobalRef, comandos: GlobalRef, tablero: GlobalRef, avisos: GlobalRef }
 #[derive(Clone, Copy)]
-enum De { Vista, Globos, Modelo, Sesion, Comandos, Tablero, Prediccion }
+enum De { Vista, Globos, Modelo, Sesion, Comandos, Tablero, Prediccion, Avisos }
 static CLIENTE: OnceLock<Cliente> = OnceLock::new();
 
 pub(super) fn conectar(j: &Java, clase: &impl Fn(&str) -> Result<GlobalRef>) -> Result<()> {
     let quita = if std::env::var_os("RUSH_SIN_BLOQUES").is_some() { PONER_OTRO | mapas::TODO } else { 0 };
     let _ = ESCUCHAN.set(j.entero(M::QueEscuchan, &[])? as u32 & !quita);
+    if quita == 0 { momentos::conectar(j)?; }
+    let _ = TAMBIEN.set(if quita == 0 { j.entero(M::QueMas, &[])? as u32 } else { 0 });
     let mut r = Rarezas::default();
     for linea in j.texto(M::Rarezas, &[])?.lines() {
         let p: Vec<&str> = linea.split(' ').collect();
@@ -73,7 +85,7 @@ pub(super) fn conectar(j: &Java, clase: &impl Fn(&str) -> Result<GlobalRef>) -> 
     }
     let _ = RAREZAS.set(r);
     // Los globos son de la parte de cliente de los mods, que solo está cuando hay mods de Fabric.
-    if std::env::var_os("RUSH_MODS").is_some() { let _ = CLIENTE.set(Cliente { vista: clase("horizon.juego.Vista")?, globos: clase("horizon.pantalla.Globos")?, modelo: clase("horizon.pantalla.ModeloDeObjeto")?, sesion: clase("horizon.juego.Sesion")?, comandos: clase("horizon.juego.Comandos")?, tablero: clase("horizon.pantalla.Tablero")? }); }
+    if std::env::var_os("RUSH_MODS").is_some() { let _ = CLIENTE.set(Cliente { vista: clase("horizon.juego.Vista")?, globos: clase("horizon.pantalla.Globos")?, modelo: clase("horizon.pantalla.ModeloDeObjeto")?, sesion: clase("horizon.juego.Sesion")?, comandos: clase("horizon.juego.Comandos")?, tablero: clase("horizon.pantalla.Tablero")?, avisos: clase("horizon.juego.Avisos")? }); }
     Ok(())
 }
 
@@ -89,6 +101,9 @@ fn camino(n: &str) -> Option<PathType> {
     })
 }
 
+static TAMBIEN: OnceLock<u32> = OnceLock::new();
+/// Lo mismo con los de `mesas.rs`, que ya no cabían en el mismo número.
+fn tambien(bit: u32) -> bool { java(); TAMBIEN.get().is_some_and(|e| e & bit != 0) }
 fn escuchan(bit: u32) -> bool { java(); ESCUCHAN.get().is_some_and(|e| e & bit != 0) }
 
 impl Java {
@@ -201,6 +216,7 @@ pub fn empieza_el_tic(h: &mut dyn ServerHost) {
         golpes::aprender_clases(h);
         if !ENTRAN.lock().unwrap().is_empty() { recibir(h); }
         mensajes(h);
+        momentos::pendientes(h);
         if escuchan(TIC_JUGADOR) { tic_de_los_jugadores(h); }
         if HAY_QUE_ANULAR.load(Relaxed) { mirar_alrededor(h); }
     }
@@ -336,7 +352,11 @@ fn mensajes(h: &mut dyn ServerHost) {
 fn tic_de_los_jugadores(h: &mut dyn ServerHost) {
     let Some(nivel) = h.level("minecraft:overworld") else { return };
     let estan: Vec<u128> = nivel.online_players(&*h).into_iter().flatten().filter(|p| p.food(&*h).is_some()).map(|p| p.uuid()).collect();
-    for quien in estan { por(h, nivel, quien, |j, hora, azar| j.largo(M::TicJugador, &[l(hora), l(azar)])); }
+    cuerpo::siguen(&estan);
+    for quien in estan {
+        let como = cuerpo::como(h, quien);
+        if let Some(r) = por(h, nivel, quien, |j, hora, azar| j.largo(M::TicJugador, &[i(como), l(hora), l(azar)])) { cuerpo::poner(h, quien, r as i64); }
+    }
 }
 
 /// Algo que le toca a un jugador, aunque ahora no sea su turno.
@@ -400,20 +420,28 @@ pub fn tic_del_cliente(h: &mut dyn ClientHost) {
     if JAVA.get().is_none_or(Option::is_none) || CLIENTE.get().is_none() { return; }
     anular_aqui(h);
     let Some(p) = h.local_player() else { return };
+    let apretaron = cuerpo::teclas(h);
     let conteste = |que| cliente(De::Sesion, que, "()Z", |_, f| Ok(f(&[])?.z()?)).unwrap_or(false);
     let dibujan = tablero::tic(); // sus mods también leen al jugador que se pone al día aquí
     let tics = *HAY.get_or_init(|| conteste("hayTics")) || dibujan;
-    if !tics && !conteste("hayMensajes") { return; }
+    if !tics && !apretaron && !conteste("hayMensajes") { return; }
     let quien = h; // al final hay que hablarle
     let h = &*quien;
     let (e, vivo, comida) = (p.entity(), h.living(p.entity()), p.food(h));
     let (donde, giro) = (e.position(h).unwrap_or_default(), e.rotation(h).unwrap_or_default());
     let hora = h.client_session().client_level().and_then(|n| n.game_time(h)).unwrap_or(0);
     let mano = |m| vivo.and_then(|v| v.hand_item(h, m));
-    let dicho = mirando(h, || cliente(De::Sesion, "tic", "(DDDFFZLjava/lang/String;IFF[B[BZJ)Ljava/lang/String;", |j, llamar| a_texto(j, llamar(&[d(donde[0]), d(donde[1]), d(donde[2]), f(giro[0]), f(giro[1]), z(e.is_shift_key_down(h).unwrap_or(false)),
+    let (llueve, truena) = h.client_session().client_level().and_then(|n| n.weather(h)).unwrap_or_default();
+    if tics { lluvia::contar(); }
+    let efectos: Vec<String> = vivo.filter(|_| tics).and_then(|v| v.effects(h)).into_iter().flatten().map(|x| (x.id.id(h).to_string(), x.amplifier, x.duration))
+        .filter(|x| !x.0.starts_with("minecraft:")).map(|(id, fuerza, dura)| format!("{id},{fuerza},{dura}")).collect();
+    let efectos = efectos.join("\n");
+    let dicho = mirando(h, || cliente(De::Sesion, "tic", "(DDDFFZLjava/lang/String;IFF[B[BLjava/lang/String;FFZJ)Ljava/lang/String;", |j, llamar| a_texto(j, llamar(&[d(donde[0]), d(donde[1]), d(donde[2]), f(giro[0]), f(giro[1]), z(e.is_shift_key_down(h).unwrap_or(false)),
         obj(&cadena(j, modo(p.game_mode(h)))?), i(comida.map_or(20, |c| c.level)), f(comida.map_or(5.0, |c| c.saturation)), f(vivo.and_then(|v| v.health(h)).unwrap_or(20.0)),
-        obj(&en_java(j, h, mano(Hand::Main).as_ref())?), obj(&en_java(j, h, mano(Hand::Off).as_ref())?), z(tics), l(hora)])?.l()?)));
+        obj(&en_java(j, h, mano(Hand::Main).as_ref())?), obj(&en_java(j, h, mano(Hand::Off).as_ref())?), obj(&cadena(j, &efectos)?), f(llueve), f(truena), z(tics), l(hora)])?.l()?)));
     if let Some(Some(dicho)) = dicho { comandos::decir(quien, &dicho); }
+    if let Some(suena) = cliente(De::Sesion, "suena", "()[B", |j, f| { let b = f(&[])?.l()?; if b.is_null() { Ok(Vec::new()) } else { a_vec(j, b) } }) { lluvia::tocar(quien, &suena); }
+    if tics { cuerpo::aprender(); }
 }
 
 /// `Hooks::entity_interact` y `ItemPart::item_interact_mob`. El cliente no conoce los datos de la criatura, así que no adivina.
@@ -463,7 +491,7 @@ const UN_RATO: Duration = Duration::from_millis(300);
 /// Llama a una función de esas clases. Se sueltan sus objetos al salir: el hilo que dibuja no vuelve nunca a Java.
 fn cliente<T>(de: De, que: &str, firma: &str, f: impl FnOnce(&Java, &dyn Fn(&[jvalue]) -> Result<jni::objects::JValueOwned<'static>>) -> Result<T>) -> Option<T> {
     let (j, c) = (JAVA.get()?.as_ref()?, CLIENTE.get()?);
-    let clase = match de { De::Vista => &c.vista, De::Globos => &c.globos, De::Modelo => &c.modelo, De::Sesion => &c.sesion, De::Comandos => &c.comandos, De::Tablero => &c.tablero, De::Prediccion => &j.prediccion.0 };
+    let clase = match de { De::Vista => &c.vista, De::Globos => &c.globos, De::Modelo => &c.modelo, De::Sesion => &c.sesion, De::Comandos => &c.comandos, De::Tablero => &c.tablero, De::Avisos => &c.avisos, De::Prediccion => &j.prediccion.0 };
     let r = (|| {
         let mut env = jvm::entrar(j.vm)?;
         env.push_local_frame(16)?;

@@ -96,6 +96,7 @@ public final class Bloques {
         senales.clear();
         Correo.olvidar();
         Mapas.olvidar();
+        Mesas.olvidar();
         JugadorRust.olvidar();
         JugadorRust.deMentira(nivel);
     }
@@ -401,7 +402,7 @@ public final class Bloques {
             case PONER_OTRO -> Toques.poneOtro(j, s, mano, donde) ? s.useOn(new net.minecraft.world.item.context.UseOnContext(j, mano, donde)) : InteractionResult.PASS;
             case OBJETO_EN_BLOQUE -> s.useOn(new net.minecraft.world.item.context.UseOnContext(j, mano, donde));
             case EVENTO -> j instanceof JugadorRust s1 ? Comienzo.de(() -> s1.gameMode.useItemOn(s1, n, s, mano, donde)) : Eventos.<InteractionResult>disparar(Eventos.BLOQUE, InteractionResult.PASS, j, n, mano, donde);
-            case EVENTO_OBJETO -> j instanceof JugadorRust s1 ? Comienzo.de(() -> s1.gameMode.useItem(s1, n, s, mano)) : Eventos.<InteractionResult>disparar(Eventos.OBJETO, InteractionResult.PASS, j, n, mano);
+            case EVENTO_OBJETO -> j instanceof JugadorRust s1 ? Toques.antesDeUsar(s1, n, s, mano) : Eventos.<InteractionResult>disparar(Eventos.OBJETO, InteractionResult.PASS, j, n, mano);
             default -> ((JugadorRust) j).gameMode.useItem((JugadorRust) j, n, s, mano);
         };
     }
@@ -607,7 +608,7 @@ public final class Bloques {
             {"appendHoverText"}, {"getTooltipImage"}, {"interactLivingEntity"}, {"hurtEnemy", "postHurtEnemy"}};
 
     /** ¿Alguna clase, de la suya hacia arriba, cambia ese método antes de llegar a las de Minecraft que no hacen nada? */
-    private static boolean cambia(Class<?> c, String metodo) {
+    static boolean cambia(Class<?> c, String metodo) {
         for (; c != null && c != Block.class && c != BlockBehaviour.class && c != Item.class; c = c.getSuperclass())
             for (var m : c.getDeclaredMethods()) if (m.getName().equals(metodo) && !m.isSynthetic()) return !loHaceHorizon(c, metodo);
         return false;
@@ -719,6 +720,10 @@ public final class Bloques {
         Item o = BuiltInRegistries.ITEM.getValue(i);
         int bits = 0;
         for (int k = 0; k < DE_OBJETO.length; k++) for (String m : DE_OBJETO[k]) if (cambia(o.getClass(), m)) bits |= 1 << k;
+        // La barrita y el dibujo del globo los puede cambiar un mod en todos los objetos a la vez.
+        if (Injertos.hay(Injertos.PILA, "isBarVisible") || Injertos.hay(Item.class.getName(), "isBarVisible")) bits |= 1 << 6;
+        if (Injertos.hay(Injertos.PILA, "getTooltipImage")) bits |= 1 << 8;
+        if (Injertos.hay(Injertos.JUGADOR, "itemAttackInteraction")) bits |= 1 << 10; // después de cada golpe, con lo que sea
         if ((bits & 1) != 0) bits |= 1 << DE_OBJETO.length; // tiene su propio uso, lo haga Java o lo haga Horizon
         // Un objeto que solo sirve para colocar su bloque lo coloca Horizon.
         return o instanceof net.minecraft.world.item.BlockItem b && !cambiaDeVerdad(o.getClass(), b.getBlock()) && !poneOtro(i, b) ? bits & ~1 : bits;

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 310" width="720" height="310" role="img" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+<title>Dos de cada tres cambios de los mods ya corren en Horizon</title>
+<rect width="720" height="310" rx="8" fill="#191919"/>
+<text x="24.0" y="34.0" fill="#efefef" font-size="16" text-anchor="start" font-weight="600">Dos de cada tres cambios de los mods ya corren en Horizon</text>
+<text x="24.0" y="56.0" fill="#9c9c9c" font-size="13" text-anchor="start" font-weight="400">De cada 100 cambios que los mods le hacen a Minecraft, cuántos corren, según la prueba automática.</text>
+<text x="188.0" y="100.0" fill="#efefef" font-size="13" text-anchor="end" font-weight="400">Fase 14</text>
+<path d="M200 84h197.7a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-197.7z" fill="#7a7a7a"/>
+<text x="409.7" y="100.0" fill="#efefef" font-size="13" text-anchor="start" font-weight="600">32 %</text>
+<text x="188.0" y="136.0" fill="#efefef" font-size="13" text-anchor="end" font-weight="400">Fase 15: criaturas</text>
+<path d="M200 120h230.8a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-230.8z" fill="#7a7a7a"/>
+<text x="442.8" y="136.0" fill="#efefef" font-size="13" text-anchor="start" font-weight="600">37 %</text>
+<text x="188.0" y="172.0" fill="#efefef" font-size="13" text-anchor="end" font-weight="400">Fase 16: bloques</text>
+<path d="M200 156h256.9a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-256.9z" fill="#7a7a7a"/>
+<text x="468.9" y="172.0" fill="#efefef" font-size="13" text-anchor="start" font-weight="600">41 %</text>
+<text x="188.0" y="208.0" fill="#efefef" font-size="13" text-anchor="end" font-weight="400">Fase 18: golpes</text>
+<path d="M200 192h276.6a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-276.6z" fill="#7a7a7a"/>
+<text x="488.6" y="208.0" fill="#efefef" font-size="13" text-anchor="start" font-weight="600">44 %</text>
+<text x="188.0" y="244.0" fill="#efefef" font-size="13" text-anchor="end" font-weight="400">Fase 19: mapas</text>
+<path d="M200 228h292.5a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-292.5z" fill="#7a7a7a"/>
+<text x="504.5" y="244.0" fill="#efefef" font-size="13" text-anchor="start" font-weight="600">47 %</text>
+<text x="188.0" y="280.0" fill="#efefef" font-size="13" text-anchor="end" font-weight="400">Fase 20: el jugador</text>
+<path d="M200 264h416.0a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-416.0z" fill="#338ced"/>
+<text x="628.0" y="280.0" fill="#efefef" font-size="13" text-anchor="start" font-weight="600">66 %</text>
+<line x1="200" x2="200" y1="76" y2="294" stroke="#474747"/>
+</svg>
