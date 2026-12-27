@@ -94,9 +94,48 @@ bindings = [
   { name = "aldeano", ty = "u32", value = "id" },
 ]
 
+# Los mapas: al pintar lo que hay alrededor, al ubicar las marcas y al estrenar uno (src/mapas.rs).
+[[native.mixin]]
+id = "mapa-pintar"
+target = "horizon_client::game::maps::Game<'_>::update_map"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/mapa_pintar.rs"
+bindings = [
+  { name = "juego", ty = "&mut Game<'_>", value = "&mut *self" },
+  { name = "mapa", ty = "i32", value = "id" },
+]
+
+[[native.mixin]]
+id = "mapa-llevar"
+target = "horizon_client::game::maps::Game<'_>::tick_maps"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/mapa_llevar.rs"
+bindings = [{ name = "juego", ty = "&mut Game<'_>", value = "&mut *self" }]
+
+[[native.mixin]]
+id = "mapa-nuevo"
+target = "horizon_client::game::maps::Game<'_>::use_empty_map"
+kind = "MODIFY_EXPRESSION_VALUE"
+selector = 'ItemStack::new("minecraft:filled_map", 1)'
+require = 1
+ordinal = 0
+helper = "src/mixins/mapa_nuevo.rs"
+bindings = [
+  { name = "juego", ty = "&mut Game<'_>", value = "&mut *self" },
+  { name = "nuevo", ty = "ItemStack", value = "$value" },
+]
+
 # Nuestro código que necesita ver los tipos internos del juego.
 [[native.module]]
 id = "enlace"
 file = "crates/horizon-client/src/game/native_hooks/base.rs"
 name = "rush_enlace"
 source = "src/enlace.rs"
+
+[[native.module]]
+id = "enlace-mapas"
+file = "crates/horizon-client/src/game/blocks/maps/mod.rs"
+name = "rush_mapas"
+source = "src/mapas_enlace.rs"

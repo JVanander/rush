@@ -159,12 +159,15 @@ enum M { Adoptar, Nombres, Ganchos, GanchosObjeto, TicAzaroso, Tic, Vecino, AlPo
     // Y estos, de horizon.juego.Comandos.
     Comando, ComandoDeNadie,
     // Y estos, de horizon.juego.Golpes.
-    Llega, Duele, Empuja, Herido, Muriendo, Muere, Suelta, Experiencias }
+    Llega, Duele, Empuja, Herido, Muriendo, Muere, Suelta, Experiencias,
+    // Y estos, de horizon.juego.Mapas.
+    Pintar, Llevar, Nuevo }
 const DE_BLOQUES: usize = M::UsoTic as usize;
 const DE_TOQUES: usize = M::Comando as usize;
 const DE_COMANDOS: usize = M::Llega as usize;
+const DE_GOLPES: usize = M::Pintar as usize;
 
-const METODOS: [(&str, &str); 72] = [
+const METODOS: [(&str, &str); 75] = [
     ("adoptar", "()V"), ("nombres", "()Ljava/lang/String;"), ("ganchos", "(Ljava/lang/String;)I"), ("ganchosObjeto", "(Ljava/lang/String;)I"),
     ("ticAzaroso", "(IIIIJJ)J"), ("tic", "(IIIIJJ)J"), ("vecino", "(IIIIIZJJ)J"), ("alPoner", "(IIIIIZJJ)J"), ("forma", "(IIIIIIJ)I"),
     ("sobrevive", "(IIIIJ)Z"), ("aceptaHuesos", "(IIIIJ)Z"), ("hacenEfectoHuesos", "(IIIIJJ)J"), ("huesos", "(IIIIJJ)J"),
@@ -184,9 +187,10 @@ const METODOS: [(&str, &str); 72] = [
     ("llega", "(Ljava/lang/String;Ljava/lang/String;FJ)F"), ("duele", "(Ljava/lang/String;Ljava/lang/String;FFFJ)F"), ("empuja", "(Ljava/lang/String;Ljava/lang/String;ZDDDJ)[D"),
     ("herido", "(ILjava/lang/String;IIFFZJJ)J"), ("muriendo", "(ILjava/lang/String;IIJJ)J"), ("muere", "(ILjava/lang/String;IIJJ)J"),
     ("suelta", "(ILjava/lang/String;Ljava/lang/String;II[BJ)[B"), ("experiencia", "(ILjava/lang/String;IJ)I"),
+    ("pintar", "(ILjava/lang/String;Ljava/lang/String;[BJ)[I"), ("llevar", "(ILjava/lang/String;Ljava/lang/String;I[BJ)[B"), ("nuevo", "(ILjava/lang/String;J)[B"),
 ];
 
-struct Java { vm: &'static JavaVM, clase: GlobalRef, toques: GlobalRef, comandos: GlobalRef, golpes: GlobalRef, metodos: Vec<JStaticMethodID>, prediccion: (GlobalRef, JStaticMethodID), al_empezar: JStaticMethodID }
+struct Java { vm: &'static JavaVM, clase: GlobalRef, toques: GlobalRef, comandos: GlobalRef, golpes: GlobalRef, mapas: GlobalRef, metodos: Vec<JStaticMethodID>, prediccion: (GlobalRef, JStaticMethodID), al_empezar: JStaticMethodID }
 
 /// Vacío mientras Java arranca, y `None` si no pudo.
 static JAVA: OnceLock<Option<Java>> = OnceLock::new();
@@ -223,18 +227,18 @@ pub fn java_lista(vm: &'static JavaVM, clase: impl Fn(&str) -> Result<GlobalRef>
 pub fn sin_java() { let _ = JAVA.set(None); }
 
 fn conectar(vm: &'static JavaVM, clase: impl Fn(&str) -> Result<GlobalRef>) -> Result<Java> {
-    let (bloques, toques, comandos, golpes, salidas) = (clase("horizon.juego.Bloques")?, clase("horizon.juego.Toques")?, clase("horizon.juego.Comandos")?, clase("horizon.juego.Golpes")?, clase("horizon.juego.Salidas")?);
+    let (bloques, toques, comandos, golpes, mapas, salidas) = (clase("horizon.juego.Bloques")?, clase("horizon.juego.Toques")?, clase("horizon.juego.Comandos")?, clase("horizon.juego.Golpes")?, clase("horizon.juego.Mapas")?, clase("horizon.juego.Salidas")?);
     let mut env = jvm::entrar(vm)?;
     let todas: Vec<NativeMethod> = funciones().into_iter().chain(toques::funciones()).collect();
     env.register_native_methods(<&JClass>::from(salidas.as_obj()), &todas).context("Salidas no coincide con bloques.rs")?;
     let metodos = METODOS.iter().enumerate().map(|(k, (n, f))| {
-        let de = if k < DE_BLOQUES { &bloques } else if k < DE_TOQUES { &toques } else if k < DE_COMANDOS { &comandos } else { &golpes };
+        let de = if k < DE_BLOQUES { &bloques } else if k < DE_TOQUES { &toques } else if k < DE_COMANDOS { &comandos } else if k < DE_GOLPES { &golpes } else { &mapas };
         env.get_static_method_id(<&JClass>::from(de.as_obj()), n, f).with_context(|| { let _ = env.exception_clear(); format!("falta {n}{f}") })
     }).collect::<Result<_>>()?;
     let p = clase("horizon.juego.Prediccion")?;
     let usar = env.get_static_method_id(<&JClass>::from(p.as_obj()), "usar", "(IIII[I[B[B[BIDDDZZDDDFFZLjava/lang/String;I)I").context("falta Prediccion.usar")?;
     let al_empezar = env.get_static_method_id(<&JClass>::from(p.as_obj()), "preparar", "()V").context("falta Prediccion.preparar")?;
-    let j = Java { vm, clase: bloques, toques, comandos, golpes, metodos, prediccion: (p, usar), al_empezar };
+    let j = Java { vm, clase: bloques, toques, comandos, golpes, mapas, metodos, prediccion: (p, usar), al_empezar };
     // Qué cambia cada bloque y cada objeto. A lo que no cambia, ni se le pregunta.
     let (b, o) = PEDIDOS.get_or_init(Default::default);
     let bits = |m, id: &str| -> Result<u32> { let t = env.new_string(id)?; let r = j.entero(m, &[obj(&t)])? as u32; Ok(r) };
@@ -260,7 +264,7 @@ impl Java {
     fn llamar_(&self, m: M, tipo: ReturnType, args: &[jvalue]) -> Result<jni::objects::JValueOwned<'static>> {
         let mut env = jvm::entrar(self.vm)?;
         let n = m as usize;
-        let (de, nombre) = if n < DE_BLOQUES { (&self.clase, "Bloques") } else if n < DE_TOQUES { (&self.toques, "Toques") } else if n < DE_COMANDOS { (&self.comandos, "Comandos") } else { (&self.golpes, "Golpes") };
+        let (de, nombre) = if n < DE_BLOQUES { (&self.clase, "Bloques") } else if n < DE_TOQUES { (&self.toques, "Toques") } else if n < DE_COMANDOS { (&self.comandos, "Comandos") } else if n < DE_GOLPES { (&self.golpes, "Golpes") } else { (&self.mapas, "Mapas") };
         let antes = midiendo().then(Instant::now);
         let r = unsafe { env.call_static_method_unchecked(<&JClass>::from(de.as_obj()), self.metodos[n], tipo, args) };
         if let Some(antes) = antes { VECES[n].fetch_add(1, Ordering::Relaxed); TARDA[n].fetch_add(antes.elapsed().as_nanos() as u64, Ordering::Relaxed); }
@@ -335,6 +339,7 @@ fn entrar<T>(m: Mano, primero: bool, f: impl FnOnce(&Java, i64) -> Result<T>) ->
             if !primero { return None; }
             if let Err(e) = tabla(j, &m).and_then(|_| j.nada(M::Adoptar, &[])).and_then(|_| j.cliente()) { queja(&e); return None; }
             // Es otro mundo: lo que se sabía del anterior ya no vale.
+            toques::mapas::olvidar();
             SABIDAS.with(|s| s.borrow_mut().clear());
             MOCHILAS.with(|m| m.borrow_mut().clear());
             MIRAN.with(|m| m.borrow_mut().clear());
@@ -1397,6 +1402,7 @@ fn funciones() -> Vec<NativeMethod> {
     vec![
         n("poner", "(IIIIIJ)J", poner as *mut c_void),
         n("luz", "(IIIII)I", luz as *mut c_void),
+        n("altura", "(II)I", toques::mapas::altura as *mut c_void),
         n("programar", "(IIIILjava/lang/String;I)Z", programar as *mut c_void),
         n("avisarVecinos", "(IIII)V", avisar_vecinos as *mut c_void),
         n("sonar", "(Ljava/lang/String;IDDDFF)V", sonar as *mut c_void),

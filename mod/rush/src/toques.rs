@@ -18,6 +18,8 @@ pub mod comandos;
 pub mod tablero;
 #[path = "golpes.rs"]
 pub mod golpes;
+#[path = "mapas.rs"]
+pub mod mapas;
 
 // ---- Lo que hay que saber una sola vez ----
 
@@ -56,7 +58,7 @@ enum De { Vista, Globos, Modelo, Sesion, Comandos, Tablero, Prediccion }
 static CLIENTE: OnceLock<Cliente> = OnceLock::new();
 
 pub(super) fn conectar(j: &Java, clase: &impl Fn(&str) -> Result<GlobalRef>) -> Result<()> {
-    let quita = if std::env::var_os("RUSH_SIN_BLOQUES").is_some() { PONER_OTRO } else { 0 };
+    let quita = if std::env::var_os("RUSH_SIN_BLOQUES").is_some() { PONER_OTRO | mapas::TODO } else { 0 };
     let _ = ESCUCHAN.set(j.entero(M::QueEscuchan, &[])? as u32 & !quita);
     let mut r = Rarezas::default();
     for linea in j.texto(M::Rarezas, &[])?.lines() {

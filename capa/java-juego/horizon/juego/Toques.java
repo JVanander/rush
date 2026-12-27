@@ -628,7 +628,7 @@ public final class Toques {
         // Los que no usan los avisos de Fabric sino su propio mixin: no se sabe en cuál método, así que se les pregunta en todos.
         if (ajena(net.minecraft.server.level.ServerPlayerGameMode.class, null)) n |= 1 | 64 << 0 | 64 << 3;
         if (ajena(net.minecraft.world.entity.player.Player.class, Entity.class)) n |= 64 << 4;
-        n |= Golpes.cuales();
+        n |= Golpes.cuales() | Mapas.cuales() << 27;
         System.err.println("[rush] los mods escuchan " + Integer.toBinaryString(n) + " (de derecha a izquierda: clic en bloques, en criaturas, botines, dispensadores, cualquier objeto, comer, usar, antes de romper, roto, golpear bloques, golpear criaturas, cuatro momentos del tic, tic del jugador, avisos a los vecinos, velocidad al picar, orbes de experiencia, poner otro bloque, y de los golpes: si llegan, cuánto duelen, cuánto empujan, cuando ya pasaron, qué se suelta al morir, con cuánta experiencia, y la muerte de un jugador)");
         return n;
     }
@@ -728,6 +728,7 @@ public final class Toques {
             case "copiar" -> sinResultado(azar, () -> copiar(x, y, z, n[7], n[8] == 1, hora));
             case "dispensador" -> sinResultado(azar, () -> dispensador(x, y, z, bytes(t[7]), hora));
             case "botin" -> sinResultado(azar, () -> botin(t[7], nada(t[8]), n[9], n[10] == 1, nada(t[11]), Double.parseDouble(t[12]), Double.parseDouble(t[13]), Double.parseDouble(t[14]), bytes(t[15]), t.length > 16 ? bytes(t[16]) : new byte[0], hora));
+            case "pintar", "llevar", "nuevo" -> Mapas.repetir(t, n, hora, azar);
             default -> Golpes.repetir(t, n, hora, azar);
         };
     }

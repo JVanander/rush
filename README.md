@@ -337,13 +337,23 @@ También huye toda la manada cuando le pegas a una vaca, y los cuchillos de Farm
 
 → [Detalles de la fase 18](fase-18/README.md)
 
+### ✅ Fase 19: ¿y los mapas?
+
+**También.** Horizon guarda y dibuja los mapas, y ahora los mods deciden qué se pinta en ellos y dónde va cada marca. Es lo primero de rush que funciona también en el Nether.
+
+![Tres mapas en la mano: uno del Nether que es solo ruido, el mismo lugar con lagos de lava y tierra, y uno de un bosque con la flecha del jugador en el borde y el texto «700m»](fase-19/mapas.png)
+
+*Un mapa del Nether sin mods y con Better Nether Map, y uno que dice a cuántos bloques estás, por MapDistanceFix.*
+
+→ [Detalles de la fase 19](fase-19/README.md)
+
 ## Qué falta
 
 | Falta | Por qué importa |
 |---|---|
 | **El resto del modpack** | De sus 135 mods, 44 están revisados a mano y 83 cargan juntos. [El plan, grupo por grupo](docs/ruta.md) |
 | **Mods que agregan criaturas** | No está hecho. Los que cambian a las que ya existen sí funcionan, salvo en [unos casos](fase-15/README.md#lo-que-todavía-no-cubre) |
-| **Mods que cambian lo de siempre** | De los cambios que los mods le hacen a Minecraft corren 258 de 585. Las criaturas, los bloques y los golpes ya están, en su mayor parte; faltan los mapas, el jugador y mucho de lo que se dibuja. [Lo que falta, por tema](fase-14/README.md#lo-que-falta) |
+| **Mods que cambian lo de siempre** | De los cambios que los mods le hacen a Minecraft corren 271 de 581. Las criaturas, los bloques, los golpes y los mapas ya están, en su mayor parte; faltan el jugador y mucho de lo que se dibuja. [Lo que falta, por tema](fase-14/README.md#lo-que-falta) |
 | **Instalarlo con un clic** | Ya es un mod nativo, pero hoy se compila con un script, y hay que repetirlo para agregar un mod |
 | **Varios jugadores** | El código los tiene en cuenta en algunas partes, pero nunca lo hemos probado |
 | **Terminar Farmer's Delight** | Faltan el libro de recetas y otros detalles. [La lista completa](fase-11/README.md#lo-que-todavía-no-cubre) |
@@ -437,6 +447,7 @@ No. Todo se genera en tu computadora con tu copia, y nada de eso se sube aquí.
 | [`fase-16/`](fase-16/README.md) | Cuatro mods que cambian bloques de Minecraft: cultivos, arbustos, faroles y cercas |
 | [`fase-17/`](fase-17/README.md) | Los animales de los mods, a la mitad de costo, y cómo medirlo |
 | [`fase-18/`](fase-18/README.md) | Los golpes y las muertes, con lo que los mods les cambian |
+| [`fase-19/`](fase-19/README.md) | Los mapas: qué se pinta y dónde va cada marca, arriba y en el Nether |
 | [`instalar.sh`](instalar.sh) y [`packs/`](packs/) | Instala todo con una orden, y la lista de mods que usa |
 | [`probar.sh`](probar.sh) | Todas las pruebas que se juegan en Horizon, en una sola ronda |
 | [`docs/cambios.md`](docs/cambios.md) | Registro de lo pequeño que cambia entre fases |

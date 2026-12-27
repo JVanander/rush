@@ -15,6 +15,8 @@ final class Salidas {
     static native long poner(int x, int y, int z, int estado, int banderas, long azar);
     /** 0 luz de bloques, 1 luz del cielo, 2 la mayor de las dos menos la oscuridad, 3 si ve el cielo, 4 si le llueve. */
     static native int luz(int cual, int x, int y, int z, int menos);
+    /** El primer lugar libre encima del terreno en esa columna, o el menor entero si no está cargada. Solo mientras se pinta un mapa. */
+    static native int altura(int x, int z);
     static native boolean programar(int x, int y, int z, int estado, String liquido, int demora);
     static native void avisarVecinos(int x, int y, int z, int estado);
     static native void sonar(String cual, int categoria, double x, double y, double z, float volumen, float tono);

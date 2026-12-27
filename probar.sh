@@ -32,6 +32,7 @@ PARTIDAS=(
   "13 mensajes  cartero arbol losas experiencia tablero"
   "11 campo     mesa huerta vaca dibujos"
   "18 golpes    golpes muertes manada"
+  "19 mapas     mapas"
   "16 bloques   lluvia arbusto farol cercas plantas"
 )
 
@@ -52,8 +53,8 @@ libre() { awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo; }
 lista=()
 if [ $# -eq 0 ]; then lista=("${PARTIDAS[@]}")
 else
-  if [ "$1" = fallos ]; then # cada escena que falló, con las de su fase
-    set -- $(cd "$S" && xargs -a ultima.txt awk '/^== /{e = $2} /^  FALLÓ/ && e != "árbitro" {f = FILENAME; sub(/-.*/, "", f); if (!v[f, e]++) d[f] = d[f] (d[f] ? "," : "") e} END {for (f in d) print f ":" d[f]}' /dev/null)
+  if [ "$1" = fallos ]; then # cada escena que falló, con las de su fase; si fue el árbitro, la fase entera
+    set -- $(cd "$S" && xargs -a ultima.txt awk '/^== /{e = $2} /^  FALLÓ/ {f = FILENAME; sub(/-.*/, "", f); if (e == "árbitro") todo[f] = 1; else if (!v[f, e]++) d[f] = d[f] (d[f] ? "," : "") e} END {for (f in todo) {print f; delete d[f]} for (f in d) print f ":" d[f]}' /dev/null)
     [ $# -gt 0 ] || { echo "La última vez no falló ninguna escena."; exit 0; }
     echo "Repito: $*"
   fi

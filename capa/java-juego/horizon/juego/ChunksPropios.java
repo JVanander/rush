@@ -41,21 +41,28 @@ public final class ChunksPropios extends ServerChunkCache {
     /** Crea una sección a partir de las coordenadas de su primer bloque. */
     public interface Secciones { LevelChunkSection crear(PalettedContainerFactory f, int x, int y, int z); }
 
+    /** Para quien necesite otra clase de chunk: ver Mapas. */
+    interface Trozos { LevelChunk crear(ChunkPos p, LevelChunkSection[] s); }
+
     static final Set<Heightmap.Types> ALTURAS = EnumSet.of(Heightmap.Types.WORLD_SURFACE, Heightmap.Types.OCEAN_FLOOR,
             Heightmap.Types.MOTION_BLOCKING, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES);
 
     private final ServerLevel nivel;
     private final Secciones secciones;
+    private final Trozos trozos;
     private final PalettedContainerFactory fabrica;
     private final ThreadedLevelLightEngine luz;
     private Thread hilo = Thread.currentThread();
     private final Long2ObjectOpenHashMap<LevelChunk> todos = new Long2ObjectOpenHashMap<>();
     private LevelChunk ultimo; // casi siempre se pregunta varias veces por el mismo
 
-    ChunksPropios(ServerLevel nivel, LevelStorageSource.LevelStorageAccess acceso, ChunkGenerator generador, Secciones secciones) {
+    ChunksPropios(ServerLevel nivel, LevelStorageSource.LevelStorageAccess acceso, ChunkGenerator generador, Secciones secciones) { this(nivel, acceso, generador, secciones, null); }
+
+    ChunksPropios(ServerLevel nivel, LevelStorageSource.LevelStorageAccess acceso, ChunkGenerator generador, Secciones secciones, Trozos trozos) {
         super(nivel, acceso, nivel.getServer().getFixerUpper(), nivel.getStructureTemplateManager(), Util.backgroundExecutor(), generador, 2, 2, false, (p, s) -> { });
         this.nivel = nivel;
         this.secciones = secciones;
+        this.trozos = trozos;
         this.fabrica = PalettedContainerFactory.create(nivel.registryAccess());
         this.luz = new LuzFija(this, chunkMap);
     }
@@ -89,6 +96,7 @@ public final class ChunksPropios extends ServerChunkCache {
     private LevelChunk nuevo(int x, int z) {
         LevelChunkSection[] s = new LevelChunkSection[nivel.getSectionsCount()];
         for (int i = 0; i < s.length; i++) s[i] = secciones.crear(fabrica, x << 4, nivel.getMinY() + (i << 4), z << 4);
+        if (trozos != null) return trozos.crear(new ChunkPos(x, z), s);
         LevelChunk c = new LevelChunk(nivel, new ChunkPos(x, z), UpgradeData.EMPTY, new LevelChunkTicks<>(), new LevelChunkTicks<>(), 0L, s, null, null);
         c.setLoaded(true);
         c.setFullStatus(() -> FullChunkStatus.ENTITY_TICKING);

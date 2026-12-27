@@ -40,13 +40,14 @@ public final class Injertos {
             LISTA = "net.minecraft.server.players.PlayerList", RED_CLIENTE = "net.minecraft.client.multiplayer.ClientPacketListener", MUNDO_CLIENTE = "net.minecraft.client.multiplayer.ClientLevel",
             CABLE = "net.minecraft.network.Connection", JUGADOR_SERVIDOR = "net.minecraft.server.level.ServerPlayer", JUGADOR = "net.minecraft.world.entity.player.Player",
             MUNDO = "net.minecraft.server.level.ServerLevel", BLOQUE = "net.minecraft.world.level.block.state.BlockBehaviour",
+            MAPA = "net.minecraft.world.item.MapItem", MAPA_VACIO = "net.minecraft.world.item.EmptyMapItem", MAPA_DATOS = "net.minecraft.world.level.saveddata.maps.MapItemSavedData",
             ORBE = "net.minecraft.world.entity.ExperienceOrb", HUD = "net.minecraft.client.gui.Hud", PILA = "net.minecraft.world.item.ItemStack", VIVA = "net.minecraft.world.entity.LivingEntity", COLOCA = "net.minecraft.world.item.BlockItem";
 
     /** Las criaturas y los bloques interesan todos: cualquiera pudo cambiar. */
     static boolean interesa(String clase) { return CLASES.contains(clase) || clase.startsWith("net.minecraft.world.entity.") || clase.startsWith("net.minecraft.world.level.block."); }
 
     /** Las clases que interesan. CargadorCascaron guarda cómo quedaron después de Mixin. */
-    static final Set<String> CLASES = Set.of(CLIENTE, SERVIDOR, LISTA, RED_CLIENTE, MUNDO_CLIENTE, CABLE, JUGADOR_SERVIDOR, JUGADOR, MUNDO, BLOQUE, ORBE, HUD, PILA, COLOCA);
+    static final Set<String> CLASES = Set.of(CLIENTE, SERVIDOR, LISTA, RED_CLIENTE, MUNDO_CLIENTE, CABLE, JUGADOR_SERVIDOR, JUGADOR, MUNDO, BLOQUE, ORBE, HUD, PILA, COLOCA, MAPA, MAPA_VACIO, MAPA_DATOS);
 
     /**
      * @param aviso   en qué lugar va el CallbackInfo: antes están los datos del método, y después sus variables, que aquí no hay

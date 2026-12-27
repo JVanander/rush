@@ -55,7 +55,7 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
  */
 public final class NivelServidor extends NivelBase {
     private NivelServidor(MinecraftServer s, LevelStorageSource.LevelStorageAccess acceso, LevelStem dimension) {
-        super(s, acceso, dimension);
+        super(s, acceso, dimension, Level.OVERWORLD);
         noSave = true;
     }
 

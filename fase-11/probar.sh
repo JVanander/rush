@@ -93,9 +93,9 @@ partida() ( # partida NOMBRE escena...: varias escenas seguidas en un mismo Hori
   grep -q 'todas iguales' "$T/arbitro" || echo "  FALLÓ  el árbitro encontró diferencias, o no tuvo nada que comparar"
   if [ -n "${TURNOS:-}" ]; then
     CARPETA_MUNDO=$T/mundo2 timeout 170 nice -n 10 env -u RUSH_GUION -u RUSH_GUION_BLOQUES "$JAVA_HOME/bin/java" -Xmx1500m -XX:+UseSerialGC -cp "$(cat "$JAVA_LADO/classpath.txt"):$JAVA_LADO/prueba.jar" horizon.prueba.Arbitro \
-      "$MC_JAR;$JAVA_LADO/prueba.jar" "azar.mixins.json;capa.mixins.json" "$RUSH_GUION" "$MODS" "$T/fabric2" > "$SALIDA/$nombre-turnos.txt" 2>&1
+      "$MC_JAR;$JAVA_LADO/prueba.jar" "azar.mixins.json;capa.mixins.json" "$RUSH_GUION" "$MODS" "$T/fabric2" > "$SALIDA/$nombre-turnos.txt" 2>&1 || echo "el árbitro terminó con el código $?" >> "$SALIDA/$nombre-turnos.txt"
     grep -aoE 'ARBITRO .*' "$SALIDA/$nombre-turnos.txt" | sed 's/^ARBITRO/ÁRBITRO DE CRIATURAS/' ||
-      { echo "  FALLÓ  un turno no salió igual que en Minecraft puro"; grep -a -m1 -A6 'Exception' "$SALIDA/$nombre-turnos.txt" | cut -c1-600; }
+      { echo "  FALLÓ  un turno no salió igual que en Minecraft puro"; grep -a 'terminó con el código' "$SALIDA/$nombre-turnos.txt"; grep -a -m1 -A6 'Exception' "$SALIDA/$nombre-turnos.txt" | cut -c1-600; }
   fi
 )
 

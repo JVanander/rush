@@ -240,6 +240,8 @@ final class Testigo {
     /** A dónde volvió el jugador. Su cama puede quedar lejos de lo que se anota, así que el árbitro usa la misma respuesta. */
     static String casa;
     static void casa(net.minecraft.world.phys.Vec3 p, float giro, float inclinacion) { if (atento()) luces.add("casa " + p.x + ' ' + p.y + ' ' + p.z + ' ' + giro + ' ' + inclinacion); }
+    /** Algo del terreno que se leyó para un mapa. A diferencia de lo demás, el árbitro no lo olvida: solo se anota si cambió. */
+    static void supoSuelo(String que, String dimension, int... n) { luces.add(que + ' ' + dimension + java.util.Arrays.stream(n).mapToObj(x -> " " + x).collect(java.util.stream.Collectors.joining())); }
     static void empujar(int id, double x, double y, double z) { hizo("empuja " + id + ' ' + numero(x) + ' ' + numero(y) + ' ' + numero(z)); if (!puro) Bloques.todo(() -> Salidas.empujar(id, x, y, z)); }
     static void efectoEn(int id, net.minecraft.world.effect.MobEffectInstance e) {
         String cual = e.getEffect().getRegisteredName();
@@ -266,6 +268,7 @@ final class Testigo {
             case "luz" -> luz.put(l.substring(0, l.lastIndexOf(' ')), Integer.parseInt(c[6]));
             case "esta" -> jugadores.put(c[1], java.util.Arrays.stream(c).skip(2).mapToDouble(Double::parseDouble).toArray());
             case "casa" -> casa = l;
+            case "trozo", "altura", "suelo" -> Mapas.sabe(c);
             default -> { return false; }
         }
         return true;

@@ -21,7 +21,7 @@ Medimos cada orden del armado y de las pruebas, con 98 mods, para ver en qué se
 - **El juego adelanta el reloj.** Una prueba que esperaba 15 segundos a que las criaturas vivieran un rato ahora le pide al juego que haga esos 300 ticks tan rápido como pueda. Las criaturas viven lo mismo.
 - **Se abre el juego 6 veces en vez de 8**, y la siguiente partida empieza mientras el árbitro revisa la anterior.
 
-No se quitó ninguna prueba: son las mismas 278, y el árbitro compara lo mismo. Desde la [fase 18](../fase-18/README.md) son 296. Tres fallaban a veces con el equipo ocupado, porque dependían de que algo pasara en un momento exacto. Dos ahora insisten hasta unos segundos, y la otra ya no exige a qué altura está el jugador, que se revisa en otra prueba.
+No se quitó ninguna prueba: son las mismas 278, y el árbitro compara lo mismo. Desde la [fase 19](../fase-19/README.md) son 309. Tres fallaban a veces con el equipo ocupado, porque dependían de que algo pasara en un momento exacto. Dos ahora insisten hasta unos segundos, y la otra ya no exige a qué altura está el jugador, que se revisa en otra prueba.
 
 ```bash
 bash probar.sh fallos               # solo las escenas que fallaron la última vez
@@ -36,7 +36,7 @@ Lo que no se pudo bajar: un cambio en el código de Rust cuesta unos 45 segundos
 
 ### Todas las pruebas en una sola ronda
 
-Cada fase tenía sus pruebas y pedía armar el juego con sus propios mods. Ahora se arma una vez, con todos juntos, y [`probar.sh`](../probar.sh) corre las de las fases 11, 12, 13, 15, 16 y 18. Al principio tardaba unos diez minutos, y ahora poco más de seis. Con cada fase por su lado eran unos veinticinco.
+Cada fase tenía sus pruebas y pedía armar el juego con sus propios mods. Ahora se arma una vez, con todos juntos, y [`probar.sh`](../probar.sh) corre las de las fases 11, 12, 13, 15, 16, 18 y 19. Al principio tardaba unos diez minutos, y ahora poco más de seis. Con cada fase por su lado eran unos veinticinco.
 
 ```bash
 bash probar.sh               # todas

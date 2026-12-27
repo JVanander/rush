@@ -95,6 +95,7 @@ public final class Bloques {
         Huespedes.olvidar();
         senales.clear();
         Correo.olvidar();
+        Mapas.olvidar();
         JugadorRust.olvidar();
         JugadorRust.deMentira(nivel);
     }
