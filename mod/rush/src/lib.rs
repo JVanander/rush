@@ -12,7 +12,7 @@ mod vista; // de la fase 11: lo que los bloques de los mods dibujan y hacen sona
 mod zonas;
 
 pub use bloques::toques::repone;
-pub use capa::{Golpe, Hecho, Herida, Jugador, Mundo, Otra, Trozo, Turno, cronometro, encendido, la_mueve_java, solo_medir, tiene_momento, turno};
+pub use capa::{Golpe, Hecho, Herida, Jugador, Mundo, Otra, Otras, Trozo, Turno, cronometro, empieza_a_medir, encendido, parte, la_mueve_java, solo_medir, tiene_momento, turno};
 pub use criaturas::{Prestada, V3};
 pub use pantalla::guardar;
 

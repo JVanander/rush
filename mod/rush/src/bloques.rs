@@ -335,7 +335,7 @@ fn entrar<T>(m: Mano, primero: bool, f: impl FnOnce(&Java, i64) -> Result<T>) ->
             *h = Some(yo);
         }
     }
-    let antes = Instant::now();
+    let antes = midiendo().then(Instant::now); // mirar el reloj es lento en algunos equipos
     PILA.with(|p| p.borrow_mut().push(m));
     let r = jvm::entrar(j.vm).and_then(|env| {
         // Los objetos que se crean para pasar datos se sueltan al salir.
@@ -345,7 +345,7 @@ fn entrar<T>(m: Mano, primero: bool, f: impl FnOnce(&Java, i64) -> Result<T>) ->
         r
     });
     PILA.with(|p| p.borrow_mut().pop());
-    if !anidado {
+    if let Some(antes) = antes && !anidado {
         CUENTA[0].fetch_add(1, Ordering::Relaxed);
         CUENTA[1].fetch_add(antes.elapsed().as_nanos() as u64, Ordering::Relaxed);
     }
@@ -651,7 +651,7 @@ impl BlockEntityPart for Bloque {
         let Some(nivel) = h.level("minecraft:overworld") else { return };
         let Some(s) = nivel.block_state(&*h, e.pos) else { return };
         if !le_importa(s, ENTIDAD_CON_TIC) || !en_la_superficie(h, nivel) { return; }
-        let antes = Instant::now();
+        let antes = midiendo().then(Instant::now);
         // Durante su turno, Horizon la saca del mundo. Lo que Java lea y escriba de ella pasa por aquí.
         if !e.entity.items.is_empty() { CON_CASILLAS.with(|c| c.borrow_mut().insert(s.block())); }
         let datos = completa(h, e.entity.data_view());
@@ -675,8 +675,10 @@ impl BlockEntityPart for Bloque {
             let queda = completa(h, e.entity.data_view());
             SABIDAS.with(|s| s.borrow_mut().insert(e.pos, queda));
         }
-        CUENTA[2].fetch_add(1, Ordering::Relaxed);
-        CUENTA[3].fetch_add(antes.elapsed().as_nanos() as u64, Ordering::Relaxed);
+        if let Some(antes) = antes {
+            CUENTA[2].fetch_add(1, Ordering::Relaxed);
+            CUENTA[3].fetch_add(antes.elapsed().as_nanos() as u64, Ordering::Relaxed);
+        }
     }
 
     /// Lo que ve el cliente, para dibujar por ejemplo lo que hay sobre la tabla de cortar.
@@ -839,7 +841,7 @@ pub fn fin_del_tick(h: &mut dyn ServerHost, nivel: LevelRef) {
 /// Cuántas veces se llamó a cada método de Java, y cuánto tardó. Solo si se está midiendo.
 static VECES: [AtomicU64; METODOS.len()] = [const { AtomicU64::new(0) }; METODOS.len()];
 static TARDA: [AtomicU64; METODOS.len()] = [const { AtomicU64::new(0) }; METODOS.len()];
-fn midiendo() -> bool {
+pub fn midiendo() -> bool {
     static SI: OnceLock<bool> = OnceLock::new();
     *SI.get_or_init(|| std::env::var_os("RUSH_MEDIR_BLOQUES").is_some())
 }
@@ -1273,7 +1275,17 @@ extern "system" fn soltar(mut env: JNIEnv, _: JClass, item: JByteArray, x: jdoub
     let Some(Mano::Todo(h, l)) = mano() else { return };
     let h = unsafe { &mut *h };
     let Some(s) = objeto(&mut env, &item, Some(&*h)) else { queja(&anyhow::anyhow!("Horizon no conoce un objeto que soltó un bloque")); return };
-    if let Err(e) = l.spawn_item_with_motion(h, x, y, z, s, [vx, vy, vz], espera.max(0) as u32) { queja(&anyhow::anyhow!("no se pudo soltar un objeto: {e:?}")); }
+    let mut poner = |s: ItemStack| l.spawn_item_with_motion(h, x, y, z, s, [vx, vy, vz], espera.max(0) as u32);
+    let r = match poner(s.clone()) {
+        // Minecraft deja que en el suelo haya un montón más grande de lo que cabe en una casilla. Horizon no, así que se sueltan varios.
+        Err(StackWriteError::CountExceeded { maximum }) if maximum > 0 => (0..s.count()).step_by(maximum as usize).try_for_each(|van| {
+            let mut uno = s.clone();
+            let _ = uno.set_count(maximum.min(s.count() - van)); // nunca es cero
+            poner(uno).map(|_| ())
+        }),
+        r => r.map(|_| ()),
+    };
+    if let Err(e) = r { queja(&anyhow::anyhow!("no se pudo soltar un objeto: {e:?}")); }
 }
 
 extern "system" fn nacer(mut env: JNIEnv, _: JClass, cual: JString, x: jdouble, y: jdouble, z: jdouble, datos: JByteArray) -> jboolean {

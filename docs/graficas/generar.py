@@ -71,6 +71,10 @@ BARRAS = [
      "83 mods cargados a la vez, con la misma partida en los dos juegos.",
      [("Corre todo", 9, "9", True), ("Corre una parte", 19, "19", False), ("Sus cambios no corren", 14, "14", False),
       ("Solo agrega cosas", 14, "14", False), ("Solo datos", 25, "25", False), ("Falta provocarlo", 2, "2", False)]),
+    # fase-17/medir.sh, con 97 mods. Promedio de tres partidas de cada una, alternadas.
+    ("fase-17-tick", "Los animales de los mods cuestan ahora la mitad",
+     "Milisegundos por tick en un mundo recién creado, con los mismos 97 mods. Minecraft tiene 50 para cada tick.",
+     [("Antes", 29.7, "29,7 ms", False), ("Ahora", 22.7, "22,7 ms", True), ("Sin animales en Java", 15.4, "15,4 ms", False)]),
     ("fase-1-memoria", "Compartir memoria es unas 12 veces más rápido que preguntar dato por dato",
      "Nanosegundos para leer 200 campos que viven en Rust. Una corrida; menos es mejor.",
      [("Una llamada por campo", 1469, "1469 ns", False), ("Memoria compartida", 126.7, "127 ns", True)]),

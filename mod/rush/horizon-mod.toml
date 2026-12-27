@@ -30,6 +30,30 @@ bindings = [
 ]
 
 # Shift + clic en el menú de un mod: a qué casilla va lo decide su código (src/pantalla.rs).
+# Después de cada aviso, Horizon vuelve a mirar a todas las criaturas, y eso tarda más que el turno en Java.
+# Por eso las que van seguidas se hacen en un solo aviso. Estos tres marcan cuándo empieza la ronda, cuáles ya pasaron y cuándo termina.
+[[native.mixin]]
+id = "pasada"
+target = "horizon_client::game::potions::cloud_tick::Game<'_>::order_mobs_for_cloud_doses"
+kind = "HEAD"
+helper = "src/mixins/pasada.rs"
+bindings = [{ name = "juego", ty = "&mut Game<'_>", value = "&mut *self" }]
+
+[[native.mixin]]
+id = "hecha"
+target = "horizon_client::game::native_ticks::TickRound::canceled"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/hecha.rs"
+bindings = [{ name = "id", ty = "u32", value = "id" }]
+
+[[native.mixin]]
+id = "terminan"
+target = "horizon_client::game::potions::cloud_tick::Game<'_>::finish_cloud_doses"
+kind = "HEAD"
+helper = "src/mixins/terminan.rs"
+bindings = []
+
 [[native.mixin]]
 id = "guardar"
 target = "horizon_client::game::api_values::super::Game::api_menu_quick_move"

@@ -188,7 +188,7 @@ public final class Turnos {
         return r;
     }
 
-    /** Lo que salió de su turno, una cosa por línea. "Datos" es si toca cruzar los que cambian poco. */
+    /** Lo que salió de su turno, una cosa por línea, o null si no hay nada que contar. "Datos" es si toca cruzar los que cambian poco. */
     public static String despues(int id, boolean datos) {
         Entity e = Bloques.nivel.getEntity(id);
         StringBuilder sb = new StringBuilder(gestos);
@@ -201,7 +201,8 @@ public final class Turnos {
             CompoundTag c = datos ? cambios(e) : null;
             if (c != null) sb.append("datos ").append(HexFormat.of().formatHex(Entidades.escribir(c))).append('\n');
         }
-        return Testigo.terminaTurno(sb, !repite);
+        String r = Testigo.terminaTurno(sb, !repite);
+        return r.isEmpty() && !anota ? null : r;
     }
 
     // ---- Qué especies mueve Java ----

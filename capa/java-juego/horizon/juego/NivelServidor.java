@@ -97,8 +97,13 @@ public final class NivelServidor extends NivelBase {
         if (e != null) porNumero.put(ahora, e);
     }
 
+    /** La hora del último tick que se empezó. */
+    private long empezado = Long.MIN_VALUE;
+
     /** Lo que hace ServerLevel.tick() antes de que se muevan las criaturas. */
     public void empezarTick(long hora) {
+        if (hora == empezado) return; // todas las criaturas del mismo tick lo piden, y Minecraft lo hace una vez
+        empezado = hora;
         getServer().getWorldData().overworldData().setGameTime(hora);
         environmentAttributes().invalidateTickCache();
         updateSkyBrightness();
@@ -109,6 +114,7 @@ public final class NivelServidor extends NivelBase {
      * cambiado, como "3 0.0 0.0 18000 minecraft:mob_griefing=false".
      */
     public void ambiente(String s) {
+        empezado = Long.MIN_VALUE;
         String[] t = s.split(" ");
         Difficulty d = Difficulty.valueOf(t[0].toUpperCase(java.util.Locale.ROOT));
         if (getDifficulty() != d) getServer().getWorldData().setDifficulty(d);

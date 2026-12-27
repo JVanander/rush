@@ -42,6 +42,19 @@ impl rush::Mundo for Mundo {
     }
 }
 
+/// Las criaturas de Horizon, y el número de la que tiene el turno. Solo se miran antes de que empiece.
+struct Otras(*const [Mob], u32);
+
+impl rush::Otras for Otras {
+    fn cada(&self, f: &mut dyn FnMut(usize, rush::Otra)) {
+        for (k, o) in unsafe { &*self.0 }.iter().enumerate() {
+            if o.removed || o.id == self.1 { continue; }
+            f(k, rush::Otra { id: o.id, cria: o.is_baby(), vida: o.health, posicion: v3(o.position), velocidad: v3(o.velocity), giro: o.yaw });
+        }
+    }
+    fn tipo(&self, lugar: usize) -> &'static str { especie(&unsafe { &*self.0 }[lugar].kind.id) }
+}
+
 fn v3(v: Vec3) -> rush::V3 { [v.x, v.y, v.z] }
 
 /// El nombre de cada especie, guardado para siempre: Horizon puede quitar una criatura a mitad del turno, y su nombre con ella.
@@ -58,11 +71,9 @@ pub fn turno(juego: &mut Game<'_>, id: u32) -> bool {
     rush::cronometro(hora);
     if rush::solo_medir() { return false; }
 
+    rush::empieza_a_medir();
     let jugadores = jugadores(juego, hora);
     let Some(nivel) = (&*juego as &dyn mod_api::ServerHost).level("minecraft:overworld") else { return false };
-    let otras: Vec<rush::Otra> = juego.mobs.iter().filter(|o| !o.removed && o.id != id).map(|o| rush::Otra {
-        id: o.id, tipo: especie(&o.kind.id), cria: o.is_baby(), vida: o.health, posicion: v3(o.position), velocidad: v3(o.velocity), giro: o.yaw,
-    }).collect();
     let m = &juego.mobs[cual];
     let datos = rush::Prestada {
         vida: m.health, hurt_time: m.hurt_time, death_time: m.death_time, tick_count: m.age as i32, caida: m.fall_distance,
@@ -74,7 +85,7 @@ pub fn turno(juego: &mut Game<'_>, id: u32) -> bool {
     // Solo se usa mientras dura el turno.
     let host: *mut (dyn mod_api::ServerHost + '_) = juego;
     let host = unsafe { std::mem::transmute::<*mut (dyn mod_api::ServerHost + '_), *mut (dyn mod_api::ServerHost + 'static)>(host) };
-    let hecho = rush::turno(&rush::Turno { id, tipo, datos, hora, nivel, juego: host, golpe, otras: &otras, jugadores: &jugadores, mundo: &mundo });
+    let hecho = rush::turno(&rush::Turno { id, tipo, datos, hora, nivel, juego: host, golpe, otras: &Otras(&raw const *juego.mobs, id), jugadores: &jugadores, mundo: &mundo });
     let Some(hecho) = hecho else { return false };
 
     // Lo que hizo pudo agregar o quitar criaturas, así que se busca otra vez.
@@ -105,7 +116,57 @@ pub fn turno(juego: &mut Game<'_>, id: u32) -> bool {
         }
     }
     juego.creatures.ticked.insert(id);
+    rush::parte(7);
     true
+}
+
+/// La ronda de turnos que está haciendo Horizon en un mundo.
+#[derive(Default)]
+struct Pasada {
+    /// El número más alto que había al empezar. Las que nacen durante la ronda tienen uno mayor, y esperan a la siguiente.
+    hasta: Option<u32>,
+    /// Las que ya tuvieron su turno dentro de una tanda.
+    hechas: HashSet<u32>,
+    /// La que recibió su aviso en una tanda, pero no la movió Java.
+    avisada: Option<u32>,
+}
+thread_local! { static PASADA: RefCell<Pasada> = RefCell::default(); }
+
+pub fn empieza_la_pasada(hasta: Option<u32>, nubes: bool) {
+    PASADA.with_borrow_mut(|p| { p.hechas.clear(); p.avisada = None; p.hasta = hasta.filter(|_| !nubes); });
+}
+/// Terminó el tick: lo anotado ya no vale.
+pub fn termina_la_pasada() { empieza_la_pasada(None, true); }
+pub fn ya_paso(id: u32) -> bool { PASADA.with_borrow(|p| !p.hechas.is_empty() && p.hechas.contains(&id)) }
+pub fn ya_avisada(id: u32) -> bool { PASADA.with_borrow_mut(|p| p.avisada.take_if(|a| *a == id).is_some()) }
+
+/// Acaba de pasar `id`. Si las que siguen también son de Java, pasan ahora, en el mismo orden y con los mismos avisos.
+/// Se detiene en la primera que tenga algo distinto, y esa recibe su propio aviso, como siempre.
+pub fn tanda(juego: &mut Game<'_>, mundo: &str, mut id: u32) {
+    let Some(hasta) = PASADA.with_borrow(|p| p.hasta) else { return };
+    let corre = juego.entity_ticking_area();
+    let mut k = 0;
+    loop {
+        // Su lugar cambia si en el turno anterior nació o se fue alguna.
+        if juego.mobs.get(k).is_none_or(|m| m.id != id) {
+            let Some(n) = juego.mobs.iter().position(|m| m.id == id) else { return };
+            k = n;
+        }
+        k += 1;
+        let Some(m) = juego.mobs.get(k) else { return };
+        let (x, z) = (m.position.x.floor() as i32, m.position.z.floor() as i32);
+        if m.id > hasta || !es_nuestra(m) || !rush::la_mueve_java(&m.kind.id) || !juego.world.loaded(x, z) || !corre(x, z) { return; }
+        let tipo = especie(&m.kind.id);
+        id = m.id;
+        if rush::tiene_momento(tipo, "repone") { mirar_mercancia(juego, id); }
+        let mut cancelado = false;
+        juego.fire_entity_tick_pre(mundo, id, tipo, &mut cancelado);
+        if !cancelado {
+            if !turno(juego, id) { return PASADA.with_borrow_mut(|p| p.avisada = Some(id)); }
+            juego.native_entity_tick_post(mundo, id, tipo);
+        }
+        PASADA.with_borrow_mut(|p| p.hechas.insert(id));
+    }
 }
 
 /// Lo que Minecraft les manda a los clientes cuando cambia cómo se ve una criatura. Horizon ya sabe leerlo, de cuando

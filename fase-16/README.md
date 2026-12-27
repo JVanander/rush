@@ -109,7 +109,7 @@ Medido con otros programas abiertos, después de que Java se acostumbra al códi
 
 O sea, menos de tres milésimas partes del tick en cada caso. Lo que ningún mod cambió no cuesta nada, porque ni se le pregunta a Java.
 
-**Lo caro son los animales, no los bloques.** Midiendo esto vimos algo que viene de la fase 15: con los 83 mods puestos, los cerca de 95 animales que nacen con el mundo gastan unas 10 000 millonésimas por tick, la quinta parte. Alcanza para jugar, pero habrá que bajarlo antes de publicar algo.
+**Lo caro son los animales, no los bloques.** Midiendo esto vimos algo que viene de la fase 15: con los 83 mods puestos, los cerca de 95 animales que nacen con el mundo gastaban la quinta parte del tick o más. En la [fase 17](../fase-17/README.md) lo bajamos a la mitad.
 
 ## Cómo correrlo
 

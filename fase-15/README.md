@@ -116,6 +116,8 @@ Medido con los 83 mods puestos y otros programas abiertos. Un tick tiene 50 000 
 | Gólem | 69 |
 | Araña, con Stormie's Spiders | 170 |
 
+Después vimos que esta tabla no lo cuenta todo: cada turno en Java también hacía trabajar de más a Horizon. Eso se arregló en la [fase 17](../fase-17/README.md).
+
 Veinte arañas a la vez son unas 3 400 por tick. Las primeras veces tarda bastante más, porque Java todavía está aprendiendo qué código se repite.
 
 ## Cómo correrlo

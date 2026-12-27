@@ -312,6 +312,19 @@ También hay faroles que cuelgan de la pared y arbustos que no pinchan si llevas
 
 → [Detalles de la fase 16](fase-16/README.md)
 
+### ✅ Fase 17: ¿se puede hacer más ligero?
+
+**Sí, los animales cuestan ahora la mitad.** Creíamos que lo lento era Java. No: cada vez que un mod movía a un animal, Horizon volvía a mirar a todos los demás. Ahora los que van seguidos pasan juntos, y los mira una sola vez.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/graficas/fase-17-tick-oscuro.svg">
+  <img alt="Gráfica: un tick tardaba 29,7 ms, ahora tarda 22,7, y con los animales en manos de Horizon tarda 15,4" src="docs/graficas/fase-17-tick-claro.svg">
+</picture>
+
+*Cómo leerla: es lo que tarda el juego en avanzar un paso, en un mundo normal con 97 mods. Va fluido mientras tarde menos de 50 ms.*
+
+→ [Detalles de la fase 17](fase-17/README.md)
+
 ## Qué falta
 
 | Falta | Por qué importa |
@@ -364,7 +377,7 @@ Se puede, y hay [un plan para eso](docs/planes/03-portador-universal.md). Pero h
 En parte, solo en lo que los mods cambian. En los packs medidos, eso es del 2 al 4 % de los métodos de la lógica del juego. Cuánto código más termina corriendo en Java es una de las preguntas abiertas.
 
 **¿Qué porcentaje de mods funciona?**
-De los 83 que cargamos juntos, 13 corren completos, 14 solo agregan cosas y corren casi enteros, y 25 son solo datos. A los demás les falta una parte o todo. [La lista completa](fase-14/resultados.md). Con otros mods puede ser distinto.
+De los 83 que cargamos juntos, 14 corren completos, 14 solo agregan cosas y corren casi enteros, y 25 son solo datos. A los demás les falta una parte o todo. [La lista completa](fase-14/resultados.md). Con otros mods puede ser distinto.
 
 **¿Esto distribuye código de Minecraft?**
 No. Todo se genera en tu computadora con tu copia, y nada de eso se sube aquí.
@@ -395,6 +408,7 @@ No. Todo se genera en tu computadora con tu copia, y nada de eso se sube aquí.
 | [`fase-14/`](fase-14/README.md) | La prueba automática para cualquier mod, y [qué corre de cada uno](fase-14/resultados.md) |
 | [`fase-15/`](fase-15/README.md) | Siete mods que cambian criaturas: arañas, gólems, conejos, calamares, vacas y aldeanos |
 | [`fase-16/`](fase-16/README.md) | Cuatro mods que cambian bloques de Minecraft: cultivos, arbustos, faroles y cercas |
+| [`fase-17/`](fase-17/README.md) | Los animales de los mods, a la mitad de costo, y cómo medirlo |
 | [`mod/`](mod/README.md) | El mod nativo para Horizon, que crece desde la fase 9. **Lo más avanzado del proyecto** |
 | [`capa/`](capa/README.md) | El código de Java que comparten las fases 2 y 4 a 16 |
 

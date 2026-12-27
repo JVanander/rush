@@ -18,7 +18,7 @@ cd "$(dirname "$0")"
 : "${MINECRAFT_DIR:=$PWD/../local/minecraft}"; : "${MC_VERSION:=26.4.1}"
 export MINECRAFT_DIR MC_VERSION
 source ../fase-2/rutas.sh
-ESPECIE=cow; MOD=""; ZOMBI=""; JUGADOR=""; CAMPO=""; COMIDA=wheat; MEDIR=""; RUST=""; SIN=""; TICKS=""; SEMILLA=8; VACAS=50; ESPERA=25
+ESPECIE=cow; MOD=""; ZOMBI=""; JUGADOR=""; CAMPO=""; COMIDA=wheat; MEDIR=""; RUST=""; SIN=""; TICKS=""; SEMILLA=8; VACAS=50; ESPERA=${ESPERA:-25}
 while [ $# -gt 0 ]; do
   case "$1" in
     --criatura) ESPECIE=$2; shift ;; --mod) MOD=1; ZOMBI=1 ;; --zombi) ZOMBI=1 ;; --jugador) JUGADOR=1 ;; --campo) JUGADOR=1; CAMPO=1; COMIDA=poppy ;; --medir) MEDIR=1 ;; --rust) RUST=1; MEDIR=1 ;; --sin) SIN=1; RUST=1; MEDIR=1 ;; --ticks) TICKS=$2; shift ;; --vacas) VACAS=$2; shift ;; --semilla) SEMILLA=$2; shift ;;
@@ -52,6 +52,7 @@ if [ -f build/mods.txt ]; then # build.sh recibió mods de Fabric: su contenido 
 fi
 export RUSH_BUILD=${RUSH_BUILD:-$LADO_JAVA}
 export RUSH_CRIATURAS=${RUSH_CRIATURAS:-minecraft:$ESPECIE} # aunque ningún mod la cambie
+[ -z "$MEDIR" ] || export RUSH_MEDIR_BLOQUES=1
 [ -z "$RUST" ] || export RUSH_SOLO_MEDIR=1
 [ -z "$SIN" ] || unset RUSH_BUILD RUSH_SOLO_MEDIR
 if [ -z "$RUST" ]; then
