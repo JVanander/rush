@@ -13,6 +13,8 @@
 
 **No todo son buenas noticias, y para eso sirve.** Antes decíamos que a 84 mods no les faltaba ninguna pieza. Ahora sabemos cuáles de esos, además, hacen lo suyo.
 
+> **Después de esta fase:** conectamos las criaturas, que eran lo que más faltaba. Está en la [fase 15](../fase-15/README.md#cuánto-avanzamos). Ahora 13 mods corren todo, y la [lista mod por mod](resultados.md) ya lo refleja. Los números de esta página son los de la primera vez.
+
 Si es lo primero que lees del proyecto, empieza por [Cómo funciona](../docs/como-funciona.md). Las palabras técnicas están en el [glosario](../docs/glosario.md).
 
 **En esta página:** [cómo funciona](#cómo-funciona) · [cómo leer los resultados](#cómo-leer-los-resultados) · [qué encontró](#qué-encontró) · [qué sigue](#qué-sigue) · [cómo sabemos que mide bien](#cómo-sabemos-que-mide-bien) · [cómo correrlo](#cómo-correrlo) · [límites](#lo-que-no-ve)
@@ -110,7 +112,7 @@ Antes elegíamos el siguiente mod por las piezas que pedía. Ahora se empieza po
 
 | Qué conectar | A quién le sirve |
 |---|---|
-| **Las criaturas que un mod cambia.** Que Horizon le preste a Java no solo las vacas, sino cualquier especie que un mod haya tocado | GolemsKillCreepers, SquidNoGlitch, Rabbit Pathfinding Fixed, Stormie's Spiders, Shifting Wares, Droppable Villager Trades |
+| ✅ **Las criaturas que un mod cambia** ([fase 15](../fase-15/README.md)). Que Horizon le preste a Java no solo las vacas, sino cualquier especie que un mod haya tocado | GolemsKillCreepers, SquidNoGlitch, Rabbit Pathfinding Fixed, Stormie's Spiders, Shifting Wares, Droppable Villager Trades |
 | **Los bloques de siempre.** Que un cultivo, un arbusto o un portal de Minecraft pase por Java si un mod lo cambió | Crops Love Rain, Thorny Bush Protection, NetherPortalFix |
 | **Los mapas** | Better Nether Map, MapDistanceFix, Interdimensional Map Markers |
 | **El jugador** | Crawl, Creative One-Punch, Tax Free Levels |

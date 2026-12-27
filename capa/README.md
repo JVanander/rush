@@ -21,6 +21,7 @@ Nada de esto es de Minecraft ni de ningún mod. Trabaja sobre el Minecraft que t
 |---|---|
 | Qué pasa al tocar un bloque de un mod | [`Bloques.java`](java-juego/horizon/juego/Bloques.java) |
 | Qué pasa con criaturas, caídas, efectos y dispensadores | [`Toques.java`](java-juego/horizon/juego/Toques.java) |
+| Cómo mueve Java a una criatura, y a cuáles | [`Turnos.java`](java-juego/horizon/juego/Turnos.java) |
 | Cómo se le presta una criatura a un mod | [`Huespedes.java`](java-juego/horizon/juego/Huespedes.java) |
 | Cómo se dispara un aviso de Fabric API, como "alguien hizo clic" | [`Eventos.java`](java-juego/horizon/juego/Eventos.java) |
 | Cómo corre solo lo que un mod metió en una función que Horizon ya no usa | [`Injertos.java`](java/horizon/capa/Injertos.java) |

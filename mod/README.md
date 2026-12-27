@@ -4,7 +4,7 @@ Aquí vive **rush como mod de Horizon**: la pieza que mete Java dentro del juego
 
 Lo que sabe hacer hoy:
 
-- que una vaca de Horizon se mueva con el código de Minecraft y los cambios de un mod ([fase 10](../fase-10/README.md))
+- que una criatura de Horizon se mueva con el código de Minecraft y los cambios de los mods: la vaca desde la [fase 10](../fase-10/README.md), y desde la [15](../fase-15/README.md) cualquiera que un mod haya cambiado
 - que un mod de Fabric agregue bloques, objetos, recetas, efectos y pantallas, y que dibuje y suene ([fase 11](../fase-11/README.md))
 - que muchos mods corran juntos, y se enteren cuando alguien usa, rompe o golpea algo ([fase 12](../fase-12/README.md))
 - que se manden mensajes, agreguen comandos y dibujen sobre las barras del juego ([fase 13](../fase-13/README.md))
@@ -25,6 +25,7 @@ bash jugar.sh
 | `bash build.sh fabric-api.jar mod.jar [otros]` | Lo arma con esos mods adentro. Todos van en un solo programa, así que para agregar o quitar uno hay que repetirlo. El orden solo importa si dos traen el mismo archivo: gana el último |
 | `bash jugar.sh` | Abre el juego con ventana. Tus mundos quedan en `local/partida`, y los ajustes de los mods en `local/partida/juego/config` |
 | `bash run.sh --jugador` | La prueba de la vaca, sin ventana. [Todas sus opciones](../fase-9/README.md#cómo-correrlo) |
+| `bash run.sh --criatura spider` | Lo mismo con otra especie, y con los mods que tenga puestos |
 
 ## Cómo está armado
 
@@ -65,7 +66,7 @@ flowchart LR
 | `rush/src/comandos.rs` | Los comandos de los mods: los registra, los completa y los manda a correr |
 | `rush/src/tablero.rs` | Lo que los mods dibujan sobre las barras, la mira y los avisos |
 | `rush/src/enlace.rs` | Traduce entre los tipos internos de Horizon y datos sencillos |
-| `rush/src/mixins/` | Las dos funciones de Horizon que cambiamos |
+| `rush/src/mixins/` | Las funciones de Horizon que cambiamos |
 | `java.sh` | Compila el lado de Java, que está en [`capa/`](../capa/) |
 | `unir.py` | Junta la ficha del mod nativo con las de los mods de Fabric |
 | `lanzador.sh` | Ejecuta el lanzador oficial de Horizon con sus datos aparte |

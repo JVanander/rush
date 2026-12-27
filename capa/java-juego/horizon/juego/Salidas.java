@@ -33,6 +33,8 @@ final class Salidas {
     static native byte[] leerEntidad(int x, int y, int z);
     static native void quitarEntidad(int x, int y, int z);
     static native void soltar(byte[] item, double x, double y, double z, double vx, double vy, double vz, int espera);
+    /** Falso si Horizon no conoce esa clase de criatura o de cosa. */
+    static native boolean nacer(String cual, double x, double y, double z, byte[] datos);
     static native void experiencia(double x, double y, double z, int cuanta);
     /** Cambia una casilla del jugador que está usando algo. Null la vacía. */
     static native void casilla(int cual, byte[] item);

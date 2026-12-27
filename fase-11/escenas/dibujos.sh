@@ -10,15 +10,18 @@ for _ in 1 2 3 4 5 6 7 8; do sleep 1; foto tabla-1; sleep 0.3; foto tabla-2; [ "
 ver "si no pasa nada, la foto es la misma" '^[0-2]$' "$(cambio tabla-1 tabla-2 "${centro[@]}")"
 hacer 'data merge block 0 200 2 {Inventory:{Items:[{Slot:0b,id:"minecraft:beef",count:1}]}}'; sleep 0.8; foto tabla-3
 ver "la carne se ve sobre la tabla" '^([5-9]|[1-9][0-9])$' "$(rojo tabla-3 "${centro[@]}")"
-# Son cinco migas pequeñas, al azar, y duran menos de un segundo: se mira de cerca, y se corta hasta verlas.
+# Son cinco migas pequeñas, al azar, y duran menos de un segundo: se mira de cerca, con varias fotos mientras se corta.
 hacer "give @s farmersdelight:iron_knife"; ctl tp 0.5 200 1.2 > /dev/null; ctl look-at 0.5 200.3 2.5 > /dev/null; sleep 0.6; ctl select farmersdelight:iron_knife > /dev/null
-foto migas-0; for n in 1 2 3 4 5 6; do
-  ctl interact 0 200 2 > /dev/null; foto migas-$n; migas=$(rojo migas-$n 0.42 0.2 0.58 0.42); [ "$migas" = 0 ] || break
+for n in 1 2 3 4 5 6; do
+  (sleep 0.3; ctl interact 0 200 2 > /dev/null) & for k in 1 2 3 4 5 6 7 8; do foto migas-$k; sleep 0.1; done; wait $!
+  # La carne de la tabla también es roja, pero está más abajo de lo que se mira.
+  migas=$(for k in 1 2 3 4 5 6 7 8; do rojo migas-$k 0.42 0.2 0.58 0.42; done | sort -n | tail -1); [ "$migas" = 0 ] || break
   hacer 'data merge block 0 200 2 {Inventory:{Items:[{Slot:0b,id:"minecraft:beef",count:1}]}}'; sleep 0.8
 done
 ver "al cortarla saltan migas de carne" '^[1-9]' "$migas"
 hacer "clear @s"; hacer "kill @e[type=item]"; ctl tp 0.5 200 0.5 > /dev/null; ctl look-at 0.5 200 2.5 > /dev/null
-hacer "setblock 0 200 2 farmersdelight:skillet[facing=north]"; sleep 0.8; foto sarten-1
+hacer "setblock 0 200 2 farmersdelight:skillet[facing=north]" # las migas de antes tardan hasta dos segundos en irse
+for _ in 1 2 3 4 5; do sleep 0.8; foto sarten-1; [ "$(rojo sarten-1 "${centro[@]}")" != 0 ] || break; done
 ver "la sartén vacía no tiene nada rojo" '^0$' "$(rojo sarten-1 "${centro[@]}")"
 hacer 'data merge block 0 200 2 {Inventory:{Items:[{Slot:0b,id:"minecraft:beef",count:1}]}}'; sleep 0.8; foto sarten-2
 ver "la carne se ve en la sartén" '^([4-9]|[1-9][0-9])$' "$(rojo sarten-2 "${centro[@]}")"

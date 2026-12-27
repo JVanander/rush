@@ -57,13 +57,13 @@ Solo se decide al terminar un grupo, nunca en medio.
 
 *Cómo leerla: tener las piezas es necesario, pero no alcanza. Antes de la [fase 13](../fase-13/README.md) eran 66.*
 
-**¿Y cuántos de esos 84 hacen lo suyo?** Desde la [fase 14](../fase-14/README.md) ya no hay que adivinarlo: una prueba automática los juega en Minecraft y en Horizon, y compara. De los 83 que cargan juntos, 9 corren completos, 19 corren una parte y 14 ninguno de sus cambios. Los demás solo agregan cosas o datos. [La lista, mod por mod](../fase-14/resultados.md).
+**¿Y cuántos de esos 84 hacen lo suyo?** Desde la [fase 14](../fase-14/README.md) ya no hay que adivinarlo: una prueba automática los juega en Minecraft y en Horizon, y compara. De los 83 que cargan juntos, 13 corren completos, 18 corren una parte y 12 ninguno de sus cambios. Los demás solo agregan cosas o datos. [La lista, mod por mod](../fase-14/resultados.md).
 
 | Grupo | Estado | Qué hay que construir | Mods de ejemplo |
 |---|---|---|---|
 | **1 y 2** | ✅ [Fase 12](../fase-12/README.md): 36 mods, 33 funcionando | Varios mods a la vez, paquetes de datos, avisos del jugador | Beautify, Stoneworks, Visual Workbench, Gardener's Dream |
 | **3** | ✅ [Fase 13](../fase-13/README.md): 4 mods probados, 10 más cargan | Mensajes entre cliente y servidor, comandos, teclas, dibujos en pantalla | AppleSkin, FallingTree, KleeSlabs |
-| **Repaso** | Sigue | Lo que la [prueba automática](../fase-14/README.md#lo-que-falta) encontró en los mods que ya cargan, empezando por lo que más se repite: las criaturas y los jugadores | Clumps, Crawl, Take a Seat, Better Nether Map |
+| **Repaso** | En marcha. Las criaturas ya están, en la [fase 15](../fase-15/README.md) | Lo que la [prueba automática](../fase-14/README.md#lo-que-falta) encontró en los mods que ya cargan. Siguen los bloques de siempre, los mapas y el jugador | Crops Love Rain, NetherPortalFix, Better Nether Map, Crawl |
 | **4** | | Archivos de datos propios, avisos de criaturas | Client Sort, Universal Bone Meal, Penchant |
 | **5** | | Datos guardados en el mundo, asientos y barcos, ropa | Serene Seasons, Trinkets, Old Cannons |
 | **6** | | Colores, líneas en el mundo y construcciones | Simple Voice Chat, Damage Numbers, Not Enough Trials |
@@ -81,6 +81,6 @@ Antes falta poder instalarla sin compilar nada. Hoy sigue siendo un script.
 ## Qué tan seguro es esto
 
 - **Medido:** qué piezas y qué Mixins trae cada archivo, y las versiones y descargas que había en Modrinth el 25 de diciembre de 2026.
-- **Probado a mano:** los grupos 1 y 2, y cuatro mods del 3.
+- **Probado a mano:** los grupos 1 y 2, cuatro mods del 3 y siete que cambian criaturas.
 - **Probado con el robot:** 83 mods a la vez. Dice qué código corre, no cómo se ve.
 - **Estimado por nosotros:** el orden y la dificultad de lo que sigue. Contar piezas leyendo archivos deja escapar cosas, y ya nos pasó: Armor Statues y Superflat World No Slimes parecían listos, pero lo que les falta está escondido en sus librerías.

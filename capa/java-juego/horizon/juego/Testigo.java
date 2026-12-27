@@ -40,7 +40,7 @@ final class Testigo {
     static final List<String> hechos = new ArrayList<>();
     private static final Set<String> luces = new HashSet<>();
     /** En Minecraft puro, la luz que había en Horizon. */
-    static Map<String, Integer> luz = Map.of();
+    static final Map<String, Integer> luz = new java.util.HashMap<>();
     private static BlockPos centro;
 
     static {
@@ -128,10 +128,26 @@ final class Testigo {
 
     // ---- Lo que los bloques le piden a Horizon ----
 
-    private static void hizo(String que) { if (guion != null || puro) hechos.add(que); }
+    private static boolean atento() { return guion != null || Turnos.anota; }
+    private static void hizo(String que) { if (atento() || puro) hechos.add(que); }
+
+    static void pone(BlockPos p, int estado) { hizo("pone " + p.getX() + ' ' + p.getY() + ' ' + p.getZ() + ' ' + estado); }
+
+    // El turno de una criatura no va en el guion de los bloques: lo escribe Rust en el suyo (ver Turnos).
+    static void empiezaTurno() { if (Turnos.anota) { hechos.clear(); luces.clear(); } }
+
+    /** Agrega lo que hizo, y lo que Java le preguntó a Horizon mientras tanto. */
+    static String terminaTurno(StringBuilder sb, boolean conLoQueSupo) {
+        if (!Turnos.anota) return sb.toString();
+        for (String h : hechos) sb.append("hizo ").append(h).append('\n');
+        if (conLoQueSupo) for (String l : luces) sb.append("supo ").append(l).append('\n');
+        return sb.toString();
+    }
+
+    static void ambiente(String s) { if (anota()) guion.println("ambiente " + s); }
 
     /** Un mensaje de un mod para el cliente, con sus bytes. */
-    static void mensaje(String cual, byte[] b) { if (guion != null || puro) hizo("mensaje " + cual + ' ' + Correo.hex(b)); }
+    static void mensaje(String cual, byte[] b) { if (atento() || puro) hizo("mensaje " + cual + ' ' + Correo.hex(b)); }
 
     static void contesto(String que) { hizo("contesta " + que); }
 
@@ -139,6 +155,10 @@ final class Testigo {
 
     static void soltar(byte[] item, double x, double y, double z, double vx, double vy, double vz, int espera) {
         hizo("suelta " + HexFormat.of().formatHex(item) + ' ' + numero(x) + ' ' + numero(y) + ' ' + numero(z) + ' ' + numero(vx) + ' ' + numero(vy) + ' ' + numero(vz) + ' ' + espera);
+    }
+
+    static void nace(String cual, double x, double y, double z, byte[] datos) {
+        hizo("nace " + cual + ' ' + numero(x) + ' ' + numero(y) + ' ' + numero(z) + ' ' + HexFormat.of().formatHex(datos));
     }
 
     static void experiencia(double x, double y, double z, int cuanta) { hizo("experiencia " + numero(x) + ' ' + numero(y) + ' ' + numero(z) + ' ' + cuanta); }
@@ -181,7 +201,7 @@ final class Testigo {
     static byte[] criatura(int id) {
         if (puro) return criaturas.get(id);
         byte[] d = Salidas.criatura(id);
-        if (guion != null && d != null) luces.add("criatura " + id + ' ' + HexFormat.of().formatHex(d));
+        if (atento() && d != null) luces.add("criatura " + id + ' ' + HexFormat.of().formatHex(d));
         return d;
     }
 
@@ -189,7 +209,7 @@ final class Testigo {
         String que = "cerca " + numero(c.minX) + ' ' + numero(c.minY) + ' ' + numero(c.minZ) + ' ' + numero(c.maxX) + ' ' + numero(c.maxY) + ' ' + numero(c.maxZ) + ' ' + soloCosas;
         if (puro) return cercanas.getOrDefault(que, new int[0]);
         int[] v = Salidas.cerca(c.minX, c.minY, c.minZ, c.maxX, c.maxY, c.maxZ, soloCosas);
-        if (guion != null) luces.add(que + java.util.Arrays.stream(v).mapToObj(i -> " " + i).collect(java.util.stream.Collectors.joining()));
+        if (atento()) luces.add(que + java.util.Arrays.stream(v).mapToObj(i -> " " + i).collect(java.util.stream.Collectors.joining()));
         return v;
     }
 
@@ -198,7 +218,7 @@ final class Testigo {
     static double[] donde(java.util.UUID quien) {
         if (puro) return jugadores.get(quien.toString());
         double[] d = Salidas.donde(quien.getMostSignificantBits(), quien.getLeastSignificantBits());
-        if (guion != null && d != null) luces.add("esta " + quien + java.util.Arrays.stream(d).mapToObj(x -> " " + x).collect(java.util.stream.Collectors.joining()));
+        if (atento() && d != null) luces.add("esta " + quien + java.util.Arrays.stream(d).mapToObj(x -> " " + x).collect(java.util.stream.Collectors.joining()));
         return d;
     }
 
@@ -214,7 +234,7 @@ final class Testigo {
     }
     /** A dónde volvió el jugador. Su cama puede quedar lejos de lo que se anota, así que el árbitro usa la misma respuesta. */
     static String casa;
-    static void casa(net.minecraft.world.phys.Vec3 p, float giro, float inclinacion) { if (guion != null) luces.add("casa " + p.x + ' ' + p.y + ' ' + p.z + ' ' + giro + ' ' + inclinacion); }
+    static void casa(net.minecraft.world.phys.Vec3 p, float giro, float inclinacion) { if (atento()) luces.add("casa " + p.x + ' ' + p.y + ' ' + p.z + ' ' + giro + ' ' + inclinacion); }
     static void empujar(int id, double x, double y, double z) { hizo("empuja " + id + ' ' + numero(x) + ' ' + numero(y) + ' ' + numero(z)); if (!puro) Bloques.todo(() -> Salidas.empujar(id, x, y, z)); }
     static void efectoEn(int id, net.minecraft.world.effect.MobEffectInstance e) {
         String cual = e.getEffect().getRegisteredName();
@@ -232,11 +252,26 @@ final class Testigo {
         if (!puro) Bloques.todo(() -> { if (!Salidas.lanzar(clase, item, x, y, z)) Bloques.avisar("Horizon no pudo lanzar " + clase); });
     }
 
+    /** En Minecraft puro: una respuesta que dio Horizon, como quedó en el guion. Falso si no es eso. */
+    static boolean supo(String l) {
+        String[] c = l.split(" ");
+        switch (c[0]) {
+            case "criatura" -> criaturas.put(Integer.parseInt(c[1]), HexFormat.of().parseHex(c[2]));
+            case "cerca" -> cercanas.put(String.join(" ", java.util.Arrays.asList(c).subList(0, 8)), java.util.Arrays.stream(c).skip(8).mapToInt(Integer::parseInt).toArray());
+            case "luz" -> luz.put(l.substring(0, l.lastIndexOf(' ')), Integer.parseInt(c[6]));
+            case "esta" -> jugadores.put(c[1], java.util.Arrays.stream(c).skip(2).mapToDouble(Double::parseDouble).toArray());
+            case "casa" -> casa = l;
+            default -> { return false; }
+        }
+        return true;
+    }
+    static void olvidarLoQueSupo() { criaturas.clear(); cercanas.clear(); luz.clear(); jugadores.clear(); }
+
     static int luz(int cual, BlockPos p, int menos) {
         String que = "luz " + cual + ' ' + p.getX() + ' ' + p.getY() + ' ' + p.getZ() + ' ' + menos;
         if (puro) return luz.getOrDefault(que, cual == 0 ? 0 : cual == 1 ? 15 : cual == 2 ? 15 - menos : cual == 3 ? 1 : 0);
         int v = Salidas.luz(cual, p.getX(), p.getY(), p.getZ(), menos);
-        if (guion != null) luces.add(que + ' ' + v);
+        if (atento()) luces.add(que + ' ' + v);
         return v;
     }
 }

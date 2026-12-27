@@ -54,6 +54,8 @@ final class GestorRust extends PersistentEntitySectionManager<Entity> {
         return true;
     }
 
+    void cambioDeNumero(UUID antes, UUID ahora) { conocidas.remove(antes); conocidas.add(ahora); }
+
     @Override public LevelEntityGetter<Entity> getEntityGetter() { return criaturas; }
     @Override public boolean isLoaded(UUID id) { return conocidas.contains(id); }
 }

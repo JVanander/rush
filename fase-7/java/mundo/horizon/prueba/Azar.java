@@ -12,7 +12,7 @@ public final class Azar {
     private static long estado;
 
     /** Desde aquí, los dados nuevos que pida este hilo son repetibles. */
-    public static void activar() { hilo = Thread.currentThread(); sembrar(1); }
+    public static void activar() { hilo = Thread.currentThread(); sembrar(1); horizon.juego.Bloques.dado = Azar::sembrar; }
     public static boolean activo() { return Thread.currentThread() == hilo; }
     public static void sembrar(long semilla) { estado = semilla * 0x9E3779B97F4A7C15L; }
 

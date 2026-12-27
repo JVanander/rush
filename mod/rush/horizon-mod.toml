@@ -1,7 +1,7 @@
 id = "rush"
 name = "rush"
 version = "0.1.0"
-description = "Mods de Java en Horizon: sus bloques, objetos, recetas y pantallas, y las vacas"
+description = "Mods de Java en Horizon: sus bloques, objetos, recetas y pantallas, y las criaturas que cambian"
 authors = []
 api = "0.2"
 side = "both"
@@ -13,7 +13,7 @@ game = "26.4.1"
 horizon = "0342a42bd8279d6d5ba4b06ef6f3271b797f5667"
 mixins = "4b21053b491513f3991272cca1898e39889de06c"
 
-# Horizon avisa antes del turno de cada vaca (lo pide src/lib.rs). Aquí ese aviso
+# Horizon avisa antes del turno de cada criatura que mueve Java (lo pide src/lib.rs). Aquí ese aviso
 # recibe además el juego entero, que es lo que hace falta para hacer el turno.
 [[native.mixin]]
 id = "turno"
@@ -44,6 +44,30 @@ bindings = [
   { name = "slot", ty = "usize", value = "slot" },
   { name = "pila", ty = "&mut horizon_client::items::ItemStack", value = "&mut *stack" },
   { name = "hecho", ty = "&mut bool", value = "&mut *handled" },
+]
+
+# Un aldeano renueva su mercancía: lo decide su código de Minecraft, si un mod lo cambió. Horizon la renueva por dos caminos:
+# uno si nunca le han comprado, y otro si ya tenía mercancía.
+[[native.mixin]]
+id = "mercancia"
+target = "horizon_client::game::trading::Game::merchant_restock_offers"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/mercancia.rs"
+bindings = [
+  { name = "juego", ty = "&mut Game<'_>", value = "&mut *self" },
+  { name = "aldeano", ty = "u32", value = "mob" },
+]
+
+[[native.mixin]]
+id = "repuso"
+target = "horizon_client::game::trading::Game::merchant_restocked"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/repuso.rs"
+bindings = [
+  { name = "juego", ty = "&mut Game<'_>", value = "&mut *self" },
+  { name = "aldeano", ty = "u32", value = "id" },
 ]
 
 # Nuestro código que necesita ver los tipos internos del juego.

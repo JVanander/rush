@@ -120,6 +120,7 @@ Otras opciones:
 |---|---|
 | (ninguna) | La vaca sola |
 | `--zombi` | Con el zombi, sin el mod de Java |
+| `--criatura spider` | Otra especie, con los mods puestos o sin ninguno. Desde la [fase 15](../fase-15/README.md) |
 | `--medir` | Cuánto tarda el tick con 50 vacas en Java |
 | `--rust` | Lo mismo, con el aviso pero sin Java |
 | `--sin` | Lo mismo, con nuestro mod dormido |

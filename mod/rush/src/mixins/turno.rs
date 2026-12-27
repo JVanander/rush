@@ -5,7 +5,10 @@ fn antes_del_turno(
     tipo: &str,
     cancelado: &mut bool,
 ) -> ::core::ops::ControlFlow<()> {
-    if tipo != "minecraft:cow" || !rush::encendido() {
+    if rush::tiene_momento(tipo, "repone") {
+        rush_enlace::mirar_mercancia(juego, id);
+    }
+    if !rush::encendido() || !rush::la_mueve_java(tipo) {
         return ::core::ops::ControlFlow::Continue(());
     }
     // Primero los demás mods nativos: ellos también pueden cancelar el turno.

@@ -40,7 +40,10 @@ public final class Injertos {
             LISTA = "net.minecraft.server.players.PlayerList", RED_CLIENTE = "net.minecraft.client.multiplayer.ClientPacketListener", MUNDO_CLIENTE = "net.minecraft.client.multiplayer.ClientLevel",
             CABLE = "net.minecraft.network.Connection", JUGADOR_SERVIDOR = "net.minecraft.server.level.ServerPlayer", JUGADOR = "net.minecraft.world.entity.player.Player",
             MUNDO = "net.minecraft.server.level.ServerLevel", BLOQUE = "net.minecraft.world.level.block.state.BlockBehaviour",
-            ORBE = "net.minecraft.world.entity.ExperienceOrb", HUD = "net.minecraft.client.gui.Hud", PILA = "net.minecraft.world.item.ItemStack";
+            ORBE = "net.minecraft.world.entity.ExperienceOrb", HUD = "net.minecraft.client.gui.Hud", PILA = "net.minecraft.world.item.ItemStack", VIVA = "net.minecraft.world.entity.LivingEntity";
+
+    /** Las criaturas interesan todas: cualquiera pudo cambiar. */
+    static boolean interesa(String clase) { return CLASES.contains(clase) || clase.startsWith("net.minecraft.world.entity."); }
 
     /** Las clases que interesan. CargadorCascaron guarda cómo quedaron después de Mixin. */
     static final Set<String> CLASES = Set.of(CLIENTE, SERVIDOR, LISTA, RED_CLIENTE, MUNDO_CLIENTE, CABLE, JUGADOR_SERVIDOR, JUGADOR, MUNDO, BLOQUE, ORBE, HUD, PILA);
@@ -59,6 +62,39 @@ public final class Injertos {
     /** ¿Algún mod metió algo ahí? Lo de Fabric API no cuenta: está siempre, y solo sirve para avisarles a otros. */
     public static boolean hay(String clase, String metodo) { return lista(clase, metodo).stream().anyMatch(i -> !i.nombre().startsWith("fabric-")); }
 
+    /** Los métodos de esa clase que cambió algún mod, y cuál fue: "aiStep" -> "squidnoglitch". Mixin deja marcado lo que mete. */
+    public static Map<String, String> cambiados(String clase) {
+        Map<String, String> r = new java.util.TreeMap<>();
+        byte[] bytes = Puente.cargador.parchadas.get(clase);
+        if (bytes == null) return r;
+        ClassNode n = new ClassNode();
+        new ClassReader(bytes).accept(n, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        Set<String> deMinecraft = deMinecraft(clase);
+        for (var m : n.methods) {
+            if (!deMinecraft.contains(m.name)) continue; // lo que un mod agrega y Minecraft no conoce, solo lo usa el mod
+            for (var i : m.instructions) if (i instanceof MethodInsnNode l && l.owner.equals(n.name) && l.name.matches(METIDO)) r.put(m.name, l.name.split("\\$")[2]);
+            // Un método entero, nuevo o que reemplaza al de Minecraft.
+            for (var a : m.visibleAnnotations == null ? List.<org.objectweb.asm.tree.AnnotationNode>of() : m.visibleAnnotations)
+                if (a.desc.endsWith("/MixinMerged;") && !a.values.get(1).toString().matches("(net\\.fabricmc|horizon)\\..*|.*(Accessor|Invoker)\\w*")) r.putIfAbsent(m.name, a.values.get(1).toString());
+        }
+        return r;
+    }
+    /** Los métodos que esa clase tenía antes de los mods, con los de las clases de arriba. */
+    private static Set<String> deMinecraft(String clase) {
+        Set<String> r = new HashSet<>();
+        for (String c = clase.replace('.', '/'); c != null && !c.startsWith("java/"); ) {
+            try (var in = Puente.cargador.getResourceAsStream(c + ".class")) {
+                ClassNode n = new ClassNode();
+                new ClassReader(in).accept(n, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG);
+                for (var m : n.methods) r.add(m.name);
+                c = n.superName;
+            } catch (java.io.IOException | RuntimeException x) { break; }
+        }
+        return r;
+    }
+    /** Mixin llama así a lo que mete: qué hace, unas letras, el mod y el nombre. */
+    private static final String METIDO = "[a-zA-Z]+\\$\\w+?\\$(?!fabric-|capa\\$).+";
+
     /** ¿Algún mod cambió ese método, de cualquier forma? Para los que sí corren aquí, pero solo si hace falta preguntarles. */
     public static boolean cambiado(String clase, String metodo) {
         try {
@@ -69,8 +105,7 @@ public final class Injertos {
             ClassNode n = new ClassNode();
             new ClassReader(bytes).accept(n, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
             for (var m : n.methods) if (m.name.equals(metodo)) for (var i : m.instructions)
-                // Mixin llama así a lo que mete: qué hace, unas letras, el mod y el nombre.
-                if (i instanceof MethodInsnNode l && l.owner.equals(n.name) && l.name.matches("[a-zA-Z]+\\$\\w+?\\$(?!fabric-|capa\\$).+")) return true;
+                if (i instanceof MethodInsnNode l && l.owner.equals(n.name) && l.name.matches(METIDO)) return true;
         } catch (ClassNotFoundException x) { System.err.println("[rush] no se pudo ver si un mod cambió " + clase + '.' + metodo + ": " + x); }
         return false;
     }

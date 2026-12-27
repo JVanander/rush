@@ -22,6 +22,8 @@ import net.minecraft.world.level.chunk.PalettedContainerFactory;
 import net.minecraft.world.level.chunk.UpgradeData;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.world.level.storage.LevelStorageSource;
 import net.minecraft.world.ticks.LevelChunkTicks;
 
@@ -68,6 +70,10 @@ public final class ChunksPropios extends ServerChunkCache {
         hilo.setContextClassLoader(ChunksPropios.class.getClassLoader());
     }
 
+    /** Rust se abrió en otra parte del mundo, o en otro mundo: lo que se recordaba del terreno ya no vale. */
+    void olvidar(int x, int z) { todos.remove(ChunkPos.pack(x, z)); ultimo = null; }
+    void olvidarTodo() { todos.clear(); ultimo = null; }
+
     boolean esMiHilo() { return Thread.currentThread() == hilo; }
 
     private LevelChunk chunk(int x, int z) {
@@ -102,6 +108,8 @@ public final class ChunksPropios extends ServerChunkCache {
     // Avisos para los jugadores conectados: los dará el servidor de Rust, no este.
     @Override public void blockChanged(BlockPos p) { }
     @Override public void onLightUpdate(LightLayer capa, SectionPos p) { }
+    @Override public void sendToTrackingPlayers(Entity e, Packet<? super ClientGamePacketListener> p) { Turnos.paquete(e, p); }
+    @Override public void sendToTrackingPlayersAndSelf(Entity e, Packet<? super ClientGamePacketListener> p) { Turnos.paquete(e, p); }
     @Override public void addEntity(Entity e) { }
     @Override public void removeEntity(Entity e) { }
     @Override public boolean hasEntityWithId(int id) { return false; }

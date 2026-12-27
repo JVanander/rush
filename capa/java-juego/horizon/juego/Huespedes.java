@@ -66,7 +66,7 @@ public final class Huespedes {
         return e;
     }
 
-    private static CompoundTag guardar(Entity e) {
+    static CompoundTag guardar(Entity e) {
         TagValueOutput o = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, Bloques.nivel.registryAccess());
         e.saveWithoutId(o);
         CompoundTag c = o.buildResult();
@@ -84,6 +84,7 @@ public final class Huespedes {
     /** El número que tiene en Horizon: 0 si no es de allá, y -1 si es el jugador que está usando algo. */
     static int numero(Entity e) {
         if (e == null) return 0;
+        if (Turnos.dentro() && Bloques.nivel.getEntity(e.getId()) == e) return e.getId(); // en el turno de una criatura, las de alrededor son las parejas de siempre
         if (e instanceof JugadorRust) return -1;
         Visita v = aqui.get(e.getId());
         return v != null && v.e == e ? e.getId() : 0;
@@ -110,6 +111,7 @@ public final class Huespedes {
 
     /** Llega desde GolpeMixin y desde JugadorRust. Falso si esa criatura no es una copia: entonces sigue lo de Minecraft. */
     public static boolean golpe(LivingEntity e, DamageSource d, float cuanto) {
+        if (e == Turnos.sujeto()) return false; // lo que le pasa en su propio turno lo resuelve Minecraft
         if (!(e instanceof JugadorRust) && numero(e) == 0 && !CUALQUIERAS.containsValue(e)) return false;
         if (d.typeHolder().unwrapKey().isPresent()) golpes.add(new Golpe(e, d.typeHolder().getRegisteredName(), cuanto, d.getDirectEntity(), d.getEntity()));
         return true;
@@ -129,8 +131,9 @@ public final class Huespedes {
     static void despedir() {
         if (aqui.isEmpty() && golpes.isEmpty()) return;
         aqui.forEach(Huespedes::contar);
-        for (Golpe g : golpes) if (numero(g.a) != 0) Testigo.herir(numero(g.a), g.tipo, g.cuanto, numero(g.directo), numero(g.quien));
+        var van = List.copyOf(golpes); // si uno la mata, un mod puede pegarle a otra
         golpes.clear();
+        for (Golpe g : van) if (numero(g.a) != 0) Testigo.herir(numero(g.a), g.tipo, g.cuanto, numero(g.directo), numero(g.quien));
         aqui.clear();
     }
 

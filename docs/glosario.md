@@ -78,6 +78,7 @@ Las palabras técnicas que aparecen en este repositorio, explicadas para alguien
 | **Lugar** | El espacio del mostrador que ocupa una criatura desde que nace hasta que Java la olvida |
 | **Anfitrión** | El programa que arranca Horizon con nuestro puente dentro |
 | **Turno** | La actualización de una criatura dentro de un tick. Rust decide quién tiene turno en Java |
+| **Momento** | Algo que le pasa a una criatura fuera de su turno, como morir. Lo decide Horizon, y Java agrega solo lo que puso un mod |
 | **Anotar** | Guardar un cambio que pidió Java para aplicarlo al terminar el tick. Mientras tanto, Rust ya contesta como si estuviera hecho |
 | **Mod nativo** | Un mod de Horizon escrito en Rust. Puede meterse en funciones del juego, y se compila para una versión exacta |
 | **Enlace** | La parte de nuestro mod nativo que conoce los tipos internos de Horizon y los traduce a datos sencillos |

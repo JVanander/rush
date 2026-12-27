@@ -1,6 +1,7 @@
 package horizon.prueba;
 
 import horizon.juego.NivelServidor;
+import horizon.juego.Turnos;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.Entity;
@@ -16,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.StringTokenizer;
 
@@ -86,14 +88,20 @@ public final class ServidorPuro {
                     case "golpe" -> Escena.golpe(nivel, entero(t), t.nextToken(), entero(t), entero(t) == 1, decimal(t), decimal(t), decimal(t), entero(t), decimal(t), entero(t));
                     // Cuántas líneas siguen: los sonidos del turno, y si algo la hirió.
                     case "despues" -> {
-                        String debe = Escena.despues(nivel, nivel.getEntity(entero(t)));
+                        int id = entero(t), lineas = entero(t);
+                        String debe = t.hasMoreTokens() ? Turnos.despues(id, entero(t) == 1) : Escena.despues(nivel, nivel.getEntity(id));
                         StringBuilder hay = new StringBuilder();
-                        for (int i = entero(t); i > 0; i--) hay.append(r.readLine()).append('\n');
+                        for (int i = lineas; i > 0; i--) hay.append(r.readLine()).append('\n');
                         if (!debe.contentEquals(hay)) throw new IllegalStateException("tick " + tick + "\n  Minecraft: " + debe + "\n  con Rust:  " + hay);
                         comparados += debe.lines().count();
                     }
+                    // Y esto, desde la fase 15, donde el turno puede ser de cualquier especie.
+                    case "completo" -> Turnos.encenderPuro();
+                    case "ambiente" -> nivel.ambiente(t.nextToken("").strip());
+                    case "carga" -> Turnos.cargar(entero(t), HexFormat.of().parseHex(t.nextToken()));
+                    case "supo" -> Turnos.supo(t.nextToken("").strip());
                     case "hora" -> tick = entero(t) - 1;
-                    case "quita" -> nivel.getEntity(entero(t)).discard();
+                    case "quita" -> Turnos.quitar(nivel, entero(t));
                     case "muda" -> nivel.getEntity(entero(t)).setPos(decimal(t), decimal(t), decimal(t));
                     case "empuja" -> nivel.getEntity(entero(t)).setDeltaMovement(decimal(t), decimal(t), decimal(t));
                     case "vida" -> ((LivingEntity) nivel.getEntity(entero(t))).setHealth((float) decimal(t));

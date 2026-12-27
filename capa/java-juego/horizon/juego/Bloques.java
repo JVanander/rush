@@ -162,12 +162,16 @@ public final class Bloques {
     /** El bloque con ese número, que es el de Minecraft. */
     private static BlockState estado(int n) { return Block.stateById(n); }
 
+    /** Pone la semilla de los dados que un mod saque por su cuenta. Lo llena quien quiera poder repetir la partida. */
+    public static java.util.function.LongConsumer dado = semilla -> { };
     private static boolean anotando;
     private static JugadorRust quien; // el jugador de esta entrada, si lo hay
 
     /** Para el árbitro: qué se va a hacer, con los mismos números que mandó Horizon. */
     static void anotar(JugadorRust j, long azar, String que, int x, int y, int z, Object... resto) {
         if (j != null && (Testigo.puro || Testigo.anota())) j.getRandom().setSeed(hora); // el azar del jugador es suyo, y hay que poder repetirlo
+        // Un mod puede sacar su propio dado, que en Minecraft arranca con lo que diga el reloj. Para poder repetirlo, aquí arranca igual en los dos lados.
+        if (Testigo.puro || dentro == 1 && Testigo.anota()) dado.accept(azar * 31 + hora);
         if (j != null || Testigo.puro) actua = j;
         if (dentro != 1 || !Testigo.anota()) return;
         StringBuilder sb = new StringBuilder(que);
@@ -568,8 +572,15 @@ public final class Bloques {
             return true;
         }
         if (e instanceof ExperienceOrb o) { int n = o.getValue(); Testigo.experiencia(x, y, z, n); if (!Testigo.puro) todo(() -> Salidas.experiencia(x, y, z, n)); return true; }
-        avisar("un bloque quiso crear " + BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()) + ", y eso todavía no se puede");
-        return false;
+        // Lo demás (una flecha, una cría) nace en Horizon con los datos que ya trae.
+        String cual = BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString();
+        if (e instanceof net.minecraft.world.entity.player.Player || !e.getType().canSerialize()) { avisar("un mod quiso crear " + cual + ", y eso todavía no se puede"); return false; }
+        var c = Huespedes.guardar(e);
+        byte[] datos = Entidades.escribir(c);
+        c.remove("UUID"); // es otro cada vez
+        Testigo.nace(cual, x, y, z, Entidades.escribir(c));
+        if (!Testigo.puro) todo(() -> { if (!Salidas.nacer(cual, x, y, z, datos)) avisar("Horizon no pudo crear " + cual); });
+        return true;
     }
 
     /** Lo dice una sola vez. */

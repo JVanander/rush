@@ -81,7 +81,7 @@ fn camino(n: &str) -> Option<PathType> {
     })
 }
 
-fn escuchan(bit: u32) -> bool { JAVA.wait(); ESCUCHAN.get().is_some_and(|e| e & bit != 0) }
+fn escuchan(bit: u32) -> bool { java(); ESCUCHAN.get().is_some_and(|e| e & bit != 0) }
 
 impl Java {
     fn texto(&self, m: M, a: &[jvalue]) -> Result<String> {
@@ -189,11 +189,49 @@ pub fn entra(quien: u128) { ENTRAN.lock().unwrap().push(quien); }
 /// `Hooks::level_tick_pre`.
 pub fn empieza_el_tic(h: &mut dyn ServerHost) {
     if JAVA.get().is_some_and(Option::is_some) {
+        decir_ambiente(h);
         if !ENTRAN.lock().unwrap().is_empty() { recibir(h); }
         mensajes(h);
         if escuchan(TIC_JUGADOR) { tic_de_los_jugadores(h); }
     }
     momento(h, 1);
+}
+
+/// Lo que miran los bloques y las criaturas de Java para saber cómo está el mundo: ver NivelServidor.ambiente.
+#[derive(Default)]
+struct Ambiente { nivel: Option<LevelRef>, reglas: Vec<(String, GameRuleValue)>, dicho: String }
+thread_local! { static AMBIENTE: RefCell<Ambiente> = RefCell::default(); }
+
+/// Lo último que se le dijo a Java, para el guion. La primera vez van todas las reglas, porque el árbitro no oyó lo de antes.
+pub fn ambiente(todo: bool) -> String {
+    AMBIENTE.with_borrow(|a| {
+        if !todo { return a.dicho.clone(); }
+        let base = a.dicho.split(' ').take(4).collect::<Vec<_>>().join(" ");
+        a.reglas.iter().fold(base, |s, (k, v)| s + &regla(k, v))
+    })
+}
+fn regla(k: &str, v: &GameRuleValue) -> String { match v { GameRuleValue::Bool(v) => format!(" {k}={v}"), GameRuleValue::Int(v) => format!(" {k}={v}"), _ => String::new() } }
+
+fn decir_ambiente(h: &mut dyn ServerHost) {
+    let Some(n) = h.level("minecraft:overworld") else { return };
+    let (Some(dificultad), Some((lluvia, trueno)), Some(dia)) = (n.difficulty(&*h), n.weather(&*h), n.day_time(&*h)) else { return };
+    let mut dicho = format!("{dificultad} {lluvia} {trueno} {dia}");
+    let nuevo = AMBIENTE.with(|a| {
+        let mut a = a.borrow_mut();
+        let otro = a.nivel != Some(n);
+        // Las reglas cambian muy poco: se miran una vez por segundo.
+        if otro || n.game_time(&*h).unwrap_or(0) % 20 == 0 {
+            for (k, v) in n.game_rules(&*h).unwrap_or_default() {
+                if !otro && a.reglas.iter().any(|r| r.0 == k && r.1 == v) { continue; }
+                dicho += &regla(&k, &v);
+                a.reglas.retain(|r| r.0 != k);
+                a.reglas.push((k, v));
+            }
+        }
+        a.nivel = Some(n);
+        std::mem::replace(&mut a.dicho, dicho.clone()) != dicho
+    });
+    if nuevo { entrar(mano_todo(h, n), true, |j, _| j.nada(M::Ambiente, &[obj(&cadena(j, &dicho)?)])); }
 }
 
 fn recibir(h: &mut dyn ServerHost) {
@@ -691,7 +729,7 @@ pub(super) fn fin_del_tick(h: &mut dyn ServerHost, nivel: LevelRef) {
 }
 
 fn rareza<T>(s: BlockState, f: impl FnOnce(&Rarezas, i32) -> Option<T>) -> Option<T> {
-    JAVA.wait();
+    java();
     f(RAREZAS.get()?, TABLA.get()?.a_minecraft.get(&s.block())?.get(s.ordinal() as usize).copied()?)
 }
 pub fn fuego(e: &FireOddsEvent) -> Option<(i32, i32)> { rareza(e.state, |r, n| r.fuego.get(&n).copied()) }
@@ -701,7 +739,7 @@ pub fn humo(e: &SmokeSourceEvent) -> Option<bool> { rareza(e.state, |r, n| r.hum
 /// ¿Se une esa cerca al bloque? No depende del lugar, así que se pregunta una vez por cada combinación.
 pub fn se_une(e: &CanBeConnectedToEvent) -> Option<bool> {
     static SABIDAS: Mutex<Option<HashMap<(i32, i32, i32, bool), i32>>> = Mutex::new(None);
-    let j = JAVA.wait().as_ref()?;
+    let j = java()?;
     TABLA.get()?;
     let k = (numero(e.connector), numero(e.state), lado(e.direction), e.face_solid);
     let n = *SABIDAS.lock().unwrap().get_or_insert_default().entry(k)
@@ -743,6 +781,28 @@ pub fn botin(h: &mut dyn ServerHost, e: &mut LootDropsEvent<'_>) {
     *e.drops = v;
 }
 
+// ---- Lo que les pasa a las criaturas ----
+
+/// Una criatura murió y Horizon ya soltó su botín. Falta lo que los mods le agregaron a su muerte.
+pub fn muere(h: &mut dyn ServerHost, e: &LivingDeathPostEvent<'_>) {
+    let Some(nivel) = h.level(SUPERFICIE) else { return };
+    let Some(c) = h.entity(e.entity) else { return };
+    if c.level(&*h) != Some(nivel) || !c.kind(&*h).is_some_and(|k| crate::tiene_momento(&k.id(&*h).to_string(), "muere")) { return; }
+    let quien = jugador_con(h, nivel, e.attacker);
+    let m = mano_todo(h, nivel);
+    mover(m, |j, hora, azar| {
+        let conocido = match quien { Some(q) => presentar(j, h_de(m), q)?, None => false };
+        let conque = cadena(j, e.damage_type)?;
+        j.largo(M::Muere, &[i(e.entity as i32), obj(&conque), i(if conocido { -1 } else { e.attacker as i32 }), l(hora), l(azar)])
+    });
+}
+
+/// Un aldeano decide si renueva su mercancía. `false` es que Java no está.
+pub fn repone(h: &mut dyn ServerHost, quien: u32, dia_visto: i64) -> bool {
+    let Some(nivel) = h.level(SUPERFICIE) else { return false };
+    mover(mano_todo(h, nivel), |j, hora, azar| j.largo(M::Repone, &[i(quien as i32), l(dia_visto), l(hora), l(azar)])).is_some()
+}
+
 // ---- Los proyectiles ----
 
 pub fn escuchar_proyectiles(e: &mut HearsProjectileImpactsEvent) { e.hears |= PROYECTILES.get().is_some_and(|p| !p.is_empty()); }
@@ -782,7 +842,7 @@ fn recordar_efectos(h: &dyn ServerHost, nivel: LevelRef) {
 }
 
 pub fn efecto_toca(h: &dyn Host, e: &mut ShouldApplyEffectTickThisTickEvent) {
-    let Some(j) = JAVA.wait() else { return };
+    let Some(j) = java() else { return };
     let r = cadena(j, &e.effect.id(h)).and_then(|id| {
         let r = j.sino(M::EfectoToca, &[obj(&id), i(e.tick_count), i(e.amplifier)]);
         jvm::entrar(j.vm)?.delete_local_ref(id)?;

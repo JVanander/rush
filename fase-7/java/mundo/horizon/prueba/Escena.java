@@ -5,6 +5,7 @@ import horizon.juego.JugadorRust;
 import horizon.juego.ListaJugadores;
 import horizon.juego.NivelServidor;
 import horizon.juego.ServidorVacio;
+import horizon.juego.Turnos;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -85,6 +86,6 @@ public final class Escena {
 
     static void turno(NivelServidor n, Entity e, long tick) {
         sembrar(n, tick, e.getId());
-        n.turno(e);
+        Turnos.turno(n, e, tick);
     }
 }

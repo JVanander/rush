@@ -1,4 +1,4 @@
-//! rush como mod nativo de Horizon: las vacas ejecutan el código de Minecraft, y los bloques de los mods, el de su mod.
+//! rush como mod nativo de Horizon: las criaturas que cambia un mod ejecutan el código de Minecraft, y los bloques de los mods, el de su mod.
 
 mod bloques; // de la fase 11: lo que hacen los bloques y objetos de los mods
 mod capa;
@@ -11,7 +11,8 @@ mod pantalla; // de la fase 11: las pantallas de los mods
 mod vista; // de la fase 11: lo que los bloques de los mods dibujan y hacen sonar
 mod zonas;
 
-pub use capa::{Golpe, Hecho, Herida, Jugador, Mundo, Otra, Sonido, Trozo, Turno, cronometro, encendido, solo_medir, turno};
+pub use bloques::toques::repone;
+pub use capa::{Golpe, Hecho, Herida, Jugador, Mundo, Otra, Trozo, Turno, cronometro, encendido, la_mueve_java, solo_medir, tiene_momento, turno};
 pub use criaturas::{Prestada, V3};
 pub use pantalla::guardar;
 
@@ -24,8 +25,9 @@ struct Mod;
 impl mod_api::Hooks for Mod {
     /// Horizon llama a esto mientras carga, mucho antes de abrir un mundo.
     fn register(&self, r: &mut dyn mod_api::Registrar, _: &mod_api::RegistrationContext) {
-        // Un aviso justo antes de cada vaca, en el orden de Minecraft. Juntos salen más baratos, pero van antes que las demás criaturas.
-        if std::env::var_os("RUSH_JUNTAS").is_none() { r.entity_tick_each("minecraft:cow"); }
+        // Un aviso justo antes de cada una, en el orden de Minecraft. Juntos salen más baratos, pero van antes que las demás criaturas.
+        if std::env::var_os("RUSH_JUNTAS").is_none() { for e in capa::especies() { r.entity_tick_each(e); } }
+        r.entity_tick_each("minecraft:villager"); // para ver su mercancía antes de que la renueve: ver mixins/repuso.rs
         datos::registrar(r, |r, formato| r.register_crafting_recipe_serializer_v2(formato, toques::RecetaDeJava(formato.to_string())));
         // Los bloques, objetos y pantallas de los mods. Va antes de arrancar Java.
         if capa::encendido() && !capa::solo_medir() && std::env::var_os("RUSH_MODS").is_some() {
@@ -110,6 +112,7 @@ impl mod_api::Hooks for Mod {
     fn dispenser_acts(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::DispenserActsEvent<'_>) -> Option<mod_api::Dispensed> { toques::dispensador(h, e) }
     fn loot_drops(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::LootDropsEvent<'_>) { toques::botin(h, e); }
     fn hears_projectile_impacts(&self, _: &dyn mod_api::Host, e: &mut mod_api::HearsProjectileImpactsEvent) { toques::escuchar_proyectiles(e); }
+    fn living_death_post(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::LivingDeathPostEvent<'_>) { toques::muere(h, e); }
     fn projectile_impact(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::ProjectileImpactEvent<'_>) -> mod_api::Flow { toques::impacto(h, e); mod_api::Flow::Continue }
     fn should_apply_effect_tick_this_tick(&self, h: &dyn mod_api::Host, e: &mut mod_api::ShouldApplyEffectTickThisTickEvent) { toques::efecto_toca(h, e); }
     fn apply_effect_tick(&self, h: &dyn mod_api::Host, e: &mut mod_api::ApplyEffectTickEvent<'_>) { toques::efecto_tic(h, e); }

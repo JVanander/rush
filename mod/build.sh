@@ -77,9 +77,10 @@ if [ -d build/paquete ]; then
   # Horizon solo compila archivos .rs: las listas van dentro de uno.
   { echo -n 'r##"'; python3 -I ../fase-11/convertir/lista.py build/fabric/contenido.json build/fabric/lanzables.json; cat build/fabric/comandos.txt; echo '"##'; } > build/rush/src/contenido.rs
   { echo -n 'r##"'; cat build/fabric/menus.json; echo '"##'; } > build/rush/src/menus.rs
+  { echo -n 'r##"'; grep -E '^(criatura|momento)[|]' build/fabric/comandos.txt || true; echo '"##'; } > build/rush/src/especies.rs # a cuáles las mueve Java, y cuándo se le pregunta por las demás
   python3 -I unir.py build/paquete/horizon-mod.toml build/rush/horizon-mod.toml
 else
-  echo '"{}"' > build/rush/src/nativo.rs; echo '""' > build/rush/src/contenido.rs; echo '"[]"' > build/rush/src/menus.rs
+  echo '"{}"' > build/rush/src/nativo.rs; echo '""' > build/rush/src/contenido.rs; echo '"[]"' > build/rush/src/menus.rs; echo '""' > build/rush/src/especies.rs
 fi
 [ -f rush/Cargo.lock ] || { bash lanzador.sh native-lock "$PWD/build/rush"; cp build/rush/Cargo.lock rush/; }
 

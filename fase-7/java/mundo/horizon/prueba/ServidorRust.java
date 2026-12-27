@@ -6,6 +6,7 @@ import horizon.juego.ChunksPropios;
 import horizon.juego.CriaturasRust;
 import horizon.juego.NivelServidor;
 import horizon.juego.SeccionRust;
+import horizon.juego.Turnos;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.Entity;
@@ -58,6 +59,14 @@ public final class ServidorRust {
     /** Se llama justo después del turno de esa criatura. */
     public static String despues(int id) { return Escena.despues(nivel, nivel.getEntity(id)); }
 
+    // Lo que sigue solo lo usa el mod nativo, desde la fase 15: ver Turnos.
+    public static void encender(boolean anotar) { Turnos.encender(anotar); }
+    public static void cargar(int id, byte[] datos) { Turnos.cargar(id, datos); }
+    public static String despues(int id, boolean datos) { return Turnos.despues(id, datos); }
+    public static void olvidarChunk(int x, int z) { nivel.olvidarChunk(x, z); }
+    /** Se abrió otro mundo: Rust ya quitó a todas las criaturas del anterior. */
+    public static void olvidarTodo() { Turnos.olvidarTodo(); nivel.olvidarTerreno(); }
+
     /** Hay un jugador cerca, aunque Java no lo vea (fase 8). */
     public static void acompañar(int id) { Escena.acompañar(nivel, id); }
 
@@ -82,7 +91,7 @@ public final class ServidorRust {
     }
 
     /** Rust la quita del mundo. */
-    public static void quitar(int id) { nivel.getEntity(id).discard(); }
+    public static void quitar(int id) { Turnos.quitar(nivel, id); }
 
     /** Lo que Java recuerda del terreno, con el formato del guion. */
     public static String alturas(int lado) {

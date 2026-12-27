@@ -1,6 +1,6 @@
 # Beautify: bloques de adorno que cambian al tocarlos.
 estado() { ctl block "$@"; }
-usar() { ctl select "$1" > /dev/null; ctl interact "${@:2}" > /dev/null; sleep 0.5; } # usar OBJETO X Y Z [--sneak]   (9 es la mano vacía)
+usar() { sleep 0.3; ctl select "$1" > /dev/null; ctl interact "${@:2}" > /dev/null; sleep 0.5; } # usar OBJETO X Y Z [--sneak]   (9 es la mano vacía). Primero se espera a que el bloque recién puesto se vea.
 
 hacer "fill -2 200 4 2 202 4 stone"; hacer "setblock 0 202 3 beautify:oak_blinds[facing=north]"; hacer "setblock 0 201 3 beautify:oak_blinds[facing=north,hidden=true]"
 antes=$(estado 0 202 3 | grep -oE 'open=(true|false)'); usar 9 0 202 3

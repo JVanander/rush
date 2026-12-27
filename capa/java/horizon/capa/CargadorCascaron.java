@@ -97,7 +97,7 @@ public final class CargadorCascaron extends ClassLoader {
         if (mixin != null) {
             bytes = mixin.transformClassBytes(name, name, bytes);
             if (bytes != original) anotarGanchos(name, original, bytes);
-            if (Injertos.CLASES.contains(name)) parchadas.put(name, bytes);
+            if (Injertos.interesa(name)) parchadas.put(name, bytes);
         }
         bytes = cascaron.transformar(bytes);
         if (exportar != null && bytes != original) {

@@ -63,7 +63,8 @@ partida() ( # partida NOMBRE escena...: varias escenas seguidas en un mismo Hori
   printf "tutorialStep:none\nguiScale:3\nrenderDistance:4\nsimulationDistance:5\n" > "$T/juego/options.txt" # todo pasa en una plataforma: cargar menos mundo ahorra memoria
   export HORIZON_HOME=$T/casa HORIZON_LAUNCHER_HOME=$T/casa XDG_DATA_HOME=$T/datos XDG_CONFIG_HOME=$T/config HORIZON_NO_AUDIO=1 HORIZON_LAUNCHER_NO_SELF_UPDATE=1
   export CARPETA_MUNDO=$T/mundo RUSH_BUILD=$JAVA_LADO RUSH_MINECRAFT=$MC_JAR RUSH_MODS=$MODS RUSH_GUION_BLOQUES=$SALIDA/$nombre.guion
-  rm -f "$SALIDA/$nombre".{txt,guion}
+  rm -f "$SALIDA/$nombre".{txt,guion,turnos}
+  [ -z "${TURNOS:-}" ] || export RUSH_GUION=$SALIDA/$nombre.turnos RUSH_ESPERA=$T/ya # además, cada turno de cada criatura (fase 15)
   if [ "$nombre" = "${VENTANA:-campo}" ] && command -v kwin_wayland > /dev/null && command -v dbus-run-session > /dev/null; then pantalla_virtual; fi
   abrir "$nombre" || return 1
   hacer "gamerule random_tick_speed 0"; hacer "gamerule spawn_mobs false"; hacer "gamerule advance_time false"; hacer "time set noon"
@@ -72,7 +73,7 @@ partida() ( # partida NOMBRE escena...: varias escenas seguidas en un mismo Hori
     # Un piso de piedra en el aire, limpio y sin criaturas que estorben.
     hacer "fill -7 197 -7 7 199 7 stone"; hacer "fill -7 200 -7 7 204 7 air"; ctl tp 0.5 200 0.5 > /dev/null; hacer "kill @e[type=!player]"
     hacer "clear @s"; hacer "effect clear @s"
-    echo "== $e"; source "$ESCENAS/$e.sh"
+    touch "$T/ya"; echo "== $e"; source "$ESCENAS/$e.sh"
   done
   cerrar
   grep -aE '\[rush\].*(error|falló|no arrancó|panick)' "$SALIDA/$nombre.txt" | { [ -z "${A_PROPOSITO:-}" ] && cat || grep -avE "$A_PROPOSITO"; } | sort -u | sed 's/^/  FALLÓ  /' | cut -c1-300
@@ -84,6 +85,12 @@ partida() ( # partida NOMBRE escena...: varias escenas seguidas en un mismo Hori
     "$SALIDA/$nombre.guion" "$MC_JAR" "$JAVA_LADO/prueba.jar" "$MODS" "$T/fabric2" 2> "$SALIDA/$nombre-arbitro.txt" | grep -aE '^(DISTINTO|ÁRBITRO|    |  )' | cut -c1-300 > "$T/arbitro"
   echo "== árbitro ($*)"; { grep -v "^ÁRBITRO" "$T/arbitro" || true; } | head -${DISTINTOS:-14}; grep "^ÁRBITRO" "$T/arbitro" || true
   grep -q 'todas iguales' "$T/arbitro" || echo "  FALLÓ  el árbitro encontró diferencias, o no tuvo nada que comparar"
+  if [ -n "${TURNOS:-}" ]; then
+    CARPETA_MUNDO=$T/mundo2 timeout 170 nice -n 10 env -u RUSH_GUION -u RUSH_GUION_BLOQUES "$JAVA_HOME/bin/java" -Xmx1500m -XX:+UseSerialGC -cp "$(cat "$JAVA_LADO/classpath.txt"):$JAVA_LADO/prueba.jar" horizon.prueba.Arbitro \
+      "$MC_JAR;$JAVA_LADO/prueba.jar" "azar.mixins.json;capa.mixins.json" "$RUSH_GUION" "$MODS" "$T/fabric2" > "$SALIDA/$nombre-turnos.txt" 2>&1
+    grep -aoE 'ARBITRO .*' "$SALIDA/$nombre-turnos.txt" | sed 's/^ARBITRO/ÁRBITRO DE CRIATURAS/' ||
+      { echo "  FALLÓ  un turno no salió igual que en Minecraft puro"; grep -a -m1 -A6 'Exception' "$SALIDA/$nombre-turnos.txt" | cut -c1-600; }
+  fi
 )
 
 antes=$SECONDS

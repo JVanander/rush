@@ -3,25 +3,39 @@
 
 use super::Game;
 use horizon_client::lan::playerdata::uuid_ints;
-use horizon_client::mobs::{Damage, DamageKind, Mob, PlayerView, Who};
+use horizon_client::mobs::{Damage, DamageKind, Mob, PlayerView, Species, Who, aquatic, rabbit, sync};
 use horizon_core::{LevelKey, geometry::Vec3};
 use horizon_world::registry::{BlockRegistry, BlockStateId};
+use horizon_client::chunk::Section;
 use horizon_client::world::World;
 use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-struct Mundo<'a>(&'a World, &'a BlockRegistry);
+/// Punteros y no préstamos, porque a mitad del turno la criatura puede cambiar un bloque de este mismo mundo.
+struct Mundo(*const World, *const BlockRegistry);
 
-impl rush::Mundo for Mundo<'_> {
-    fn bloque(&self, x: i32, y: i32, z: i32) -> u32 { self.0.block(x, y, z).0 }
-    fn revision(&self) -> u64 { self.0.revision }
+impl Mundo { fn mundo(&self) -> &World { unsafe { &*self.0 } } }
+
+impl rush::Mundo for Mundo {
+    fn bloque(&self, x: i32, y: i32, z: i32) -> u32 { self.mundo().block(x, y, z).0 }
+    fn revision(&self) -> u64 { self.mundo().revision }
     fn trozo(&self, x: i32, y: i32, z: i32) -> Option<rush::Trozo> {
-        let c = self.0.chunks.get_chunk(x >> 4, z >> 4)?;
+        let c = self.mundo().chunks.get_chunk(x >> 4, z >> 4)?;
         Some(c.sections.get(c.section_index(y)?)?.clone())
     }
-    fn aire(&self) -> u32 { self.0.air.0 }
+    fn distintos(&self, antes: Option<&rush::Trozo>, ahora: Option<&rush::Trozo>, f: &mut dyn FnMut(usize, u32, u32)) {
+        let abrir = |t: Option<&rush::Trozo>| {
+            let mut v = [self.aire(); 4096];
+            if let Some(s) = t.and_then(|t| t.downcast_ref::<Section>()) { s.unpack(&mut v); }
+            v
+        };
+        for (i, (a, b)) in abrir(antes).into_iter().zip(abrir(ahora)).enumerate() { if a != b { f(i, a, b); } }
+    }
+    fn aire(&self) -> u32 { self.mundo().air.0 }
     fn nombres(&self) -> Vec<String> {
-        (0..self.1.len() as u32).map(|i| self.1.state(BlockStateId(i)).map_or(String::new(), |b| {
+        let registro = unsafe { &*self.1 };
+        (0..registro.len() as u32).map(|i| registro.state(BlockStateId(i)).map_or(String::new(), |b| {
             let p: Vec<String> = b.properties.iter().map(|(k, v)| format!("{k}={v}")).collect();
             format!("{}[{}]", b.name, p.join(","))
         })).collect()
@@ -30,7 +44,13 @@ impl rush::Mundo for Mundo<'_> {
 
 fn v3(v: Vec3) -> rush::V3 { [v.x, v.y, v.z] }
 
-/// El turno de una vaca, en Java. `false` es "que lo haga Horizon".
+/// El nombre de cada especie, guardado para siempre: Horizon puede quitar una criatura a mitad del turno, y su nombre con ella.
+fn especie(tipo: &str) -> &'static str {
+    thread_local! { static NOMBRES: RefCell<HashSet<&'static str>> = RefCell::default(); }
+    NOMBRES.with_borrow_mut(|n| n.get(tipo).copied().unwrap_or_else(|| { let t: &'static str = Box::leak(tipo.into()); n.insert(t); t }))
+}
+
+/// El turno de una criatura, en Java. `false` es "que lo haga Horizon".
 pub fn turno(juego: &mut Game<'_>, id: u32) -> bool {
     let hora = juego.world.game_time;
     let Some(cual) = juego.mobs.iter().position(|m| m.id == id) else { return false };
@@ -39,30 +59,41 @@ pub fn turno(juego: &mut Game<'_>, id: u32) -> bool {
     if rush::solo_medir() { return false; }
 
     let jugadores = jugadores(juego, hora);
-    let m = &juego.mobs[cual];
+    let Some(nivel) = (&*juego as &dyn mod_api::ServerHost).level("minecraft:overworld") else { return false };
     let otras: Vec<rush::Otra> = juego.mobs.iter().filter(|o| !o.removed && o.id != id).map(|o| rush::Otra {
-        id: o.id, tipo: &o.kind.id, cria: o.is_baby(), vida: o.health, posicion: v3(o.position), velocidad: v3(o.velocity), giro: o.yaw,
+        id: o.id, tipo: especie(&o.kind.id), cria: o.is_baby(), vida: o.health, posicion: v3(o.position), velocidad: v3(o.velocity), giro: o.yaw,
     }).collect();
+    let m = &juego.mobs[cual];
     let datos = rush::Prestada {
         vida: m.health, hurt_time: m.hurt_time, death_time: m.death_time, tick_count: m.age as i32, caida: m.fall_distance,
         en_suelo: m.on_ground as i32, fuego: m.fire_ticks, crecer: m.extra.age, giros: [m.yaw, m.head_pitch, m.head_yaw, m.body_yaw],
         posicion: v3(m.position), velocidad: v3(m.velocity), ..Default::default()
     };
-    let hecho = rush::turno(&rush::Turno {
-        id, tipo: &m.kind.id, datos, hora, golpe: golpe(juego, m), otras: &otras, jugadores: &jugadores,
-        mundo: &Mundo(&juego.world, juego.pack.assets.registry),
-    });
+    let (tipo, golpe) = (especie(&m.kind.id), golpe(juego, m));
+    let mundo = Mundo(&raw const juego.world, juego.pack.assets.registry);
+    // Solo se usa mientras dura el turno.
+    let host: *mut (dyn mod_api::ServerHost + '_) = juego;
+    let host = unsafe { std::mem::transmute::<*mut (dyn mod_api::ServerHost + '_), *mut (dyn mod_api::ServerHost + 'static)>(host) };
+    let hecho = rush::turno(&rush::Turno { id, tipo, datos, hora, nivel, juego: host, golpe, otras: &otras, jugadores: &jugadores, mundo: &mundo });
     let Some(hecho) = hecho else { return false };
 
-    let m = &mut juego.mobs[cual];
-    recoger(m, &hecho.datos);
-    if let Some(h) = &hecho.herida {
-        // La marca del turno anterior evita que el próximo la tome por un golpe nuevo.
-        m.last_damage = Some((Damage::of(Game::damage_kind(&juego.health_resources.damage, &h.tipo)), i64::from(m.age) - 1));
-        (m.invulnerable, m.last_hurt) = (h.inmune, h.cuanto);
+    // Lo que hizo pudo agregar o quitar criaturas, así que se busca otra vez.
+    if let Some(m) = juego.mobs.iter_mut().find(|m| m.id == id && !m.removed).filter(|_| !hecho.se_fue) {
+        // Lo que se ve va primero: la vida, la edad y el fuego que valen son los de los números.
+        if let Some(b) = &hecho.se_vio { ver(m, b); }
+        recoger(m, &hecho.datos);
+        if let Some(h) = &hecho.herida {
+            // La marca del turno anterior evita que el próximo la tome por un golpe nuevo.
+            m.last_damage = Some((Damage::of(Game::damage_kind(&juego.health_resources.damage, &h.tipo)), i64::from(m.age) - 1));
+            (m.invulnerable, m.last_hurt) = (h.inmune, h.cuanto);
+        }
+        if let Some(a) = hecho.agua { m.fluids.in_water = a; }
+        animar(m, hora);
     }
-    if !m.silent {
-        for s in &hecho.sonidos { juego.audio.play_on(s.categoria, &s.cual, Some(s.donde), s.volumen, s.tono); }
+    for (quien, cual) in hecho.gestos { gesto(juego, quien, cual); }
+    for (quien, accion) in hecho.brazos {
+        // ClientboundAnimatePacket: 0 es la mano derecha y 3 la otra.
+        if let Some(m) = juego.mobs.iter_mut().find(|m| m.id == quien) && matches!(accion, 0 | 3) { m.swing_hand(accion == 3, 6); }
     }
     // Como Entity.push: el empujón se nota en el turno de la otra.
     for (otra, v) in hecho.empujones {
@@ -75,6 +106,39 @@ pub fn turno(juego: &mut Game<'_>, id: u32) -> bool {
     }
     juego.creatures.ticked.insert(id);
     true
+}
+
+/// Lo que Minecraft les manda a los clientes cuando cambia cómo se ve una criatura. Horizon ya sabe leerlo, de cuando
+/// entra a un servidor de Minecraft.
+fn ver(m: &mut Mob, bytes: &[u8]) {
+    use horizon_protocol::buf::Codec;
+    match horizon_protocol::packets::play::SetEntityData::read(&mut horizon_protocol::buf::Reader::new(bytes)) {
+        Ok(d) => { crate::game::remote_mob_data::apply(m, &d.values, &Default::default(), -1); }
+        Err(e) => eprintln!("[rush] Horizon no entendió cómo se ve {}: {e:?}", m.kind.id),
+    }
+    m.needs_sync = true;
+}
+
+/// Lo que en Minecraft calcula el cliente para dibujarla: los brazos del gólem, los tentáculos del calamar, el salto del conejo.
+fn animar(m: &mut Mob, hora: i64) {
+    let mut avisos = Vec::new();
+    aquatic::squid_client_step(m, &mut avisos);
+    if m.species() == Species::Rabbit { rabbit::post_tick(m); }
+    sync::client_tick(m, hora, &mut avisos);
+    m.outbox.extend(avisos);
+}
+
+/// `Entity.handleEntityEvent`, en este equipo y en los de quienes entraron por la red.
+fn gesto(juego: &mut Game<'_>, quien: u32, cual: u8) {
+    let Some(m) = juego.mobs.iter_mut().find(|m| m.id == quien) else { return };
+    let donde = v3(m.position);
+    sync::entity_event(m, cual);
+    match (m.species(), cual) {
+        (Species::Rabbit, 1) => rabbit::hop_event(m),
+        (Species::Squid | Species::GlowSquid, 19) => aquatic::squid_cycle_event(m),
+        _ => {}
+    }
+    juego.lan_entity_event(quien as i32, cual as i8, donde);
 }
 
 /// Horizon anota cada golpe con la edad que tenía la criatura. Si es la de ahora, pasó después de su último turno.
@@ -149,15 +213,47 @@ fn escribir_uuid(u: [i32; 4]) -> String {
     format!("{}-{}-{}-{}-{}", &s[..8], &s[8..12], &s[12..16], &s[16..20], &s[20..])
 }
 
-/// Solo las vacas sin nada especial. Lo que Java todavía no sabría hacer se queda en Rust.
+/// Solo las que no tienen nada especial. Lo que Java todavía no sabría hacer se queda en Rust.
 fn es_nuestra(m: &Mob) -> bool {
     let e = &m.extra;
     m.alive() && !m.removed && !e.client_side && !m.no_ai
         && e.mount.is_none() && e.rider.is_none() && m.rider.is_none() && e.leash.is_none() && e.leash_pending.is_none()
-        && e.effects.is_empty() && e.in_love == 0
+        && e.in_love == 0
 }
 
-/// Pasa a la vaca de Horizon lo que hizo Java, y lo que Horizon calcula en cada turno por su cuenta.
+thread_local! {
+    /// Cómo estaba la mercancía de cada aldeano al empezar su turno: Horizon avisa que la renovó cuando ya lo hizo.
+    static MERCANCIA: RefCell<HashMap<u32, Box<horizon_client::merchant::Trader>>> = RefCell::default();
+}
+
+/// Antes del turno de un aldeano que mueve Horizon.
+pub fn mirar_mercancia(juego: &Game<'_>, id: u32) {
+    let trade = juego.mobs.iter().find(|m| m.id == id).and_then(|m| m.extra.trade.as_ref()).filter(|t| !t.unset).cloned();
+    MERCANCIA.with_borrow_mut(|m| { m.clear(); if let Some(t) = trade { m.insert(id, t); } });
+}
+
+/// Un aldeano renueva su mercancía, y algún mod cambió cómo: lo decide Java. `false` es "que lo haga Horizon".
+/// Con `ya_repuso`, Horizon ya la renovó: primero se deja como estaba.
+pub fn repone(juego: &mut Game<'_>, id: u32, ya_repuso: bool) -> bool {
+    if juego.level_key() != LevelKey::OVERWORLD { return false; }
+    let Some(m) = juego.mobs.iter_mut().find(|m| m.id == id) else { return false };
+    if !rush::tiene_momento(&m.kind.id, "repone") { return false; }
+    let mut puso = None;
+    if ya_repuso {
+        let Some(antes) = MERCANCIA.with_borrow_mut(|m| m.remove(&id)) else { return false };
+        puso = m.extra.trade.replace(antes);
+    }
+    // Minecraft no guarda el último día en que miró, y Horizon tampoco lo entrega con los demás datos.
+    let (visto, hoy) = (m.extra.trade.as_ref().map_or(0, |t| t.check_day), juego.world.day_time.div_euclid(24000));
+    let bien = rush::repone(juego, id, visto);
+    if let Some(m) = juego.mobs.iter_mut().find(|m| m.id == id) {
+        if !bien && puso.is_some() { m.extra.trade = puso; }
+        else if let Some(t) = m.extra.trade.as_mut() { t.check_day = hoy; }
+    }
+    bien
+}
+
+/// Pasa a la criatura de Horizon lo que hizo Java, y lo que Horizon calcula en cada turno por su cuenta.
 fn recoger(m: &mut Mob, p: &rush::Prestada) {
     m.invulnerable_time = (m.invulnerable_time - 1).max(0);
     m.invulnerable = (m.invulnerable - 1).max(0);

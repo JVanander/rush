@@ -1,4 +1,4 @@
-//! El turno de una vaca de Horizon, hecho por el código de Minecraft con sus mods.
+//! El turno de una criatura de Horizon, hecho por el código de Minecraft con sus mods.
 //!
 //! Este archivo no conoce los tipos internos de Horizon: recibe y devuelve datos
 //! sencillos. Quien traduce es `enlace.rs`, que se compila dentro del juego.
@@ -14,6 +14,7 @@ use std::fmt::Write as _;
 use std::io::Write as _;
 use std::sync::atomic::{AtomicPtr, Ordering};
 use std::any::Any;
+use std::cell::Cell;
 use std::sync::{Arc, Mutex, Once, OnceLock};
 use std::thread::ThreadId;
 use std::time::Instant;
@@ -29,6 +30,9 @@ pub trait Mundo {
     /// El trozo de 16×16×16 donde está ese bloque. Mientras alguien lo tenga guardado, Horizon no
     /// le escribe encima: hace una copia. Por eso, si sigue siendo el mismo, no cambió nada adentro.
     fn trozo(&self, x: i32, y: i32, z: i32) -> Option<Trozo>;
+    /// Qué bloques cambiaron entre dos momentos del mismo trozo: su lugar adentro (`y*256 + z*16 + x`), cuál había y cuál hay.
+    /// `None` es que no estaba cargado, y vale por puro aire.
+    fn distintos(&self, antes: Option<&Trozo>, ahora: Option<&Trozo>, f: &mut dyn FnMut(usize, u32, u32));
     fn aire(&self) -> u32;
     /// Todos los bloques en orden, escritos como `minecraft:lever[face=wall,powered=true]`.
     fn nombres(&self) -> Vec<String>;
@@ -37,13 +41,16 @@ pub trait Mundo {
 /// Lo que hace falta saber para hacer un turno.
 pub struct Turno<'a> {
     pub id: u32,
-    pub tipo: &'a str,
+    pub tipo: &'static str,
     pub datos: Prestada,
     pub hora: i64,
+    /// El mundo donde está, y cómo pedirle cosas a Horizon mientras dura el turno.
+    pub nivel: mod_api::LevelRef,
+    pub juego: *mut dyn mod_api::ServerHost,
     /// Si la golpearon desde su turno anterior. El daño ya está descontado de su vida.
     pub golpe: Option<Golpe>,
     pub mundo: &'a dyn Mundo,
-    pub otras: &'a [Otra<'a>],
+    pub otras: &'a [Otra],
     pub jugadores: &'a [Jugador],
 }
 
@@ -70,25 +77,43 @@ pub struct Jugador {
 }
 
 /// Otra criatura que está cerca.
-pub struct Otra<'a> { pub id: u32, pub tipo: &'a str, pub cria: bool, pub vida: f32, pub posicion: V3, pub velocidad: V3, pub giro: f32 }
+pub struct Otra { pub id: u32, pub tipo: &'static str, pub cria: bool, pub vida: f32, pub posicion: V3, pub velocidad: V3, pub giro: f32 }
 
-/// Cómo quedó la criatura, a quiénes empujó, qué sonó y si algo la hirió.
-pub struct Hecho { pub datos: Prestada, pub empujones: Vec<(u32, V3)>, pub sonidos: Vec<Sonido>, pub herida: Option<Herida> }
-
-pub struct Sonido { pub cual: String, pub categoria: usize, pub donde: V3, pub volumen: f32, pub tono: f32 }
+/// Cómo quedó la criatura y lo que se ve de su turno. Lo que le hizo al mundo ya está hecho: pasó por `bloques.rs`.
+#[derive(Default)]
+pub struct Hecho {
+    pub datos: Prestada,
+    pub empujones: Vec<(u32, V3)>,
+    pub herida: Option<Herida>,
+    /// Quién y cuál: los avisos con los que Minecraft empieza una animación, y los brazos que movió.
+    pub gestos: Vec<(u32, u8)>,
+    pub brazos: Vec<(u32, i32)>,
+    /// Lo que cambió de cómo se ve, en el formato de Minecraft (ClientboundSetEntityData).
+    pub se_vio: Option<Vec<u8>>,
+    /// Si entró al agua o salió de ella.
+    pub agua: Option<bool>,
+    /// Java la quitó del mundo: estaba demasiado lejos, por ejemplo.
+    pub se_fue: bool,
+}
 
 /// Un daño que recibió en su propio turno, como el de una caída.
 pub struct Herida { pub tipo: String, pub inmune: i32, pub cuanto: f32 }
 
 const LUGARES: usize = 4096;
-/// Hasta dónde se le muestran otras criaturas a la vaca. Ninguna de sus metas mira más lejos.
+/// Hasta dónde se le muestran otras criaturas. Casi ninguna meta de Minecraft mira más lejos.
 const VISTA: f64 = 48.0;
 /// Cuánto terreno se vigila alrededor de la primera vaca. Es también lo que recibe el árbitro.
 const LADO: i32 = 40;
 const ALTO: std::ops::RangeInclusive<i32> = -12..=40;
-/// Cuántos números caben en la lista de un turno: las criaturas, y cinco por cada bloque del terreno
-/// vigilado. Así cabe aunque cambie todo a la vez (chunks que terminan de cargar, un `/fill` grande).
-const LISTA: usize = LUGARES + 5 * ((2 * LADO + 1) * (2 * LADO + 1) * (*ALTO.end() - *ALTO.start() + 1)) as usize;
+/// Hasta dónde se vigila el terreno alrededor de cada criatura, en trozos de 16 bloques. Sus caminos no llegan más lejos.
+const TROZOS: i32 = 2;
+/// Si en un trozo cambian más bloques que estos, Java vuelve a mirar el chunk entero en vez de oírlos uno por uno.
+const MUCHOS: usize = 512;
+/// Cuántos números caben en la lista de un turno: las criaturas, y cinco por cada bloque que cambió. Así cabe aunque cambie
+/// de golpe todo el terreno que recibe el árbitro (chunks que terminan de cargar, un `/fill` grande).
+const LISTA: usize = LUGARES + 5 * 4096 * 6 * 6 * 5;
+/// Cada cuántos turnos se cruzan los datos que cambian poco (un nombre, el equipo, lo que guarda un mod).
+const CADA: u32 = 20;
 
 enum Estado { SinArrancar, Lista(Box<Capa>), Apagada }
 static CAPA: Mutex<Estado> = Mutex::new(Estado::SinArrancar);
@@ -103,7 +128,7 @@ pub fn arrancar() {
             let mut estado = CAPA.lock().unwrap();
             *estado = match Capa::arrancar() {
                 Ok(c) => { bloques::java_lista(c.vm, |n| c.clase(n)); Estado::Lista(Box::new(c)) }
-                Err(e) => { eprintln!("[rush] Java no arrancó, las vacas siguen en Rust: {e:#}"); bloques::sin_java(); Estado::Apagada }
+                Err(e) => { eprintln!("[rush] Java no arrancó, las criaturas siguen en Rust: {e:#}"); bloques::sin_java(); Estado::Apagada }
             };
         }).expect("no se pudo crear el hilo de arranque");
     });
@@ -111,19 +136,26 @@ pub fn arrancar() {
 
 /// Hace el turno en Java. `None` es "que lo haga Horizon".
 pub fn turno(t: &Turno) -> Option<Hecho> {
-    // La prueba avisa con un archivo cuándo empezar, para no tomar una vaca que nació con el mundo.
+    // La prueba avisa con un archivo cuándo empezar, para no tomar una criatura que nació con el mundo.
     static EMPEZAR: OnceLock<Option<std::path::PathBuf>> = OnceLock::new();
     if let Some(aviso) = EMPEZAR.get_or_init(|| std::env::var_os("RUSH_ESPERA").map(Into::into)) && !aviso.exists() { return None; }
-    // Mientras Java arranca, el candado está ocupado y las vacas siguen en Rust.
+    // Mientras Java arranca, el candado está ocupado y las criaturas siguen en Rust.
     let mut estado = CAPA.try_lock().ok()?;
     let Estado::Lista(capa) = &mut *estado else { return None };
-    // Mientras se graba, solo una: el árbitro no tiene el terreno de las demás.
-    if capa.guion.as_ref().is_some_and(|g| g.vaca != 0 && g.vaca != t.id) { return None; }
-    match capa.turno(t) {
+    // Mientras se graba, solo las que están donde el árbitro tiene el terreno.
+    if capa.fallaron.contains(t.tipo) || capa.guion.as_ref().is_some_and(|g| g.fuera(t.datos.posicion.map(|v| v.floor() as i32))) { return None; }
+    match bloques::con_todo(unsafe { &mut *t.juego }, t.nivel, || capa.turno(t))? {
         Ok(h) => Some(h),
         Err(e) => {
-            eprintln!("[rush] error en el turno de la vaca {}, las vacas vuelven a Rust: {e:#}", t.id);
-            *estado = Estado::Apagada;
+            eprintln!("[rush] error en el turno de {} {}, y a esa especie la vuelve a mover Horizon: {e:#}", t.tipo, t.id);
+            capa.fallaron.insert(t.tipo);
+            // No se sabe a medio camino de qué quedó Java: la próxima empieza de cero, como al abrir otro mundo.
+            capa.a_medias = true;
+            if capa.fallaron.len() > 8 {
+                eprintln!("[rush] fallan demasiadas especies: a todas las vuelve a mover Horizon");
+                // Sin soltarla: Java sigue usando su memoria para los bloques.
+                std::mem::forget(std::mem::replace(&mut *estado, Estado::Apagada));
+            }
             None
         }
     }
@@ -153,46 +185,70 @@ pub fn cronometro(hora: i64) {
 
 fn medio(v: &mut [f64]) -> f64 { v.sort_unstable_by(f64::total_cmp); v[v.len() / 2] }
 
+/// ¿La mueve Java? Las que cambió algún mod, que build.sh averigua (`Turnos.especies`), y la vaca, que está desde la fase 9.
+/// Con RUSH_CRIATURAS="minecraft:pig ..." se eligen a mano, para probar.
+pub fn la_mueve_java(tipo: &str) -> bool { especies().contains(tipo) }
+pub fn especies() -> &'static HashSet<String> {
+    static CUALES: OnceLock<HashSet<String>> = OnceLock::new();
+    CUALES.get_or_init(|| match std::env::var("RUSH_CRIATURAS") {
+        Ok(v) => v.split_whitespace().map(String::from).collect(),
+        Err(_) => ESPECIES.lines().filter_map(|l| l.strip_prefix("criatura|")).chain(["minecraft:cow"]).map(String::from).collect(),
+    })
+}
+/// Lo escribe build.sh.
+const ESPECIES: &str = include!("especies.rs");
+
+/// ¿Algún mod cambió ese momento de esa especie? Son cosas que Horizon hace solo, y donde Java pone lo del mod: "muere", "repone".
+pub fn tiene_momento(tipo: &str, cual: &str) -> bool {
+    static CUALES: OnceLock<HashSet<(&str, &str)>> = OnceLock::new();
+    let c = CUALES.get_or_init(|| ESPECIES.lines().filter_map(|l| l.strip_prefix("momento|")?.split_once('|')).collect());
+    static A_MANO: OnceLock<bool> = OnceLock::new(); // si las especies se eligieron a mano, lo demás es de Horizon
+    encendido() && !A_MANO.get_or_init(|| std::env::var_os("RUSH_CRIATURAS").is_some()) && (c.contains(&(tipo, cual)) || c.contains(&("*", cual)))
+}
+
 /// Una criatura que Java ya conoce, y cómo quedó la última vez que la vimos.
-struct Conocida { lugar: u32, orden: u64, ultima: Prestada }
+struct Conocida { lugar: u32, orden: u64, ultima: Prestada, propia: Option<Propia> }
+/// Además, si su turno lo hace Java: a qué hora fue el último, en qué trozo del mundo estaba, y los datos que Horizon y Java saben los dos.
+struct Propia { hora: i64, trozo: [i32; 3], datos: mod_api::Compound }
 
 struct Capa {
     vm: &'static JavaVM,
     puente: GlobalRef,
     servidor: GlobalRef,
     respuestas: Box<Respuestas>,
-    hilo: Option<ThreadId>, // el que hace los turnos: Minecraft solo acepta uno
+    donde: Option<(ThreadId, mod_api::LevelRef)>, // el hilo que hace los turnos (Minecraft solo acepta uno), y en qué mundo
     conocidas: HashMap<u32, Conocida>,
+    rapidos: Vec<String>, // los datos que ya viajan en cada turno: ver Turnos.RAPIDOS
     estados: HashMap<u32, String>, // de cada jugador, lo último que se le dijo a Java
+    fallaron: HashSet<&'static str>, // especies en las que el código de un mod lanzó un error
+    a_medias: bool,
     guion: Option<Guion>,
-    terreno: Option<Terreno>,
+    terreno: Terreno,
     turnos: u64,
     tiempos: Vec<f64>, // de los últimos turnos, en microsegundos
 }
 
-struct Guion { archivo: std::io::BufWriter<std::fs::File>, vaca: u32, a_minecraft: Vec<i32>, retoques: u64 }
+struct Guion { archivo: std::io::BufWriter<std::fs::File>, centro: Option<[i32; 3]>, ambiente: String, retoques: u64 }
 
-/// El terreno alrededor de la primera vaca, para notar qué bloques cambia Horizon.
-/// Los trozos van en el orden de `Terreno::trozos_de`.
-struct Terreno { centro: [i32; 3], bloques: Vec<u32>, revision: u64, trozos: Vec<Option<Trozo>> }
-
-impl Terreno {
-    /// La esquina de cada trozo que toca el terreno vigilado.
-    fn trozos_de(c: [i32; 3]) -> impl Iterator<Item = [i32; 3]> {
-        let tramo = |desde: i32, hasta: i32| (desde >> 4)..=(hasta >> 4);
-        tramo(c[0] - LADO, c[0] + LADO).flat_map(move |x| tramo(c[2] - LADO, c[2] + LADO)
-            .flat_map(move |z| tramo(c[1] + ALTO.start(), c[1] + ALTO.end()).map(move |y| [x << 4, y << 4, z << 4])))
+impl Guion {
+    /// ¿Está muy lejos de la primera, o muy cerca del borde del terreno copiado?
+    fn fuera(&self, p: [i32; 3]) -> bool {
+        self.centro.is_some_and(|c| (p[0] - c[0]).abs().max((p[2] - c[2]).abs()) > LADO - 20 || !(ALTO.start() + 4..=ALTO.end() - 8).contains(&(p[1] - c[1])))
     }
 }
+
+/// El terreno alrededor de las criaturas que mueve Java, para notar qué bloques cambia Horizon.
+#[derive(Default)]
+struct Terreno { revision: u64, trozos: HashMap<[i32; 3], Vigilado>, limpieza: i64 }
+struct Vigilado { trozo: Option<Trozo>, visto: i64 }
 
 /// Lo que necesitan las funciones que llama Java.
 struct Respuestas {
     mostrador: Vec<[u64; 8]>,
-    mundo: Option<*const dyn Mundo>,
     zonas: Zonas,
     lugar: HashMap<u32, u32>, // número de criatura -> lugar
     nacidas: Vec<(u32, u32)>, // lugar y número, de las que agregó Java
-    a_minecraft: Vec<i32>, // el número que le da Minecraft a cada bloque de Horizon
+    idas: Vec<u32>, // las que quitó Java
     bloques: u64,
     escritos: u64,
 }
@@ -230,8 +286,7 @@ impl Capa {
         let vm: &'static JavaVM = Box::leak(Box::new(jvm::arrancar(classpath.trim())?)); // la JVM no se cierra nunca
         let respuestas = Box::new(Respuestas {
             mostrador: vec![[0; 8]; (Respuestas::pos_halladas() + 4 * LUGARES).div_ceil(64)],
-            mundo: None, zonas: Zonas::default(), lugar: HashMap::new(), nacidas: Vec::new(),
-            a_minecraft: Vec::new(), bloques: 0, escritos: 0,
+            zonas: Zonas::default(), lugar: HashMap::new(), nacidas: Vec::new(), idas: Vec::new(), bloques: 0, escritos: 0,
         });
         let base = respuestas.base() as i64;
         ACTUAL.store(&raw const *respuestas as *mut Respuestas, Ordering::Relaxed);
@@ -266,12 +321,15 @@ impl Capa {
         let r = env.call_static_method(&c, "poner", "(JJJJJJJ)V", &funciones().map(JValue::Long));
         jvm::revisar(&mut env, r)?;
 
-        let mut capa = Capa { servidor: puente.clone(), puente, vm, respuestas, hilo: None, conocidas: HashMap::new(), estados: HashMap::new(), guion: None, terreno: None, turnos: 0, tiempos: Vec::new() };
+        let mut capa = Capa { servidor: puente.clone(), puente, vm, respuestas, donde: None, conocidas: HashMap::new(), rapidos: Vec::new(), estados: HashMap::new(), fallaron: HashSet::new(), a_medias: false, guion: None, terreno: Terreno::default(), turnos: 0, tiempos: Vec::new() };
         capa.servidor = capa.clase("horizon.prueba.ServidorRust")?;
         capa.llamar(&capa.servidor.clone(), "crear", "()V", &[])?;
         let args = [JValue::Int(LUGARES as i32), JValue::Long(Respuestas::pos_halladas() as i64), JValue::Long(Respuestas::pos(0) as i64),
             JValue::Long(TAMANO as i64), JValue::Int(MUDADA as i32), JValue::Int(DESTINO as i32)];
         capa.llamar(&capa.servidor.clone(), "conectar", "(IJJJII)V", &args)?;
+        capa.llamar(&capa.servidor.clone(), "encender", "(Z)V", &[JValue::Bool(std::env::var_os("RUSH_GUION").is_some() as u8)])?;
+        let t = JString::from(capa.llamar(&capa.clase("horizon.juego.Turnos")?, "rapidos", "()Ljava/lang/String;", &[])?.l()?);
+        capa.rapidos = String::from(env.get_string(&t)?).split(' ').map(String::from).collect();
         if std::env::var_os("RUSH_MODS").is_some() {
             let pantallas = capa.clase("horizon.pantalla.Pantallas")?;
             capa.llamar(&pantallas, "conectar", "()V", &[])?;
@@ -282,24 +340,37 @@ impl Capa {
         Ok(capa)
     }
 
-    /// Lo que falta cuando llega el primer turno: ya hay un mundo, y se sabe qué hilo lo mueve.
-    fn estrenar(&mut self, m: &dyn Mundo) -> Result<()> {
+    /// Lo que falta cuando llega el primer turno de un mundo: se sabe cuál es, y qué hilo lo mueve.
+    fn estrenar(&mut self, t: &Turno) -> Result<()> {
         let antes = Instant::now();
-        let mut env = jvm::entrar(self.vm)?;
-        self.llamar(&self.servidor, "adoptar", "()V", &[])?;
-        let seccion = self.clase("horizon.juego.SeccionRust")?;
-        let nombres = self.llamar(&seccion, "nombres", "()Ljava/lang/String;", &[])?.l()?;
-        let nombres: String = env.get_string(&JString::from(nombres))?.into();
-        let a_horizon = traducir(&nombres, &m.nombres())?;
-        // Con Java se habla siempre en los números de Minecraft, igual que en `bloques.rs`.
-        let mut a_minecraft = vec![0; a_horizon.len()];
-        for (i, &h) in a_horizon.iter().enumerate() { a_minecraft[h as usize] = i as i32; }
-        self.respuestas.a_minecraft = a_minecraft.clone();
-        if let Ok(ruta) = std::env::var("RUSH_GUION") {
-            self.guion = Some(Guion { archivo: std::io::BufWriter::new(std::fs::File::create(ruta)?), vaca: 0, a_minecraft, retoques: 0 });
+        if self.donde.is_some() {
+            // Se abrió otro mundo, o un turno quedó a medias. De las criaturas y el terreno del anterior no queda nada.
+            self.guion = None;
+            self.llamar(&self.servidor, "adoptar", "()V", &[])?;
+            for id in self.conocidas.keys().copied().collect::<Vec<_>>() { self.quitar(id)?; }
+            self.llamar(&self.servidor, "olvidarTodo", "()V", &[])?;
+            self.terreno = Terreno::default();
+            self.respuestas.nacidas.clear();
+        } else {
+            let mut env = jvm::entrar(self.vm)?;
+            self.llamar(&self.servidor, "adoptar", "()V", &[])?;
+            let seccion = self.clase("horizon.juego.SeccionRust")?;
+            let nombres = self.llamar(&seccion, "nombres", "()Ljava/lang/String;", &[])?.l()?;
+            let nombres: String = env.get_string(&JString::from(nombres))?.into();
+            let a_horizon = traducir(&nombres, &t.mundo.nombres())?;
+            // Con Java se habla siempre en los números de Minecraft, igual que en `bloques.rs`.
+            let mut a_minecraft = vec![0; a_horizon.len()];
+            for (i, &h) in a_horizon.iter().enumerate() { a_minecraft[h as usize] = i as i32; }
+            let _ = A_MINECRAFT.set(a_minecraft);
+            if let Ok(ruta) = std::env::var("RUSH_GUION") {
+                let mut archivo = std::io::BufWriter::new(std::fs::File::create(ruta)?);
+                writeln!(archivo, "completo")?;
+                self.guion = Some(Guion { archivo, centro: None, ambiente: String::new(), retoques: 0 });
+            }
+            eprintln!("[rush] estas especies ejecutan el código de Minecraft: {} (preparado en {:.0} ms)", { let mut v: Vec<_> = especies().iter().map(|e| e.trim_start_matches("minecraft:")).collect(); v.sort_unstable(); v.join(", ") }, antes.elapsed().as_secs_f64() * 1e3);
         }
-        self.hilo = Some(std::thread::current().id());
-        eprintln!("[rush] las vacas ejecutan el código de Minecraft (preparado en {:.0} ms)", antes.elapsed().as_secs_f64() * 1e3);
+        self.donde = Some((std::thread::current().id(), t.nivel));
+        self.a_medias = false;
         Ok(())
     }
 
@@ -370,24 +441,40 @@ impl Capa {
         Ok(())
     }
 
-    /// Lo que salió del turno además de los números. Java lo escribe igual que el guion.
-    fn despues(&mut self, id: u32) -> Result<(Vec<Sonido>, Option<Herida>)> {
+    /// Le entrega a Java todo lo que Horizon guarda de una criatura: acaba de llegar, o la cambió algo que no fue Java.
+    fn cargar(&mut self, id: u32, datos: &mod_api::Compound) -> Result<()> {
+        let b = bloques::a_bytes(datos).context("no se pudieron escribir los datos de la criatura")?;
+        if let Some(g) = &mut self.guion { writeln!(g.archivo, "carga {id} {}", hex_de(&b))?; }
+        let datos = bloques::bytes(self.vm, Some(&b))?;
+        self.llamar(&self.servidor, "cargar", "(I[B)V", &[JValue::Int(id as i32), JValue::Object(&datos)])?;
+        let c = self.conocidas.get_mut(&id).unwrap();
+        c.ultima = self.respuestas.ver(c.lugar);
+        Ok(())
+    }
+
+    /// Lo que salió del turno además de los números, una cosa por línea. Las que van para el guion se devuelven aparte: lo que Java
+    /// supo de Horizon, que el árbitro necesita antes de repetir el turno, y todo lo demás.
+    fn despues(&mut self, id: u32, cruzar: bool, h: &mut Hecho) -> Result<(Option<mod_api::Compound>, String, String)> {
         let mut env = jvm::entrar(self.vm)?;
-        let t = JString::from(self.llamar(&self.servidor, "despues", "(I)Ljava/lang/String;", &[JValue::Int(id as i32)])?.l()?);
+        let t = JString::from(self.llamar(&self.servidor, "despues", "(IZ)Ljava/lang/String;", &[JValue::Int(id as i32), JValue::Bool(cruzar as u8)])?.l()?);
         let texto: String = env.get_string(&t)?.into();
-        env.delete_local_ref(t)?;
-        if let Some(g) = &mut self.guion { write!(g.archivo, "despues {id} {}\n{texto}", texto.lines().count())?; }
-        let (mut sonidos, mut herida) = (Vec::new(), None);
+        let (mut datos, mut supo, mut resto) = (None, String::new(), String::new());
         for linea in texto.lines() {
+            if self.guion.is_some() { let v = if linea.starts_with("supo ") { &mut supo } else { &mut resto }; v.push_str(linea); v.push('\n'); }
             let t: Vec<&str> = linea.split(' ').collect();
-            let d = |i: usize| u64::from_str_radix(t[i], 16).map(f64::from_bits);
             match t[0] {
-                "suena" => sonidos.push(Sonido { cual: t[1].into(), categoria: t[2].parse()?, donde: [d(3)?, d(4)?, d(5)?], volumen: d(6)? as f32, tono: d(7)? as f32 }),
-                "hiere" => herida = Some(Herida { tipo: t[1].into(), inmune: t[2].parse()?, cuanto: d(3)? as f32 }),
+                "hiere" => h.herida = Some(Herida { tipo: t[1].into(), inmune: t[2].parse()?, cuanto: f64::from_bits(u64::from_str_radix(t[3], 16)?) as f32 }),
+                "gesto" => h.gestos.push((t[1].parse()?, t[2].parse::<i8>()? as u8)),
+                "brazo" => h.brazos.push((t[1].parse()?, t[2].parse()?)),
+                "sevio" => h.se_vio = Some(de_hex(t[1])?),
+                "agua" => h.agua = Some(t[1] == "1"),
+                "datos" => datos = bloques::de_bytes(&de_hex(t[1])?),
+                "sefue" => h.se_fue = true,
+                "hizo" | "supo" => {}
                 _ => bail!("Java contestó algo que no se entiende: {linea}"),
             }
         }
-        Ok((sonidos, herida))
+        Ok((datos, supo, resto))
     }
 
     fn conocer(&mut self, id: u32) -> Result<()> {
@@ -395,20 +482,21 @@ impl Capa {
         let &[(lugar, quien)] = nacidas.as_slice() else { bail!("llegaron {} criaturas en vez de una", nacidas.len()) };
         if quien != id { bail!("llegó la criatura {quien} en vez de la {id}"); }
         let orden = self.conocidas.len() as u64 + self.turnos;
-        self.conocidas.insert(id, Conocida { lugar, orden, ultima: self.respuestas.ver(lugar) });
+        self.conocidas.insert(id, Conocida { lugar, orden, ultima: self.respuestas.ver(lugar), propia: None });
         Ok(())
     }
 
     fn quitar(&mut self, id: u32) -> Result<()> {
         if let Some(g) = &mut self.guion { writeln!(g.archivo, "quita {id}")?; }
         self.llamar(&self.servidor, "quitar", "(I)V", &[JValue::Int(id as i32)])?;
+        self.respuestas.idas.clear();
         self.conocidas.remove(&id);
         self.estados.remove(&id);
         Ok(())
     }
 
     /// Deja los datos de Horizon en el mostrador. Devuelve si Java debe enterarse de que se movió.
-    fn prestar(&mut self, id: u32, mut p: Prestada, es_vaca: bool) -> Result<bool> {
+    fn prestar(&mut self, id: u32, mut p: Prestada, es_suyo: bool) -> Result<bool> {
         let c = self.conocidas.get_mut(&id).unwrap();
         let mudada = p.posicion != c.ultima.posicion;
         // La caja y la posición las cambia Java cuando la mueve, con su propio código.
@@ -421,7 +509,7 @@ impl Capa {
             antes.destino = antes.posicion;
             if antes != p {
                 writeln!(g.archivo, "presta {id}{}", hex(&datos(&p, p.destino)))?;
-                g.retoques += es_vaca as u64;
+                g.retoques += es_suyo as u64;
             }
         }
         self.respuestas.poner(c.lugar, p);
@@ -431,16 +519,12 @@ impl Capa {
     }
 
     fn turno(&mut self, t: &Turno) -> Result<Hecho> {
-        match self.hilo {
-            None => self.estrenar(t.mundo)?,
-            Some(h) if h != std::thread::current().id() => bail!("se abrió otro mundo, y eso todavía no se admite"),
-            _ => {}
-        }
+        if self.a_medias || self.donde != Some((std::thread::current().id(), t.nivel)) { self.estrenar(t)?; }
         let antes = Instant::now();
         // Solo se usa hasta que termina el turno, unas líneas más abajo.
-        self.respuestas.mundo = Some(unsafe { std::mem::transmute::<*const (dyn Mundo + '_), *const (dyn Mundo + 'static)>(t.mundo) });
+        MUNDO.set(Some(unsafe { std::mem::transmute::<*const (dyn Mundo + '_), *const (dyn Mundo + 'static)>(t.mundo) }));
         let r = self.turno_(t);
-        self.respuestas.mundo = None;
+        MUNDO.set(None);
         self.turnos += 1;
         self.tiempos.push(antes.elapsed().as_secs_f64() * 1e6);
         if self.turnos % 200 == 0 {
@@ -449,45 +533,56 @@ impl Capa {
             let q = &mut self.respuestas;
             eprintln!("[rush] {} turnos en Java; en los últimos 200: {medio:.0} µs cada uno, {} bloques preguntados, {} cambios de bloque sin aplicar; {} criaturas prestadas{}",
                 self.turnos, std::mem::take(&mut q.bloques) / 200, q.escritos, self.conocidas.len(),
-                self.guion.as_ref().map_or(String::new(), |g| format!("; guion: {} retoques de Horizon a la vaca", g.retoques)));
+                self.guion.as_ref().map_or(String::new(), |g| format!("; guion: {} retoques de Horizon a la criatura", g.retoques)));
         }
         r
     }
 
     fn turno_(&mut self, t: &Turno) -> Result<Hecho> {
-        let cambios = self.cambios(t)?;
+        let juego = unsafe { &mut *t.juego };
+        let aqui = t.datos.posicion;
+        let trozo = aqui.map(|v| (v.floor() as i32) >> 4);
+        // Una vez por segundo, y no todas en el mismo tick.
+        let cruzar = (t.datos.tick_count as u32).wrapping_add(t.id) % CADA == 0;
+        let propia = self.conocidas.get(&t.id).and_then(|c| c.propia.as_ref()).map(|p| (p.hora, p.trozo));
+        let cambios = self.cambios(t, cruzar || propia.is_none_or(|p| p.1 != trozo))?;
         // Las que ya no existen en Horizon.
         let hay: HashSet<u32> = t.otras.iter().map(|o| o.id).chain(t.jugadores.iter().map(|j| j.id)).chain([t.id]).collect();
         let mut idas: Vec<u32> = self.conocidas.keys().copied().filter(|id| !hay.contains(id)).collect();
         idas.sort_unstable();
         for id in idas { self.quitar(id)?; }
 
-        // La vaca y las demás criaturas.
-        let aqui = t.datos.posicion;
+        // Las demás criaturas, los jugadores y la del turno.
+        let cerca = |p: V3| (0..3).map(|i| (p[i] - aqui[i]).powi(2)).sum::<f64>() <= VISTA * VISTA;
         let mut movidas = Vec::new();
         for o in t.otras {
-            let p = o.posicion;
             if !self.conocidas.contains_key(&o.id) {
-                let lejos: f64 = (0..3).map(|i| (p[i] - aqui[i]).powi(2)).sum();
-                if lejos > VISTA * VISTA || !o.tipo.starts_with("minecraft:") { continue; }
-                self.llegar(o.id, o.tipo, if o.cria { -24000 } else { 0 }, p)?;
+                if !cerca(o.posicion) || !o.tipo.starts_with("minecraft:") { continue; }
+                self.llegar(o.id, o.tipo, if o.cria { -24000 } else { 0 }, o.posicion)?;
             }
             // De las demás, Horizon solo muestra una parte. El resto queda como lo tenga Java.
             let mut l = self.conocidas[&o.id].ultima;
-            (l.vida, l.posicion, l.velocidad, l.giros[0]) = (o.vida, p, o.velocidad, o.giro);
+            (l.vida, l.posicion, l.velocidad, l.giros[0]) = (o.vida, o.posicion, o.velocidad, o.giro);
             if self.prestar(o.id, l, false)? { movidas.push(self.conocidas[&o.id].lugar as i32); }
         }
         for j in t.jugadores {
-            let p = j.datos.posicion;
-            if !self.conocidas.contains_key(&j.id) {
-                let lejos: f64 = (0..3).map(|i| (p[i] - aqui[i]).powi(2)).sum();
-                if lejos > VISTA * VISTA { continue; }
-                self.entrar(j)?;
-            }
+            // Aunque esté lejos: una criatura puede irse del mundo si no tiene a nadie cerca.
+            if !self.conocidas.contains_key(&j.id) { self.entrar(j)?; }
             self.actualizar(j)?;
             if self.prestar(j.id, j.datos, false)? { movidas.push(self.conocidas[&j.id].lugar as i32); }
         }
         if !self.conocidas.contains_key(&t.id) { self.llegar(t.id, t.tipo, t.datos.crecer, aqui)?; }
+        // Si no hizo Java su turno anterior, algo le pasó mientras tanto: se la montaron, la envenenaron, se abrió el mundo.
+        let seguida = propia.is_some_and(|p| t.hora - p.0 <= 1);
+        if !seguida || cruzar {
+            let todos = datos_de(juego, t.id).context("Horizon no tiene los datos de la criatura")?;
+            let lentos = self.lentos(&todos);
+            let c = self.conocidas.get_mut(&t.id).unwrap();
+            if !seguida || c.propia.as_ref().is_none_or(|p| p.datos != lentos) {
+                c.propia = Some(Propia { hora: t.hora, trozo, datos: lentos });
+                self.cargar(t.id, &todos)?;
+            }
+        }
         if self.prestar(t.id, t.datos, true)? { movidas.push(self.conocidas[&t.id].lugar as i32); }
         if let Some(g) = &t.golpe { self.golpear(t.id, g, t.hora - 1)?; }
 
@@ -497,14 +592,31 @@ impl Capa {
         movidas.extend(cambios);
         movidas.push(lugar as i32);
         self.respuestas.numeros(Respuestas::pos_lista(), &movidas);
-        if let Some(g) = &mut self.guion { writeln!(g.archivo, "hora {}\ntick {}", t.hora, t.id)?; }
+        self.respuestas.idas.clear();
         let args = [JValue::Long(Respuestas::pos_lista() as i64), JValue::Int(cuantas), JValue::Int(bloques), JValue::Int(1), JValue::Long(t.hora)];
         self.llamar(&self.servidor, "tick", "(JIIIJ)V", &args)?;
-        // Lo que suelte o cree la vaca lo hace Horizon a su manera; aquí no se duplica.
+        // Lo que nace en su turno nace en Horizon (Bloques.nacer). Si algo llegó por otro camino, aquí no se duplica.
         for (_, id) in std::mem::take(&mut self.respuestas.nacidas) {
             self.llamar(&self.servidor, "quitar", "(I)V", &[JValue::Int(id as i32)])?;
         }
+        let mut hecho = Hecho { datos: self.respuestas.ver(lugar), ..Default::default() };
+        let (datos, supo, resto) = self.despues(t.id, cruzar, &mut hecho)?;
 
+        if let Some(g) = &mut self.guion {
+            let ambiente = bloques::toques::ambiente(g.ambiente.is_empty());
+            if g.ambiente != ambiente { writeln!(g.archivo, "ambiente {ambiente}")?; g.ambiente = ambiente; }
+            write!(g.archivo, "{supo}hora {}\ntick {}\n", t.hora, t.id)?;
+            if !hecho.se_fue { writeln!(g.archivo, "criatura {}{}", t.id, hex(&crate::capa::datos(&hecho.datos, hecho.datos.posicion)))?; }
+            write!(g.archivo, "despues {} {} {}\n{resto}", t.id, resto.lines().count(), cruzar as i32)?;
+            g.archivo.flush()?;
+        }
+
+        // Las que Java quitó: ella misma, o una a la que hizo desaparecer.
+        for id in std::mem::take(&mut self.respuestas.idas) {
+            if self.conocidas.remove(&id).is_none() { continue; }
+            self.estados.remove(&id);
+            if let Some(e) = juego.entity(id) && !t.jugadores.iter().any(|j| j.id == id) { e.discard(juego); }
+        }
         // A quién empujó. Horizon suma esos empujones cuando le toque a cada una.
         let mut empujadas = Vec::new();
         for (&id, c) in &mut self.conocidas {
@@ -515,68 +627,86 @@ impl Capa {
             c.ultima = p;
         }
         empujadas.sort_unstable_by_key(|e| e.0);
+        hecho.empujones = empujadas.into_iter().map(|(_, id, v)| (id, v)).collect();
+        if hecho.se_fue { return Ok(hecho); }
 
-        let p = self.respuestas.ver(lugar);
-        if let Some(g) = &mut self.guion { writeln!(g.archivo, "criatura {}{}", t.id, hex(&datos(&p, p.posicion)))?; }
-        let (sonidos, herida) = self.despues(t.id)?;
-        if let Some(g) = &mut self.guion { g.archivo.flush()?; }
-        Ok(Hecho { datos: p, sonidos, herida, empujones: empujadas.into_iter().map(|(_, id, v)| (id, v)).collect() })
+        // Los datos que cambian poco, de Java a Horizon.
+        if let Some(d) = datos {
+            if let Some(e) = juego.entity(t.id) { e.merge_nbt(juego, d); }
+            if let Some(d) = datos_de(juego, t.id) {
+                let lentos = self.lentos(&d);
+                if let Some(p) = self.conocidas.get_mut(&t.id).and_then(|c| c.propia.as_mut()) { p.datos = lentos; }
+            }
+        }
+        if let Some(p) = self.conocidas.get_mut(&t.id).and_then(|c| c.propia.as_mut()) { (p.hora, p.trozo) = (t.hora, trozo); }
+        Ok(hecho)
+    }
+
+    /// Los datos que no viajan en cada turno por otro lado.
+    fn lentos(&self, d: &mod_api::Compound) -> mod_api::Compound {
+        let mut d = d.clone();
+        for k in &self.rapidos { d.remove(&k.as_str().into()); }
+        d
     }
 
     /// Los bloques que cambió Horizon desde el turno anterior: dónde, cuál había y cuál hay.
     /// Java tiene que enterarse, porque recuerda por dónde se puede caminar.
-    fn cambios(&mut self, turno: &Turno) -> Result<Vec<i32>> {
-        let sitios = |c: [i32; 3]| (-LADO..=LADO).flat_map(move |x| (-LADO..=LADO).flat_map(move |z| ALTO.map(move |y| (c[0] + x, c[1] + y, c[2] + z))));
+    fn cambios(&mut self, turno: &Turno, otro_sitio: bool) -> Result<Vec<i32>> {
         let w = turno.mundo;
+        let numeros = A_MINECRAFT.get().unwrap();
         let aqui = turno.datos.posicion.map(|v| v.floor() as i32);
-        let Some(t) = &mut self.terreno else {
-            let bloques: Vec<u32> = sitios(aqui).map(|(x, y, z)| w.bloque(x, y, z)).collect();
-            if let Some(g) = &mut self.guion {
-                g.vaca = turno.id;
-                for ((x, y, z), b) in sitios(aqui).zip(&bloques) {
-                    if *b != w.aire() { writeln!(g.archivo, "bloque {x} {y} {z} {}", g.a_minecraft[*b as usize])?; }
-                }
+        let en = |e: [i32; 3], i: usize| [(e[0] << 4) + (i & 15) as i32, (e[1] << 4) + (i >> 8) as i32, (e[2] << 4) + (i >> 4 & 15) as i32];
+        let tr = &mut self.terreno;
+        let mut olvidar = HashSet::new();
+        if let Some(g) = &mut self.guion {
+            if g.centro.is_none() {
+                // El árbitro recibe el terreno de los alrededores una sola vez, y después solo lo que cambie.
+                g.centro = Some(aqui);
+                let tramo = |c: i32, desde: i32, hasta: i32| ((c + desde) >> 4)..=((c + hasta) >> 4);
+                for x in tramo(aqui[0], -LADO, LADO) { for z in tramo(aqui[2], -LADO, LADO) { for y in tramo(aqui[1], *ALTO.start(), *ALTO.end()) {
+                    let (e, trozo) = ([x, y, z], w.trozo(x << 4, y << 4, z << 4));
+                    let mut texto = String::new();
+                    w.distintos(None, trozo.as_ref(), &mut |i, _, b| { let [x, y, z] = en(e, i); let _ = writeln!(texto, "bloque {x} {y} {z} {}", numeros[b as usize]); });
+                    g.archivo.write_all(texto.as_bytes())?;
+                    tr.trozos.insert(e, Vigilado { trozo, visto: i64::MAX });
+                } } }
                 writeln!(g.archivo, "listo")?;
+                tr.revision = w.revision();
+                return Ok(Vec::new());
             }
-            let trozos = Terreno::trozos_de(aqui).map(|[x, y, z]| w.trozo(x, y, z)).collect();
-            self.terreno = Some(Terreno { centro: aqui, bloques, revision: w.revision(), trozos });
-            return Ok(Vec::new());
-        };
-        if self.guion.is_some() && (aqui[0] - t.centro[0]).abs().max((aqui[2] - t.centro[2]).abs()) > LADO - 20 {
-            eprintln!("[rush] el guion termina aquí: la vaca se alejó del terreno copiado");
-            self.guion = None;
+        } else if otro_sitio {
+            let [cx, cy, cz] = aqui.map(|v| v >> 4);
+            for x in cx - TROZOS..=cx + TROZOS { for z in cz - TROZOS..=cz + TROZOS {
+                if !(cy - 1..=cy + 1).any(|y| tr.trozos.contains_key(&[x, y, z])) { olvidar.insert([x, z]); }
+                for y in cy - 1..=cy + 1 { tr.trozos.entry([x, y, z]).or_insert_with(|| Vigilado { trozo: w.trozo(x << 4, y << 4, z << 4), visto: 0 }).visto = turno.hora; }
+            } }
+            if turno.hora - tr.limpieza > 200 { tr.limpieza = turno.hora; tr.trozos.retain(|_, v| v.visto > turno.hora - 100); }
         }
         let mut v = Vec::new();
-        if t.revision == w.revision() { return Ok(v); }
-        t.revision = w.revision();
-        let c = t.centro;
-        let (ancho, alto) = ((2 * LADO + 1) as usize, (ALTO.end() - ALTO.start() + 1) as usize);
-        for (e, viejo) in Terreno::trozos_de(c).zip(&mut t.trozos) {
-            let nuevo = w.trozo(e[0], e[1], e[2]);
-            let el_mismo = match (&nuevo, &*viejo) {
-                (Some(a), Some(b)) => std::ptr::addr_eq(Arc::as_ptr(a), Arc::as_ptr(b)),
-                (None, None) => true,
-                _ => false,
-            };
-            if el_mismo { continue; }
-            *viejo = nuevo;
-            for x in e[0].max(c[0] - LADO)..=(e[0] + 15).min(c[0] + LADO) {
-                for z in e[2].max(c[2] - LADO)..=(e[2] + 15).min(c[2] + LADO) {
-                    for y in e[1].max(c[1] + ALTO.start())..=(e[1] + 15).min(c[1] + ALTO.end()) {
-                        let (dx, dz, dy) = ((x - c[0] + LADO) as usize, (z - c[2] + LADO) as usize, (y - c[1] - ALTO.start()) as usize);
-                        let b = &mut t.bloques[(dx * ancho + dz) * alto + dy];
-                        let ahora = w.bloque(x, y, z);
-                        if ahora == *b { continue; }
-                        if let Some(g) = &mut self.guion { writeln!(g.archivo, "bloque {x} {y} {z} {}", g.a_minecraft[ahora as usize])?; }
-                        v.extend([x, y, z, self.respuestas.a_minecraft[*b as usize], self.respuestas.a_minecraft[ahora as usize]]);
-                        *b = ahora;
-                    }
-                }
+        if tr.revision != w.revision() {
+            tr.revision = w.revision();
+            for (&e, viejo) in &mut tr.trozos {
+                let nuevo = w.trozo(e[0] << 4, e[1] << 4, e[2] << 4);
+                let el_mismo = match (&nuevo, &viejo.trozo) {
+                    (Some(a), Some(b)) => std::ptr::addr_eq(Arc::as_ptr(a), Arc::as_ptr(b)),
+                    (None, None) => true,
+                    _ => false,
+                };
+                if el_mismo { continue; }
+                let antes = v.len();
+                w.distintos(viejo.trozo.as_ref(), nuevo.as_ref(), &mut |i, habia, hay| { let [x, y, z] = en(e, i); v.extend([x, y, z, numeros[habia as usize], numeros[hay as usize]]); });
+                viejo.trozo = nuevo;
+                if let Some(g) = &mut self.guion { for c in v[antes..].chunks(5) { writeln!(g.archivo, "bloque {} {} {} {}", c[0], c[1], c[2], c[4])?; } }
+                else if v.len() - antes > 5 * MUCHOS || v.len() > LISTA / 2 { v.truncate(antes); olvidar.insert([e[0], e[2]]); }
             }
         }
+        for [x, z] in olvidar { self.llamar(&self.servidor, "olvidarChunk", "(II)V", &[JValue::Int(x), JValue::Int(z)])?; }
         Ok(v)
     }
 }
+
+/// Todo lo que Horizon guarda de una criatura.
+fn datos_de(juego: &mut dyn mod_api::ServerHost, id: u32) -> Option<mod_api::Compound> { juego.entity(id)?.nbt(juego) }
 
 /// Los números de la fase 7, en su mismo orden.
 fn datos(p: &Prestada, posicion: V3) -> Vec<f64> {
@@ -589,6 +719,8 @@ fn datos(p: &Prestada, posicion: V3) -> Vec<f64> {
     v
 }
 
+fn hex_de(b: &[u8]) -> String { b.iter().fold(String::with_capacity(2 * b.len()), |mut s, x| { write!(s, "{x:02x}").unwrap(); s }) }
+fn de_hex(s: &str) -> Result<Vec<u8>> { (0..s.len() / 2).map(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).map_err(Into::into)).collect() }
 fn hex(v: &[f64]) -> String { v.iter().fold(String::new(), |mut s, x| { write!(s, " {:x}", x.to_bits()).unwrap(); s }) }
 
 /// Para cada bloque de Minecraft, el número que le da Horizon. Se emparejan por su nombre y sus propiedades.
@@ -619,14 +751,20 @@ fn responder<T>(f: impl FnOnce(&mut Respuestas) -> T) -> T {
 }
 static ACTUAL: AtomicPtr<Respuestas> = AtomicPtr::new(std::ptr::null_mut());
 
+thread_local! {
+    /// El mundo de Horizon, mientras dura el turno de una criatura.
+    static MUNDO: Cell<Option<*const dyn Mundo>> = const { Cell::new(None) };
+}
+/// El número que le da Minecraft a cada bloque de Horizon.
+static A_MINECRAFT: OnceLock<Vec<i32>> = OnceLock::new();
+
 extern "C" fn bloque(x: i32, y: i32, z: i32) -> i32 {
-    // Si lo que corre es un bloque de un mod, atiende quien llamó a ese bloque.
-    if let Some(b) = bloques::leer(x, y, z) { return b; }
-    responder(|r| {
-        r.bloques += 1;
-        let m = r.mundo.expect("Java preguntó por un bloque fuera de un turno");
-        r.a_minecraft[unsafe { &*m }.bloque(x, y, z) as usize]
-    })
+    // Si a mitad del turno corre un bloque de un mod, atiende quien llamó a ese bloque.
+    if let Some(m) = MUNDO.get() && bloques::cuantas_manos() == 1 {
+        responder(|r| r.bloques += 1);
+        return A_MINECRAFT.get().unwrap()[unsafe { &*m }.bloque(x, y, z) as usize];
+    }
+    bloques::leer(x, y, z).expect("Java preguntó por un bloque fuera de un turno")
 }
 
 /// Horizon presta su mundo solo para leer. Se cuenta, y el bloque queda como estaba.
@@ -657,7 +795,11 @@ extern "C" fn nacio(lugar: i32, id: i32, _tipo: i32) {
 }
 
 extern "C" fn murio(lugar: i32) {
-    responder(|r| { r.zonas.quitar(lugar as u32); r.lugar.retain(|_, &mut l| l != lugar as u32); })
+    responder(|r| {
+        r.zonas.quitar(lugar as u32);
+        let id = r.lugar.iter().find(|(_, l)| **l == lugar as u32).map(|(&id, _)| id);
+        if let Some(id) = id { r.lugar.remove(&id); r.idas.push(id); }
+    })
 }
 
 /// En el orden de PreguntasRust.Direcciones.

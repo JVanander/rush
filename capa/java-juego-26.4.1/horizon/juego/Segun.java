@@ -28,6 +28,12 @@ final class Segun {
         return j.level().getServer().getCommands().suggestionBox().parse(texto, new ServerPlayerSuggestionContext(j)).computeSuggestions();
     }
 
+    /** La hora del día del mundo de arriba. */
+    static void hora(NivelServidor n, long tics) {
+        var reloj = n.clockManager().getInstance(n.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.WORLD_CLOCK).getOrThrow(net.minecraft.world.clock.WorldClocks.OVERWORLD));
+        Interno.poner(net.minecraft.world.clock.ServerClockManager.ServerClockInstance.class, "totalTicks", reloj, tics);
+    }
+
     /** Un dispensador de Minecraft, con los cambios que le hayan hecho los mods, que avisa cuando llega a lo de siempre. */
     static final class Sonda extends DispenserBlock {
         private Sonda() { super(null); } // nunca corre

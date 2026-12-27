@@ -78,14 +78,12 @@ public final class Repetidor {
         try (BufferedReader r = Files.newBufferedReader(Path.of(archivo))) {
             for (String l; (l = r.readLine()) != null; ) {
                 if (l.startsWith("orden ")) { numerar(l.substring(6).split(" ")); continue; }
+                if (l.startsWith("ambiente ")) { nivel.ambiente(l.substring(9)); continue; }
                 if (l.startsWith("nuestro ")) { nuestros.add(l.substring(8)); continue; }
                 if (!l.startsWith("entra ")) throw new IllegalStateException("no se entiende: " + l);
                 String[] t = l.split(" ");
                 Foto antes = new Foto(), despues = new Foto(), foto = antes;
-                Map<String, Integer> luz = new HashMap<>();
-                Testigo.criaturas.clear();
-                Testigo.cercanas.clear();
-                Testigo.jugadores.clear();
+                Testigo.olvidarLoQueSupo();
                 Huespedes.olvidar();
                 List<String> hechos = new ArrayList<>();
                 String sale = null;
@@ -98,17 +96,11 @@ public final class Repetidor {
                         case "mira" -> foto.miran.add(c);
                         case "jugador" -> foto.jugador = l.substring(8);
                         case "casilla" -> foto.casillas[Integer.parseInt(c[1])] = HexFormat.of().parseHex(c[2]);
-                        case "criatura" -> Testigo.criaturas.put(Integer.parseInt(c[1]), HexFormat.of().parseHex(c[2]));
-                        case "cerca" -> Testigo.cercanas.put(String.join(" ", Arrays.asList(c).subList(0, 8)), Arrays.stream(c).skip(8).mapToInt(Integer::parseInt).toArray());
-                        case "luz" -> luz.put(l.substring(0, l.lastIndexOf(' ')), Integer.parseInt(c[6]));
-                        case "esta" -> Testigo.jugadores.put(c[1], Arrays.stream(c).skip(2).mapToDouble(Double::parseDouble).toArray());
-                        case "casa" -> Testigo.casa = l;
                         case "sale" -> { sale = l; foto = despues; }
                         case "hizo" -> hechos.add(l.substring(5));
-                        default -> throw new IllegalStateException("no se entiende: " + l);
+                        default -> { if (!Testigo.supo(l)) throw new IllegalStateException("no se entiende: " + l); }
                     }
                 }
-                Testigo.luz = luz;
                 List<String> fallas = new ArrayList<>();
                 try { comparados += comparar(t, antes, despues, sale, hechos, fallas); }
                 catch (Throwable x) { fallas.add("Minecraft puro falló: " + x); if (mostradas == 0) x.printStackTrace(); }

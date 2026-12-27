@@ -73,6 +73,11 @@ fn mirando<T>(h: &dyn ClientHost, f: impl FnOnce() -> T) -> T {
     r
 }
 
+/// Corre el turno de una criatura, que puede pedirle a Horizon lo mismo que un bloque. `None` si Java no está.
+pub fn con_todo<T>(h: &mut dyn ServerHost, l: LevelRef, f: impl FnOnce() -> T) -> Option<T> { entrar(mano_todo(h, l), true, |_, _| Ok(f())) }
+/// Cuántas entradas hay abiertas, una dentro de otra.
+pub fn cuantas_manos() -> usize { PILA.with(|p| p.borrow().len()) }
+
 fn mano() -> Option<Mano> { PILA.with(|p| p.borrow().last().copied()) }
 
 impl Mano {
@@ -150,13 +155,13 @@ enum M { Adoptar, Nombres, Ganchos, GanchosObjeto, TicAzaroso, Tic, Vecino, AlPo
     Colocar, Colocado, Jugador, Casilla, Usar, Romper, TicEntidad, AntesDeQuitar, Pendiente, Vaciar, Efecto, Terminar, AlComer, Cerrar, Experiencia, Espera,
     // Desde aquí son de horizon.juego.Toques.
     UsoTic, SoltarUso, TocarCriatura, Pegar, Pisar, Caer, Dentro, Impacto, EfectoToca, EfectoTic, Comparador, Copiar, Dispensador, Botin, QueEscuchan, Rarezas, SeUne,
-    AntesDeRomper, Roto, GolpearBloque, GolpearCriatura, Entra, Sale, TicGeneral, Mensajes, Recibe, TicJugador, AvisaVecinos, Velocidad, Orbe,
+    AntesDeRomper, Roto, GolpearBloque, GolpearCriatura, Entra, Sale, TicGeneral, Mensajes, Recibe, TicJugador, AvisaVecinos, Velocidad, Orbe, Ambiente, Muere, Repone,
     // Y estos, de horizon.juego.Comandos.
     Comando, ComandoDeNadie }
 const DE_BLOQUES: usize = M::UsoTic as usize;
 const DE_TOQUES: usize = M::Comando as usize;
 
-const METODOS: [(&str, &str); 61] = [
+const METODOS: [(&str, &str); 64] = [
     ("adoptar", "()V"), ("nombres", "()Ljava/lang/String;"), ("ganchos", "(Ljava/lang/String;)I"), ("ganchosObjeto", "(Ljava/lang/String;)I"),
     ("ticAzaroso", "(IIIIJJ)J"), ("tic", "(IIIIJJ)J"), ("vecino", "(IIIIIZJJ)J"), ("alPoner", "(IIIIIZJJ)J"), ("forma", "(IIIIIIJ)I"),
     ("sobrevive", "(IIIIJ)Z"), ("aceptaHuesos", "(IIIIJ)Z"), ("hacenEfectoHuesos", "(IIIIJJ)J"), ("huesos", "(IIIIJJ)J"),
@@ -170,7 +175,8 @@ const METODOS: [(&str, &str); 61] = [
     ("dispensador", "(III[BJ)[B"), ("botin", "(Ljava/lang/String;Ljava/lang/String;IZLjava/lang/String;DDD[B[BJ)[B"), ("queEscuchan", "()I"),
     ("rarezas", "()Ljava/lang/String;"), ("seUne", "(IIIZ)I"),
     ("antesDeRomper", "(IIIIJJ)J"), ("roto", "(IIII[BJJ)J"), ("golpearBloque", "(IIIIJJ)J"), ("golpearCriatura", "(IJJ)J"), ("entra", "(Ljava/lang/String;IZJJ)J"), ("sale", "(JJJJ)J"), ("ticGeneral", "(IJJ)J"),
-    ("mensajes", "()I"), ("recibe", "(JJ)J"), ("ticJugador", "(JJ)J"), ("avisaVecinos", "(IIIIIJ)V"), ("velocidad", "(IIIIFJ)F"), ("orbe", "(IIIDDDJJ)J"),
+    ("mensajes", "()I"), ("recibe", "(JJ)J"), ("ticJugador", "(JJ)J"), ("avisaVecinos", "(IIIIIJ)V"), ("velocidad", "(IIIIFJ)F"), ("orbe", "(IIIDDDJJ)J"), ("ambiente", "(Ljava/lang/String;)V"),
+    ("muere", "(ILjava/lang/String;IJJ)J"), ("repone", "(IJJJ)J"),
     ("comando", "(Ljava/lang/String;IDDDFFJJ)J"), ("comandoDeNadie", "(Ljava/lang/String;IIDDDFFJJ)J"),
 ];
 
@@ -178,6 +184,12 @@ struct Java { vm: &'static JavaVM, clase: GlobalRef, toques: GlobalRef, comandos
 
 /// Vacío mientras Java arranca, y `None` si no pudo.
 static JAVA: OnceLock<Option<Java>> = OnceLock::new();
+/// Con mods, quien llega primero espera a que Java termine de arrancar, como en la pantalla de carga de Minecraft:
+/// si no, se perdería lo que el mod iba a hacer. Sin mods no hay nada que perder, y el mundo no espera a nadie.
+fn java() -> Option<&'static Java> {
+    static HAY_MODS: OnceLock<bool> = OnceLock::new();
+    if *HAY_MODS.get_or_init(|| std::env::var_os("RUSH_MODS").is_some_and(|m| !m.is_empty())) { JAVA.wait().as_ref() } else { JAVA.get()?.as_ref() }
+}
 static BLOQUES: OnceLock<HashMap<BlockKey, u32>> = OnceLock::new(); // qué le importa a cada bloque
 static OBJETOS: OnceLock<HashMap<ItemKey, u32>> = OnceLock::new();
 static PARTICULAS: OnceLock<HashMap<String, ParticleKey>> = OnceLock::new();
@@ -302,7 +314,7 @@ static CUENTA: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4]; // entradas, n
 /// `primero` dice si este momento sirve para adoptar el hilo; los que solo leen llegan desde cualquiera.
 fn entrar<T>(m: Mano, primero: bool, f: impl FnOnce(&Java, i64) -> Result<T>) -> Option<T> {
     static HILO: std::sync::Mutex<Option<ThreadId>> = std::sync::Mutex::new(None);
-    let j = JAVA.wait().as_ref()?;
+    let j = java()?;
     let anidado = PILA.with(|p| !p.borrow().is_empty());
     if !anidado {
         let yo = std::thread::current().id();
@@ -352,7 +364,7 @@ pub fn queja(e: &anyhow::Error) {
 }
 
 fn le_importa(s: BlockState, bit: u32) -> bool {
-    JAVA.wait();
+    java();
     BLOQUES.get().and_then(|b| b.get(&s.block())).is_some_and(|b| b & bit != 0)
 }
 
@@ -414,7 +426,7 @@ pub fn registrar(r: &mut dyn Registrar, lista: &str) {
                 for b in suyos.split(',') { let b = r.block_key(b); r.block_container_keeps_contents(&b); }
                 if let Err(e) = r.block_entity_part(&k, Bloque) { eprintln!("[rush] la entidad de bloque {tipo} queda sin conectar: {e:?}"); }
             }
-            (Some("componente" | "cambio" | "pestana" | "oficio"), ..) => {} // los usan `component_types`, `modify_default_components`, `edit_creative_mode_tab_contents` y `register_villager_professions`, en lib.rs
+            (Some("componente" | "cambio" | "pestana" | "oficio" | "criatura" | "momento"), ..) => {} // los usan `component_types`, `modify_default_components`, `edit_creative_mode_tab_contents` y `register_villager_professions`, en lib.rs
             (Some("proyectil"), Some(id), _) => { proyectiles.insert(id.to_string()); }
             (Some("turno"), Some(id), _) => con_turno.push(id),
             _ => {}
@@ -618,7 +630,7 @@ impl BlockPart for Bloque {
 #[mod_api::horizon_part]
 impl BlockEntityPart for Bloque {
     fn block_entity_ticks(&self, _: &dyn Host, e: &mut BlockEntityTicksEvent<'_>) {
-        JAVA.wait();
+        java();
         if PEDIDOS.get().and_then(|(b, _)| b.iter().find(|(_, id)| id == e.block)).and_then(|(k, _)| BLOQUES.get()?.get(k)).is_some_and(|b| b & ENTIDAD_CON_TIC != 0) { e.ticks = true; }
     }
 
@@ -716,7 +728,7 @@ impl ItemPart for Objeto {
 }
 
 fn objeto_importa(s: &ItemStack, bit: u32) -> bool {
-    JAVA.wait();
+    java();
     OBJETOS.get().and_then(|o| o.get(&s.item())).is_some_and(|b| b & bit != 0)
 }
 
@@ -751,7 +763,7 @@ pub fn al_terminar(h: HostSide, e: &mut LivingEntityUseItemFinishEvent<'_>) {
 
 /// Lo que llama `Hooks::consume_effect`: los efectos de comer que inventó un mod.
 pub fn al_comer(h: &mut dyn ServerHost, e: &mut ConsumeEffectEvent<'_>) {
-    if e.kind.starts_with("minecraft:") || JAVA.wait().is_none() { return; }
+    if e.kind.starts_with("minecraft:") || java().is_none() { return; }
     let Some((m, quien)) = el_que_actua(h) else { return };
     let Tag::Compound(datos) = e.data else { return };
     let mut datos = datos.clone();
@@ -1241,6 +1253,13 @@ extern "system" fn soltar(mut env: JNIEnv, _: JClass, item: JByteArray, x: jdoub
     if let Err(e) = l.spawn_item_with_motion(h, x, y, z, s, [vx, vy, vz], espera.max(0) as u32) { queja(&anyhow::anyhow!("no se pudo soltar un objeto: {e:?}")); }
 }
 
+extern "system" fn nacer(mut env: JNIEnv, _: JClass, cual: JString, x: jdouble, y: jdouble, z: jdouble, datos: JByteArray) -> jboolean {
+    let Some(Mano::Todo(h, _)) = mano() else { return 0 };
+    let cual = texto(&mut env, &cual);
+    let Some(datos) = env.convert_byte_array(&datos).ok().and_then(|b| de_bytes(&b)) else { return 0 };
+    unsafe { &mut *h }.summon("minecraft:overworld", &cual, [x, y, z], datos).is_some() as jboolean
+}
+
 extern "system" fn experiencia(_: JNIEnv, _: JClass, x: jdouble, y: jdouble, z: jdouble, cuanta: jint) {
     if let Some(Mano::Todo(h, l)) = mano() { l.award_experience(unsafe { &mut *h }, x, y, z, cuanta.max(0) as u32); }
 }
@@ -1349,6 +1368,7 @@ fn funciones() -> Vec<NativeMethod> {
         n("numeros", "(III[I)V", numeros_de_entidad as *mut c_void),
         n("quitarEntidad", "(III)V", quitar_entidad as *mut c_void),
         n("soltar", "([BDDDDDDI)V", soltar as *mut c_void),
+        n("nacer", "(Ljava/lang/String;DDD[B)Z", nacer as *mut c_void),
         n("experiencia", "(DDDI)V", experiencia as *mut c_void),
         n("casilla", "(I[B)V", casilla as *mut c_void),
         n("comida", "(IFFF)V", comida as *mut c_void),
