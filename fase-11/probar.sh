@@ -35,6 +35,12 @@ esperar() { # esperar SEGUNDOS TEXTO orden...    hasta que la respuesta traiga e
   local fin=$((SECONDS + $1)) texto=$2 r; shift 2
   while r=$("$@"); do grep -qE -- "$texto" <<< "$r" && break; [ $SECONDS -lt $fin ] || break; sleep 0.4; done; echo "$r"
 }
+# Que pasen esos segundos dentro del juego, tan rápido como pueda el equipo. No sirve para esperar algo del teclado, del ratón o de la pantalla.
+reloj() { orden "time query gametime" | grep -oE '[0-9]+' | tail -1; }
+pasar() {
+  local fin n; n=$(awk -v s="$1" 'BEGIN {print int(s * 20)}'); fin=$(($(reloj) + n)); hacer "tick sprint $n"
+  for _ in $(seq 400); do [ "$(reloj)" -ge $fin ] && break; sleep 0.05; done; hacer "tick sprint stop"
+}
 # Horizon no hace lo mismo con ventana que sin ella, así que una partida la abre de verdad, en una pantalla virtual que nadie ve.
 pantalla_virtual() {
   mkdir -m 700 "$Z/pantalla"
@@ -51,7 +57,7 @@ abrir() {
   for _ in $(seq 900); do [ "$(grep -acE 'Java (está listo|no arrancó)' "$SALIDA/$1.txt")" -ge "${2:-1}" ] && return; sleep 0.2; done
   echo "  FALLÓ  Java no arrancó en 3 minutos"; return 1
 }
-cerrar() { ctl quit > /dev/null; wait $JUEGO 2>/dev/null; rm -f "$Z/s.sock"; }
+cerrar() { ctl quit > /dev/null; wait $JUEGO 2>/dev/null; rm -f "$Z/s.sock"; [ -z "${AL_CERRAR:-}" ] || touch "$AL_CERRAR"; } # AL_CERRAR: le avisa a ../probar.sh que ya cabe otra partida
 partida() ( # partida NOMBRE escena...: varias escenas seguidas en un mismo Horizon
   local nombre=$1; shift
   # Los mundos van al disco: en muchos equipos /tmp vive en la memoria. Allá queda solo el canal para hablar con el juego.

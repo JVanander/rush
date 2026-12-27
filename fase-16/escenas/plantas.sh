@@ -10,7 +10,7 @@ for z in 0 2 4 6 8 10; do
 done
 i=0; for a in oak spruce birch jungle acacia cherry; do hacer "setblock $((20 + i % 2 * 7)) 200 $((-10 + i / 2 * 9)) ${a}_sapling"; i=$((i + 1)); done
 contar() { orden "execute store result storage rush:n n int 1 run fill $1 air replace $2" | grep -oE 'filled [0-9]+' | grep -oE '[0-9]+' || echo 0; }
-sleep 1; hacer "gamerule random_tick_speed 1500"; sleep 10; hacer "gamerule random_tick_speed 3"
+sleep 1; hacer "gamerule random_tick_speed 1500"; pasar 10; hacer "gamerule random_tick_speed 3"
 mas() { ver "$1" 'si' "$([ "${3:-0}" -gt "$2" ] && echo si || echo "no: ${3:-0}")"; }
 mas "la caña creció" 25 "$(contar "4 200 -12 4 203 12" sugar_cane)"
 mas "el cactus creció" 6 "$(contar "8 200 -12 8 203 -2" cactus)"

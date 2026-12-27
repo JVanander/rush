@@ -9,10 +9,10 @@ ver "y se va cuando el invocador muere" '!passed' "$(hay type=vex)"
 hacer "kill @e[type=vex]"; hacer "kill @e[type=item]"
 
 montar() { ctl interact-entity "$(ctl entities | tr '{' '\n' | grep "\"$1\"" | grep -oE '"id":[0-9]+' | head -1 | cut -d: -f2)"; }
-hacer 'summon horse 0 200 3 {Tame:1b,Silent:1b,equipment:{saddle:{id:"minecraft:saddle",count:1}}}'; sleep 0.7; ctl select 9 > /dev/null; montar minecraft:horse > /dev/null; sleep 1
-ver "el caballo con dueño queda marcado como montura" 'passed' "$(hay type=horse,tag=mountsstaystill_is_mount)"
-ctl key shift down > /dev/null; sleep 0.5; ctl key shift up > /dev/null; sleep 1
-ver "y al bajarse se queda quieto esperando" 'slowness' "$(orden "data get entity @e[type=horse,limit=1] active_effects")"
+hacer 'summon horse 0 200 3 {Tame:1b,Silent:1b,equipment:{saddle:{id:"minecraft:saddle",count:1}}}'; esperar 6 minecraft:horse ctl entities > /dev/null; sleep 0.3; ctl select 9 > /dev/null; montar minecraft:horse > /dev/null
+ver "el caballo con dueño queda marcado como montura" 'passed' "$(esperar 6 passed hay type=horse,tag=mountsstaystill_is_mount)"
+ctl key shift down > /dev/null; sleep 0.5; ctl key shift up > /dev/null
+ver "y al bajarse se queda quieto esperando" 'slowness' "$(esperar 6 slowness orden "data get entity @e[type=horse,limit=1] active_effects")"
 hacer "kill @e[type=horse]"; hacer "kill @e[type=item]"; ctl tp 0.5 200 0.5 > /dev/null
 
 hacer 'summon happy_ghast 0 201 5 {Silent:1b,equipment:{body:{id:"minecraft:red_harness",count:1}}}'; sleep 0.7; hacer "ride @s mount @e[type=happy_ghast,limit=1]"; sleep 1

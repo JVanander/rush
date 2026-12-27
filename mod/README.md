@@ -24,6 +24,7 @@ bash jugar.sh
 |---|---|
 | `bash build.sh` | Arma el mod sin ningún mod de Fabric: solo la vaca y sus pruebas |
 | `bash build.sh fabric-api.jar mod.jar [otros]` | Lo arma con esos mods adentro. Todos van en un solo programa, así que para agregar o quitar uno hay que repetirlo. El orden solo importa si dos traen el mismo archivo: gana el último |
+| `REPETIR=1 bash build.sh …` | Lo mismo, pero sin aprovechar nada de la vez anterior |
 | `bash jugar.sh` | Abre el juego con ventana. Tus mundos quedan en `local/partida`, y los ajustes de los mods en `local/partida/juego/config` |
 | `bash run.sh --jugador` | La prueba de la vaca, sin ventana. [Todas sus opciones](../fase-9/README.md#cómo-correrlo) |
 | `bash run.sh --criatura spider` | Lo mismo con otra especie, y con los mods que tenga puestos |
@@ -68,6 +69,7 @@ flowchart LR
 | `rush/src/tablero.rs` | Lo que los mods dibujan sobre las barras, la mira y los avisos |
 | `rush/src/enlace.rs` | Traduce entre los tipos internos de Horizon y datos sencillos |
 | `rush/src/mixins/` | Las funciones de Horizon que cambiamos |
+| `guardado.sh` | Guarda lo que hizo cada paso de `build.sh`, para no repetirlo si nada de lo que usa cambió |
 | `java.sh` | Compila el lado de Java, que está en [`capa/`](../capa/) |
 | `unir.py` | Junta la ficha del mod nativo con las de los mods de Fabric |
 | `lanzador.sh` | Ejecuta el lanzador oficial de Horizon con sus datos aparte |

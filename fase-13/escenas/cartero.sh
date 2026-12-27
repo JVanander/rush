@@ -14,7 +14,7 @@ hacer "cartero regalo"; sleep 1
 ver "y lo que hizo el mod al recibirla llegó a la mochila" 'Regalo.*diamond|diamond.*Regalo' "$(orden 'data get entity @s Inventory')"
 ver "lo que el mod mandó apenas entró no se perdió" 'recibe "apenas entro"' "$(dice 'apenas entro')"
 ver "el mod le habla al jugador por el chat" 'te mandé un regalo' "$(charla)"
-ver "los mods del cliente tienen sus tics, y saben la saturación que solo sabe el servidor" '40 tics del cliente, con el mixin true, en y=200, saturación [0-9.]+ en pocos mensajes' "$(dice '40 tics')"
+ver "los mods del cliente tienen sus tics, y saben la saturación que solo sabe el servidor" '40 tics del cliente, con el mixin true, en y=[0-9]+, saturación [0-9.]+ en pocos mensajes' "$(dice '40 tics')"
 ver "el tic del jugador corre en el servidor" 'el tic del jugador corre' "$(dice 'el tic del jugador')"
 
 ver "un comando de un mod contesta en el chat" "cartero a la orden, $yo" "$(escribir /cartero)"

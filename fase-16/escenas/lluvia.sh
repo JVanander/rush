@@ -12,7 +12,7 @@ edad() { # edad X: cuánto creció cada planta, en centésimas. Cuenta las de ca
   done
   echo "$((suma * 100 / (total ? total : 1))) $total"
 }
-sleep 1; hacer "gamerule random_tick_speed 300"; sleep 9; hacer "gamerule random_tick_speed 0"
+sleep 1; hacer "gamerule random_tick_speed 300"; pasar 9; hacer "gamerule random_tick_speed 0"
 read -r MOJADO N1 <<< "$(edad 4)"; read -r SECO N2 <<< "$(edad 28)"
 echo "         con lluvia, $N1 plantas crecieron $MOJADO centésimas de etapa en promedio; con techo, $N2 crecieron $SECO"
 ver "las dos parcelas crecieron" "si" "$([ "$SECO" -gt 40 ] && echo si || echo no)"

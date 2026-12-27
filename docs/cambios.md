@@ -4,13 +4,39 @@ Lo pequeño que va cambiando entre una fase y otra. Las entregas grandes tienen 
 
 ## Diciembre de 2026
 
+### Armar y probar tarda menos
+
+Medimos cada orden del armado y de las pruebas, con 98 mods, para ver en qué se iba el tiempo.
+
+| Qué | Antes | Ahora |
+|---|---:|---:|
+| Armar sin haber cambiado nada | 127 s | 4 s |
+| Armar todo desde cero | 127 s | 100 s |
+| Preparar un cambio en el código de Java | 5 s, a mano | 5 s, y `probar.sh` lo hace solo |
+| La ronda completa de pruebas | 556 s | 377 s |
+
+- **Lo que ya se hizo no se repite.** [`mod/build.sh`](../mod/build.sh) guarda lo que sale de cada paso junto con la huella de todo lo que usó. Si nada de eso cambió, lo copia. `REPETIR=1` lo hace todo de nuevo: lo comparamos, y el mod queda idéntico.
+- **Lo que no depende de nada va a la vez.** Eran cinco programas, varios en fila, y uno compilaba lo mismo por segunda vez.
+- **Los extractores escriben siempre en el mismo orden.** Antes cambiaba en cada corrida, y eso obligaba a compilar el juego sin motivo.
+- **El juego adelanta el reloj.** Una prueba que esperaba 15 segundos a que las criaturas vivieran un rato ahora le pide al juego que haga esos 300 ticks tan rápido como pueda. Las criaturas viven lo mismo.
+- **Se abre el juego 6 veces en vez de 8**, y la siguiente partida empieza mientras el árbitro revisa la anterior.
+
+No se quitó ninguna prueba: son las mismas 278, y el árbitro compara lo mismo. Tres fallaban a veces con el equipo ocupado, porque dependían de que algo pasara en un momento exacto. Dos ahora insisten hasta unos segundos, y la otra ya no exige a qué altura está el jugador, que se revisa en otra prueba.
+
+```bash
+bash probar.sh fallos               # solo las escenas que fallaron la última vez
+ARMAR=igual bash probar.sh 13:losas # arma con los mismos mods de antes, y prueba esa escena
+```
+
+Lo que no se pudo bajar: un cambio en el código de Rust cuesta unos 45 segundos. Un tercio es el lanzador de Horizon leyendo el código del juego, y el resto, compilar las funciones que tocamos.
+
 ### Instalar con una sola orden
 
 [`instalar.sh`](../instalar.sh) busca tu Minecraft, baja los mods probados y arma el juego. Después, [`mod/jugar.sh`](../mod/jugar.sh) lo abre con el lanzador oficial de Horizon, que pide una cuenta con Minecraft. Quien desarrolla puede saltarse ese paso con `--directo`.
 
 ### Todas las pruebas en una sola ronda
 
-Cada fase tenía sus pruebas y pedía armar el juego con sus propios mods. Ahora se arma una vez, con todos juntos, y [`probar.sh`](../probar.sh) corre las de las fases 11, 12, 13, 15 y 16 en unos diez minutos. Antes eran unos veinticinco.
+Cada fase tenía sus pruebas y pedía armar el juego con sus propios mods. Ahora se arma una vez, con todos juntos, y [`probar.sh`](../probar.sh) corre las de las fases 11, 12, 13, 15 y 16. Al principio tardaba unos diez minutos, y ahora poco más de seis. Con cada fase por su lado eran unos veinticinco.
 
 ```bash
 bash probar.sh               # todas

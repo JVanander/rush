@@ -38,8 +38,8 @@ ver "un devastador rompe la mata de tomate" '"state":"minecraft:air"' "$(ctl blo
 hacer "setblock 5 201 5 campfire"; hacer "setblock 5 200 5 farmersdelight:rice_bale"; sleep 0.5
 ver "sobre un fardo de arroz, la fogata hace señales de humo" 'signal_fire=true' "$(ctl block 5 201 5)"
 
-hacer "effect give @s hunger 4 120"; sleep 4.3; hacer "effect clear @s"; hacer "effect give @s instant_health 1 5"; hacer "damage @s 8"; sleep 0.3; antes=$(vida)
-hacer "effect give @s farmersdelight:comfort 60"; sleep 4.4; ver "con hambre, el confort cura" 'data: 1[34]\.' "$(vida)  (antes: $antes)"
+hacer "effect give @s hunger 4 120"; pasar 4.3; hacer "effect clear @s"; hacer "effect give @s instant_health 1 5"; hacer "damage @s 8"; sleep 0.3; antes=$(vida)
+hacer "effect give @s farmersdelight:comfort 60"; pasar 4.4; ver "con hambre, el confort cura" 'data: 1[34]\.' "$(vida)  (antes: $antes)"
 hacer "effect give @s saturation 1 20"; sleep 1.2; hacer "effect clear @s"; mano minecraft:bread; ctl look 0 -60 > /dev/null
 ctl use-item --hold 1.9 > /dev/null; ver "sin hambre no se puede comer pan" 'bread' "$(ctl inventory)"
 hacer "effect give @s farmersdelight:nourishment 60"; sleep 0.4; ctl use-item --hold 1.9 > /dev/null; sleep 0.4; ver "bien nutrido, sí" '!bread' "$(ctl inventory)"

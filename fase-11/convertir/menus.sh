@@ -16,11 +16,12 @@ export MINECRAFT_DIR MC_VERSION
 source ../../fase-2/rutas.sh
 
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-bash ../../mod/java.sh "$T/java" > "$T/java.txt" 2>&1 || { cat "$T/java.txt"; exit 1; }
-CP=$(cat "$T/java/classpath.txt"); mkdir -p "$T"/{mundo,juego} "$(dirname "$SALIDA")"
+# build.sh ya lo compiló y dice dónde quedó.
+[ -n "${JAVA_LADO:-}" ] || { JAVA_LADO=$T/java; bash ../../mod/java.sh "$T/java" > "$T/java.txt" 2>&1 || { cat "$T/java.txt"; exit 1; }; }
+CP=$(cat "$JAVA_LADO/classpath.txt"); mkdir -p "$T"/{mundo,juego} "$(dirname "$SALIDA")"
 cp Menus.java "$T/"; cd "$T/juego" # cada mod escribe sus ajustes donde corre el programa
 CARPETA_MUNDO=$T/mundo java -Xmx1500m -XX:TieredStopAtLevel=1 -XX:+UseSerialGC --enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow \
-  -cp "$CP" ../Menus.java "$MC_JAR" "$T/java/prueba.jar" "$(IFS=';'; echo "${mods[*]}")" "$T/juego" "$T/menus.txt" "$T/lanzables.txt" "$T/carteles.txt" "$T/comandos.txt"
+  -cp "$CP" ../Menus.java "$MC_JAR" "$JAVA_LADO/prueba.jar" "$(IFS=';'; echo "${mods[*]}")" "$T/juego" "$T/menus.txt" "$T/lanzables.txt" "$T/carteles.txt" "$T/comandos.txt"
 { grep . "$T/comandos.txt" || true; } > "$(dirname "$SALIDA")/comandos.txt"
 python3 -I - "$T/menus.txt" "$SALIDA" "$T/lanzables.txt" "$(dirname "$SALIDA")/lanzables.json" "$T/carteles.txt" "$(dirname "$SALIDA")/carteles.json" <<'P'
 import json, sys

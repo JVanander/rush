@@ -10,7 +10,7 @@ hacer "setblock 3 200 0 composter"; hacer "time set 26000"; hacer "gamerule adva
 hacer "summon villager 1 200 0 {$OFICIO,$VENDE,Xp:1,Brain:{memories:{\"minecraft:job_site\":{value:{pos:[I;3,200,0],dimension:\"minecraft:overworld\"}}}}}"; sleep 0.5
 vende() { orden "data get entity @e[type=villager,limit=1] Offers"; }
 ver "vende diamantes" 'diamond' "$(vende)"
-hacer "tick sprint 3000"; sleep 6 # llega a su puesto, y queda anotado qué día fue
+pasar 150 # llega a su puesto, y queda anotado qué día fue
 hacer "time set 50000"; hacer "tick sprint 3000"
 ver "al día siguiente trae otra cosa" 'Recipes.*emerald' "$(esperar 20 'Recipes: \[\{([^d]|d[^i]|di[^a])*$' vende | grep -v diamond)"
 hacer "tick sprint stop"; hacer "gamerule advance_time false"; hacer "time set noon"; hacer "kill @e[type=!player]"

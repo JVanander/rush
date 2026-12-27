@@ -15,7 +15,7 @@ ver "sin apoyo, la tabla se cae" '"state":"minecraft:air"' "$(ctl block 1 200 2)
 ver "y suelta la tabla y los repollos" 'cabbage".*cutting_board"|cutting_board".*cabbage"' "$(ctl entities 10 item; ctl inventory)"
 hacer "kill @e[type=item]"; hacer "clear @s"
 
-hacer "setblock -1 200 3 farmersdelight:apple_pie"; hacer "effect give @s hunger 5 255"; sleep 5.5
+hacer "setblock -1 200 3 farmersdelight:apple_pie"; hacer "effect give @s hunger 5 255"; pasar 5.5
 ctl select 9 > /dev/null; ctl interact -1 200 3 > /dev/null; sleep 0.5
 ver "la tarta se come por porciones" 'bites=1' "$(ctl block -1 200 3)"
 hacer "give @s farmersdelight:beef_stew"; sleep 0.5; ctl select farmersdelight:beef_stew > /dev/null

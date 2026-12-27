@@ -126,7 +126,10 @@ public final class Extractor {
             fichas.add(m);
         }
         o.add("mods", fichas);
-        o.add("bloques", lista(BuiltInRegistries.BLOCK, this::bloque));
+        // Por nombre: hay mods que registran sus bloques en un orden distinto cada vez.
+        JsonArray bloques = new JsonArray();
+        lista(BuiltInRegistries.BLOCK, this::bloque).asList().stream().sorted(java.util.Comparator.comparing(b -> b.getAsJsonObject().get("id").getAsString())).forEach(bloques::add);
+        o.add("bloques", bloques);
         o.add("objetos", lista(BuiltInRegistries.ITEM, this::objeto));
         o.add("reemplazos", reemplazos());
         o.add("entidades_bloque", lista(BuiltInRegistries.BLOCK_ENTITY_TYPE, t -> {
@@ -314,11 +317,13 @@ public final class Extractor {
     /** Solo lo que este objeto tiene distinto de un objeto cualquiera. */
     private JsonObject componentes(String id, DataComponentMap mapa) {
         JsonObject o = new JsonObject();
+        var enOrden = new java.util.TreeMap<String, JsonElement>(); // el del mapa cambia cada vez, y con otro orden habría que compilar de nuevo
         for (TypedDataComponent<?> c : mapa) {
             if (Objects.equals(DataComponents.COMMON_ITEM_COMPONENTS.get(c.type()), c.value())) continue;
             JsonElement v = codificar(id, c);
-            if (!v.isJsonNull()) o.add(BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(c.type()).toString(), v);
+            if (!v.isJsonNull()) enOrden.put(BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(c.type()).toString(), v);
         }
+        enOrden.forEach(o::add);
         return o;
     }
 

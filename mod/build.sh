@@ -43,29 +43,45 @@ for v in "$NIGHTLY" native-rush; do
 done
 printf '{"base": "%s", "horizon": "%s", "target": "client"}\n' "$NIGHTLY" "$HORIZON" > "$V/native-rush/native-mods.json"
 
-echo "==> 2/5 El lado de Java (el de la fase 7, para la $MC_VERSION)"
-SIN_HOST=1 bash ../fase-7/build.sh > /dev/null
-(
+source guardado.sh
+F=$PWD/../fase-11; mkdir -p build/fabric; JARS=(); [ ${#MODS[@]} -eq 0 ] || JARS=("$API" "${MODS[@]}")
+MC=$MINECRAFT_DIR/versions/$MC_VERSION/$MC_VERSION.jar
+
+echo "==> 2/5 El lado de Java, y lo que agregan los mods de Fabric"
+vaca() { # el de la fase 7, para la prueba de la vaca y para correr sin mods
+  SIN_HOST=1 bash ../fase-7/build.sh
   source ../fase-2/rutas.sh
   rm -rf build/clases; mkdir -p build/clases
   javac -proc:none -cp "$(cat ../fase-7/build/classpath.txt):$MC_JAR" -d build/clases $(find mod-campo -name '*.java')
   cp mod-campo/campo.mixins.json build/clases/
   jar --create --file build/mod-campo.jar -C build/clases .
-)
-bash java.sh > /dev/null
+  rm -rf build/fase-7; mkdir -p build/fase-7; cp ../fase-7/build/*.jar ../fase-7/build/classpath.txt build/fase-7/
+}
+guardado java "../capa ../fase-7/java java.sh $MC" "java" bash java.sh
+guardado vaca "../capa ../fase-7/java ../fase-7/build.sh mod-campo $MC" "mod-campo.jar fase-7" vaca & VACA=$!
 
-echo "==> 3/5 Lo que agregan los mods de Fabric"
 rm -rf build/paquete; rm -f build/mods.txt
 if [ ${#MODS[@]} -gt 0 ]; then
-  F=$PWD/../fase-11; mkdir -p build/fabric
-  # A la vez: ninguno necesita al otro.
-  SALIDA=$PWD/build/fabric/contenido.json bash "$F/extraer.sh" "$API" "${MODS[@]}" > build/fabric/extraer.txt 2>&1 & EXTRAER=$!
-  bash "$F/convertir/menus.sh" build/fabric/menus.json "$API" "${MODS[@]}" > build/fabric/menus.txt 2>&1 || { tail -20 build/fabric/menus.txt; exit 1; }
-  wait $EXTRAER || { tail -20 build/fabric/extraer.txt; exit 1; }
-  python3 "$F/convertir/convertir.py" build/fabric/contenido.json "$DATOS" build/paquete "${MODS[@]}" --menus build/fabric/menus.json --lanzables build/fabric/lanzables.json --carteles build/fabric/carteles.json
-  PAQUETE=$PWD/build/paquete SALIDA=$PWD/build/fabric bash "$F/datos/preparar.sh" "$API" "${MODS[@]}"
+  ESTOS=$(printf '%s ' "${JARS[@]}") # el orden cuenta: también va en la orden
+  # Los tres arrancan Minecraft con los mods, y ninguno necesita a los otros. Cada uno ocupa hasta 1,5 GB.
+  CARGA="$MC ../capa/java ../capa/java-fabric"
+  SALIDA=$PWD/build/fabric/contenido.json guardado contenido "$ESTOS $CARGA $F/extraer.sh $F/java" fabric/contenido.json bash "$F/extraer.sh" "${JARS[@]}" & CONTENIDO=$!
+  JAVA_LADO=$PWD/build/java guardado menus "$ESTOS build/java/prueba.jar build/java/capa-runtime.jar $F/convertir/Menus.java $F/convertir/menus.sh" "fabric/menus.json fabric/lanzables.json fabric/carteles.json fabric/comandos.txt" \
+    bash "$F/convertir/menus.sh" build/fabric/menus.json "${JARS[@]}" & MENUS=$!
+  [ "$(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo)" -ge 5000 ] || wait $CONTENIDO
+  SALIDA=$PWD/build/fabric/cosecha.json guardado cosecha "$ESTOS $CARGA $F/datos/cosechar.sh $F/datos/java" fabric/cosecha.json bash "$F/datos/cosechar.sh" "${JARS[@]}" & COSECHA=$!
+  wait $CONTENIDO; wait $MENUS; wait $COSECHA
+
+  echo "==> 3/5 Convertirlo a lo que entiende Horizon"
+  convertir() {
+    python3 "$F/convertir/convertir.py" build/fabric/contenido.json "$DATOS" build/paquete "${MODS[@]}" --menus build/fabric/menus.json --lanzables build/fabric/lanzables.json --carteles build/fabric/carteles.json
+    COSECHADO=1 PAQUETE=$PWD/build/paquete SALIDA=$PWD/build/fabric bash "$F/datos/preparar.sh" "${JARS[@]}"
+    { echo -n 'r##"'; python3 -I ../fase-11/convertir/lista.py build/fabric/contenido.json build/fabric/lanzables.json; cat build/fabric/comandos.txt; echo '"##'; } > build/fabric/contenido.rs
+  }
+  L=build/fabric; guardado convertir "$ESTOS $L/contenido.json $L/menus.json $L/lanzables.json $L/carteles.json $L/comandos.txt $L/cosecha.json $F/convertir $F/datos $DATOS/horizon-prepare.json" "paquete fabric" convertir
   printf '%s\n' "${MODS[@]}" "$API" > build/mods.txt # run.sh los carga desde aquí
 fi
+wait $VACA; mkdir -p ../fase-7/build; cp build/fase-7/* ../fase-7/build/
 
 echo "==> 4/5 Reunir el mod"
 rm -rf build/rush; mkdir -p build
@@ -75,7 +91,7 @@ if [ -d build/paquete ]; then
   for c in assets data; do [ ! -d build/paquete/$c ] || cp -r build/paquete/$c build/rush/; done # hay mods que no traen ninguno
   cp build/fabric/nativo.rs build/rush/src/
   # Horizon solo compila archivos .rs: las listas van dentro de uno.
-  { echo -n 'r##"'; python3 -I ../fase-11/convertir/lista.py build/fabric/contenido.json build/fabric/lanzables.json; cat build/fabric/comandos.txt; echo '"##'; } > build/rush/src/contenido.rs
+  cp build/fabric/contenido.rs build/rush/src/
   { echo -n 'r##"'; cat build/fabric/menus.json; echo '"##'; } > build/rush/src/menus.rs
   { echo -n 'r##"'; grep -E '^(criatura|momento)[|]' build/fabric/comandos.txt || true; echo '"##'; } > build/rush/src/especies.rs # a cuáles las mueve Java, y cuándo se le pregunta por las demás
   python3 -I unir.py build/paquete/horizon-mod.toml build/rush/horizon-mod.toml
@@ -85,8 +101,15 @@ fi
 [ -f rush/Cargo.lock ] || { bash lanzador.sh native-lock "$PWD/build/rush"; cp build/rush/Cargo.lock rush/; }
 
 echo "==> 5/5 Compilar el mod con el lanzador"
-bash lanzador.sh native-build "$PWD/build/rush" --version native-rush --profile optimized --trust-native-code 2>&1 | tee build/compilar.txt
-JUEGO=$(sed -n 's/^\(native-[^ ]*\) built.*/\1/p' build/compilar.txt)
-[ -n "$JUEGO" ] || { echo "No se pudo compilar; mira $D/casa/native/build.log"; exit 1; }
+LLAVE=$GUARDADO/juego/$(cd build/rush && huella .)-${HORIZON:0:7}
+JUEGO=$(cat "$LLAVE" 2>/dev/null || true)
+if [ -z "${REPETIR:-}" ] && [ -n "$JUEGO" ] && [ -x "$V/$JUEGO/horizon-client" ]; then echo "    igual que la otra vez"
+else
+  bash lanzador.sh native-build "$PWD/build/rush" --version native-rush --profile optimized --trust-native-code 2>&1 | tee build/compilar.txt
+  JUEGO=$(sed -n 's/^\(native-[^ ]*\) built.*/\1/p' build/compilar.txt)
+  [ -n "$JUEGO" ] || { echo "No se pudo compilar; mira $D/casa/native/build.log"; exit 1; }
+  mkdir -p "$GUARDADO/juego"; echo "$JUEGO" > "$LLAVE"
+fi
 ln -sfn "$V/$JUEGO" build/juego
+touch build/compilado # ../probar.sh mira si algo cambió después
 echo; echo "Listo. Para jugar:  bash jugar.sh      Para repetir la prueba de la vaca:  bash run.sh --jugador"

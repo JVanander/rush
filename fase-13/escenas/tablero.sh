@@ -10,7 +10,7 @@ mano() { hacer "item replace entity @s hotbar.0 with $1"; sleep 0.6; }
 late() { local n m=0 q; for n in 1 2 3 4; do foto late; q=$(cambio "$1" late "${@:2}"); [ "$q" -le $m ] || m=$q; sleep 0.23; done; echo $m; }
 
 ctl options-set chatVisibility 2 > /dev/null; ctl select 1 > /dev/null; ctl look 0 60 > /dev/null; hacer "gamerule natural_health_regeneration false"
-hacer "effect give @s hunger 4 80 true"; sleep 4.5; hacer "damage @s 6"; sleep 1.5; hacer "effect clear @s"; hacer "effect give @s resistance 600 4 true"; sleep 1
+hacer "effect give @s hunger 4 80 true"; pasar 4.5; hacer "damage @s 6"; sleep 1.5; hacer "effect clear @s"; hacer "effect give @s resistance 600 4 true"; sleep 1
 mano air; foto nada; sleep 0.4; foto nada2
 ver "con la mano vacía, las barras están quietas" '^0 0$' "$(cambio nada nada2 "${corazones[@]}") $(cambio nada nada2 "${muslos[@]}")"
 mano "stone 1"; ver "una piedra no quita el hambre" '^0$' "$(late nada "${muslos[@]}")"
@@ -18,7 +18,7 @@ mano "cooked_beef 5"; ver "con un bistec en la mano se ve cuánta hambre quitar�
 mano air; foto sin
 hacer "gamemode creative"; sleep 0.6; foto creativo; ver "en creativo no hay barras" '^([3-9][0-9]|100)$' "$(cambio sin creativo "${corazones[@]}")"; hacer "gamemode survival"; sleep 0.4
 hacer "effect give @s saturation 1 20 true"; sleep 1.5; hacer "effect clear @s saturation"; foto lleno
-hacer "effect give @s hunger 3 60 true"; sleep 3.4; hacer "effect clear @s hunger"; sleep 0.5; foto gastado
+hacer "effect give @s hunger 3 60 true"; pasar 3.4; hacer "effect clear @s hunger"; sleep 0.5; foto gastado
 ver "lleno, un borde dorado cuenta la saturación, que Minecraft no muestra" '^([3-9]|[1-9][0-9])$' "$(cambio lleno gastado "${muslos[@]}")"
 
 globo() { hacer "item replace entity @s inventory.4 with $1"; ctl open-inventory > /dev/null; sleep 0.8; foto "$2"; ctl close > /dev/null; sleep 0.3; }

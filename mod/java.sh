@@ -22,10 +22,10 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 mkdir -p "$T"/{capa,mundo,listo}
 # Aquí no va META-INF/services: con mods de Fabric, el servicio de Mixin es el de Fabric Loader.
 javac -proc:none -Xlint:-deprecation -cp "$CP" -d "$T/capa" $(find ../capa/java ../capa/java-fabric -name '*.java')
-jar --create --file "$T/listo/capa-runtime.jar" -C "$T/capa" .
+jar --create --date=2026-01-01T00:00:00Z --file "$T/listo/capa-runtime.jar" -C "$T/capa" .
 javac -proc:none -cp "$CP:$MC_JAR:$T/capa" -d "$T/mundo" $(find ../capa/java-juego "$CAPA_VERSION" ../capa/java-cliente ../capa/java-pantalla/horizon ../capa/java-mixins ../capa/java-arbitro ../fase-7/java/mundo -name '*.java')
 cp ../fase-7/java/mundo/azar.mixins.json ../capa/java-mixins/capa.mixins.json "$T/mundo/"
-jar --create --file "$T/listo/prueba.jar" -C "$T/mundo" .
+jar --create --date=2026-01-01T00:00:00Z --file "$T/listo/prueba.jar" -C "$T/mundo" .
 echo "$SALIDA/capa-runtime.jar:$CP" > "$T/listo/classpath.txt"
 mkdir -p "$SALIDA"; mv "$T"/listo/* "$SALIDA/"
 echo "Java listo en $SALIDA"

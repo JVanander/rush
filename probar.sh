@@ -4,32 +4,39 @@
 #   bash probar.sh                 todas
 #   bash probar.sh 13 16           solo las de esas fases
 #   bash probar.sh 13:losas,arbol  solo esas escenas
+#   bash probar.sh fallos          solo las escenas que fallaron la última vez
 #   ARMAR=lista.txt bash probar.sh ...   antes arma el juego con los mods de esa lista (un jar por renglón)
+#   ARMAR=igual bash probar.sh ...       lo arma con los mismos mods de la última vez
 #
-# Van dos partidas a la vez, o una si hay poca memoria. Cada una ocupa unos 3 GB.
+# Si cambiaste el código de Java, lo compila antes de empezar (5 s). El de Rust y los extractores necesitan ARMAR.
+#
+# Van tres partidas a la vez, o las que quepan en la memoria. Cada una ocupa unos 3 GB. A_LA_VEZ=2 pone otro tope.
 set -uo pipefail
 cd "$(dirname "$0")"; R=$PWD; S=${SALIDA:-$R/local/ronda}; mkdir -p "$S"; antes=$SECONDS
 if [ -n "${ARMAR:-}" ]; then
+  [ "$ARMAR" != igual ] || { cp mod/build/mods.txt "$S/mods.txt"; ARMAR=$S/mods.txt; }
   echo "Armando el juego con $(wc -l < "$ARMAR") mods"
   xargs -a "$ARMAR" nice bash mod/build.sh > "$S/armar.txt" 2>&1 || { tail -15 "$S/armar.txt"; exit 1; }
   echo "Listo en $((SECONDS - antes)) s"
+else
+  nuevo() { local a=$1; shift; [ -n "$(find "$@" -type f -newer "$a" -not -path '*/build/*' -not -path '*/__pycache__/*' -print -quit)" ]; }
+  if nuevo mod/build/java/prueba.jar capa fase-7/java mod/java.sh; then echo "Cambió el código de Java: lo compilo"; bash mod/java.sh > "$S/java.txt" 2>&1 || { cat "$S/java.txt"; exit 1; }; fi
+  ! nuevo mod/build/compilado mod/rush fase-11/{java,convertir,datos} || echo "Ojo: cambió código que va dentro del juego (Rust o extractores). Para probarlo: ARMAR=igual bash probar.sh ..."
 fi
 
 # Las más largas primero, para que ninguna quede sola al final.
 PARTIDAS=(
-  "15 mods      golem calamar arana conejo manada aldeano"
-  "13 mensajes  cartero arbol losas experiencia tablero"
+  "15 criaturas golem calamar arana conejo manada aldeano especies"
   "11 cocina    criaturas olla carteles guardar"
+  "12 datos     datos paquetes objetos mesa beautify campanas llave mas_cocina"
+  "13 mensajes  cartero arbol losas experiencia tablero"
   "11 campo     mesa huerta vaca dibujos"
-  "15 todas     especies"
-  "12 datos     datos paquetes objetos mesa"
   "16 bloques   lluvia arbusto farol cercas plantas"
-  "12 muebles   beautify campanas llave mas_cocina"
 )
 
 jugar() { # jugar FASE NOMBRE escena...
   local fase=$1 nombre=$2 t=$SECONDS; shift 2
-  export ESCENAS=$R/fase-$fase/escenas SALIDA=$S/$fase-$nombre VENTANA=
+  export ESCENAS=$R/fase-$fase/escenas SALIDA=$S/$fase-$nombre VENTANA= AL_CERRAR=$S/$fase-$nombre.cerrada
   case $fase-$nombre in
     11-campo) VENTANA=$1 ;; # esta abre la ventana de verdad, en una pantalla que no se ve
     13-*) export AJUSTES=$R/fase-13/ajustes ;;
@@ -44,6 +51,11 @@ libre() { awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo; }
 lista=()
 if [ $# -eq 0 ]; then lista=("${PARTIDAS[@]}")
 else
+  if [ "$1" = fallos ]; then # cada escena que falló, con las de su fase
+    set -- $(cd "$S" && xargs -a ultima.txt awk '/^== /{e = $2} /^  FALLÓ/ && e != "árbitro" {f = FILENAME; sub(/-.*/, "", f); if (!v[f, e]++) d[f] = d[f] (d[f] ? "," : "") e} END {for (f in d) print f ":" d[f]}' /dev/null)
+    [ $# -gt 0 ] || { echo "La última vez no falló ninguna escena."; exit 0; }
+    echo "Repito: $*"
+  fi
   for p in "$@"; do
     if [[ $p == *:* ]]; then lista+=("${p%%:*} sueltas ${p#*:}")
     else for l in "${PARTIDAS[@]}"; do [ "${l%% *}" != "$p" ] || lista+=("$l"); done; fi
@@ -51,15 +63,20 @@ else
 fi
 [ ${#lista[@]} -gt 0 ] || { sed -n '2,9p' "$0"; exit 1; }
 
+# Una partida que ya cerró Horizon solo está comparando con Minecraft puro, que ocupa la mitad: no cuenta para el tope.
+jugando() { local n c=0; for n in "${!proceso[@]}"; do [ -e "$S/$n.cerrada" ] || ! kill -0 "${proceso[$n]}" 2>/dev/null || c=$((c + 1)); done; echo $c; }
+# Lo que falta por ocupar: una partida tarda unos 25 s en pedir toda su memoria.
+apartado() { local n c=0; for n in "${!proceso[@]}"; do [ $((SECONDS - ${desde[$n]})) -ge 25 ] || c=$((c + 3000 - 120 * (SECONDS - ${desde[$n]}))); done; echo $c; }
+declare -A proceso desde
 for l in "${lista[@]}"; do
-  while [ "$(jobs -rp | wc -l)" -ge "${A_LA_VEZ:-2}" ]; do wait -n; done
-  # La anterior tarda en ocupar lo suyo. Si no cabe otra, se espera a que termine.
-  if [ -n "$(jobs -rp)" ]; then sleep 15; while [ -n "$(jobs -rp)" ] && [ "$(libre)" -lt 3800 ]; do sleep 2; done; fi
-  read -ra partes <<< "${l//,/ }"
-  jugar "${partes[@]}" &
-  nombres+=("${partes[0]}-${partes[1]}")
+  read -ra partes <<< "${l//,/ }"; n=${partes[0]}-${partes[1]}; rm -f "$S/$n.cerrada"
+  while [ "$(jugando)" -gt 0 ] && { [ "$(jugando)" -ge "${A_LA_VEZ:-3}" ] || [ $(($(libre) - $(apartado))) -lt 3800 ]; }; do sleep 1; done
+  [ "$(jugando)" -eq 0 ] || sleep 4 # que no arranquen todas en el mismo momento
+  jugar "${partes[@]}" & proceso[$n]=$!; desde[$n]=$SECONDS
+  nombres+=("$n")
 done
 wait
+printf '%s.log\n' "${nombres[@]}" > "$S/ultima.txt" # de aquí sale «probar.sh fallos»
 echo; mal=0
 for n in "${nombres[@]}"; do
   grep -hE -A1 '^  FALLÓ' "$S/$n.log" | sed "s/^/$n /" | cut -c1-300

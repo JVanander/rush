@@ -124,7 +124,7 @@ public final class Cosecha {
             }
             r.add(h.key().identifier().toString(), b);
         });
-        lista.listTags().forEach(t -> {
+        lista.listTags().sorted(java.util.Comparator.comparing(t -> t.key().location().toString())).forEach(t -> {
             JsonArray ids = new JsonArray();
             t.forEach(h -> h.unwrapKey().ifPresent(k -> ids.add(k.identifier().toString())));
             etiquetas.add(t.key().location().toString(), ids);
