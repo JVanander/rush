@@ -40,7 +40,9 @@ def contenido(c, solo, cuantos):
         yield "limpia"
         for b in bloques[:cuantos]:
             yield "/setblock 0 200 3 air"
-            if b in objetos: yield from (f"mano {b}", "apunta 0.5 200 3.5", "usa", "mano air")
+            if b in objetos:
+                # Al colocar un cartel se abre su editor. Cerrarlo antes de intentar usar el bloque.
+                yield from (f"mano {b}", "apunta 0.5 200 3.5", "usa", "mano air", "espera 0.15", "cierra")
             else: yield f"/setblock 0 200 3 {b}"
             yield from ("espera 0.1", "apunta 0.5 200.3 3.5", "usa", "espera 0.15", "cierra", "pega 0.2", "/setblock 0 200 3 air destroy")
         if sueltos: yield from ("limpia", "/summon cow 0.5 200 2.5 {NoAI:1b}", "/setblock 2 200 2 dirt")

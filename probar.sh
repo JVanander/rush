@@ -12,7 +12,12 @@
 #
 # Van tres partidas a la vez, o las que quepan en la memoria. Cada una ocupa unos 3 GB. A_LA_VEZ=2 pone otro tope.
 set -uo pipefail
-cd "$(dirname "$0")"; R=$PWD; S=${SALIDA:-$R/local/ronda}; mkdir -p "$S"; antes=$SECONDS
+cd "$(dirname "$0")" || exit 1
+R=$PWD; S=${SALIDA:-$R/local/ronda}; mkdir -p "$S" || exit 1
+S=$(realpath "$S") || exit 1
+exec 9<"$S" || exit 1
+flock -n 9 || { echo "Ya hay una ronda en $S. Usa otra carpeta con SALIDA."; exit 1; }
+antes=$SECONDS
 if [ -n "${ARMAR:-}" ]; then
   [ "$ARMAR" != igual ] || { cp mod/build/mods.txt "$S/mods.txt"; ARMAR=$S/mods.txt; }
   echo "Armando el juego con $(wc -l < "$ARMAR") mods"
@@ -47,8 +52,19 @@ jugar() { # jugar FASE NOMBRE escena...
     20-*) export TECLAS="key.rush.key.crawl:key.keyboard.c" RUSH_OYE=1 ;;
   esac
   rm -rf "$SALIDA"; mkdir -p "$SALIDA"
-  bash fase-11/probar.sh "$@" > "$S/$fase-$nombre.log" 2>&1
-  echo "fase $fase, $nombre: $(grep -c '^  bien' "$S/$fase-$nombre.log") bien, $(grep -c '^  FALLÓ' "$S/$fase-$nombre.log") fallos, $((SECONDS - t)) s"
+  local log=$S/$fase-$nombre.log estado=0
+  bash fase-11/probar.sh "$@" > "$log" 2>&1 || estado=$?
+  if ! grep -q '^  FALLÓ' "$log"; then
+    if [ "$estado" -ne 0 ]; then echo "  FALLÓ  la partida terminó con código $estado" >> "$log"; fi
+    # Una escena que se interrumpe puede dejar un resumen válido de las anteriores.
+    local escena
+    for escena in "$@"; do
+      if ! awk -v nombre="$escena" '/^== / {activa = ($2 == nombre)} activa && /^  bien/ {bien = 1} END {exit !bien}' "$log"; then
+        printf '== %s\n  FALLÓ  la escena quedó sin comprobaciones\n' "$escena" >> "$log"
+      fi
+    done
+  fi
+  echo "fase $fase, $nombre: $(grep -c '^  bien' "$log") bien, $(grep -c '^  FALLÓ' "$log") fallos, $((SECONDS - t)) s"
 }
 libre() { awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo; }
 
@@ -56,13 +72,46 @@ lista=()
 if [ $# -eq 0 ]; then lista=("${PARTIDAS[@]}")
 else
   if [ "$1" = fallos ]; then # cada escena que falló, con las de su fase; si fue el árbitro, la fase entera
-    set -- $(cd "$S" && xargs -a ultima.txt awk '/^== /{e = $2} /^  FALLÓ/ {f = FILENAME; sub(/-.*/, "", f); if (e == "árbitro") todo[f] = 1; else if (!v[f, e]++) d[f] = d[f] (d[f] ? "," : "") e} END {for (f in todo) {print f; delete d[f]} for (f in d) print f ":" d[f]}' /dev/null)
+    pendientes=$(cd "$S" && xargs -a ultima.txt awk '
+      FNR == 1 { escena = ""; fase = FILENAME; sub(/-.*/, "", fase) }
+      /^== / { escena = $2 }
+      /^  FALLÓ/ {
+        if (!escena || escena == "árbitro") completa[fase] = 1
+        else if (!vista[fase, escena]++) {
+          escenas[fase] = escenas[fase] (escenas[fase] ? "," : "") escena
+        }
+      }
+      END {
+        for (f in completa) { print f; delete escenas[f] }
+        for (f in escenas) print f ":" escenas[f]
+      }' /dev/null) || exit 1
+    set -- $pendientes
     [ $# -gt 0 ] || { echo "La última vez no falló ninguna escena."; exit 0; }
     echo "Repito: $*"
   fi
+  # Una sola partida «sueltas» por fase. Dos con el mismo nombre se pisan el mundo y el registro.
+  declare -A sueltas completas
   for p in "$@"; do
-    if [[ $p == *:* ]]; then lista+=("${p%%:*} sueltas ${p#*:}")
-    else for l in "${PARTIDAS[@]}"; do [ "${l%% *}" != "$p" ] || lista+=("$l"); done; fi
+    [[ $p =~ ^[0-9]+(:[[:alnum:]_-]+(,[[:alnum:]_-]+)*)?$ ]] || { echo "Selección inválida: $p"; exit 1; }
+    fase=${p%%:*}
+    if [[ $p == *:* ]]; then
+      IFS=, read -ra escenas <<< "${p#*:}"
+      for escena in "${escenas[@]}"; do
+        [ -f "fase-$fase/escenas/$escena.sh" ] || { echo "Escena desconocida: $fase:$escena"; exit 1; }
+      done
+      if [[ -z ${sueltas[$fase]+x} ]]; then
+        sueltas[$fase]=${#lista[@]}
+        lista+=("$fase sueltas")
+      fi
+      lista[${sueltas[$fase]}]+=" ${escenas[*]}"
+    elif [[ -z ${completas[$fase]+x} ]]; then
+      for l in "${PARTIDAS[@]}"; do
+        [ "${l%% *}" = "$fase" ] || continue
+        lista+=("$l")
+        completas[$fase]=1
+      done
+      [[ -n ${completas[$fase]+x} ]] || { echo "Fase desconocida: $fase"; exit 1; }
+    fi
   done
 fi
 [ ${#lista[@]} -gt 0 ] || { sed -n '2,9p' "$0"; exit 1; }
@@ -73,7 +122,7 @@ jugando() { local n c=0; for n in "${!proceso[@]}"; do [ -e "$S/$n.cerrada" ] ||
 apartado() { local n c=0; for n in "${!proceso[@]}"; do [ $((SECONDS - ${desde[$n]})) -ge 25 ] || c=$((c + 3000 - 120 * (SECONDS - ${desde[$n]}))); done; echo $c; }
 declare -A proceso desde
 for l in "${lista[@]}"; do
-  read -ra partes <<< "${l//,/ }"; n=${partes[0]}-${partes[1]}; rm -f "$S/$n.cerrada"
+  read -ra partes <<< "$l"; n=${partes[0]}-${partes[1]}; rm -f "$S/$n.cerrada"
   while [ "$(jugando)" -gt 0 ] && { [ "$(jugando)" -ge "${A_LA_VEZ:-3}" ] || [ $(($(libre) - $(apartado))) -lt 3800 ]; }; do sleep 1; done
   [ "$(jugando)" -eq 0 ] || sleep 4 # que no arranquen todas en el mismo momento
   jugar "${partes[@]}" & proceso[$n]=$!; desde[$n]=$SECONDS

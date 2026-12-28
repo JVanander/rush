@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
+import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -59,7 +60,8 @@ public final class Robot implements ClientModInitializer {
                 if (!creado && mc.gui.overlay() == null && mc.gui.screen() instanceof TitleScreen) { creado = true; mundo(mc); }
                 return;
             }
-            if (mc.player == null) return;
+            // Ya puede haber jugador y mundo mientras la pantalla de carga sigue capturando los clics.
+            if (mc.player == null || mc.gui.screen() instanceof LevelLoadingScreen) return;
             if (espera > 0) {
                 // Minecraft solo deja picar si el ratón es suyo, y esta ventana no la mira nadie.
                 Field f = MouseHandler.class.getDeclaredField("mouseGrabbed");

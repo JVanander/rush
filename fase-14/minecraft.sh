@@ -32,5 +32,9 @@ env -u DISPLAY -u RUSH_GUION_BLOQUES XDG_RUNTIME_DIR="$Z/pantalla" WAYLAND_DISPL
   -Dfabric.debug.disableClassPathIsolation=true -Dfabric.gameJarPath="$MC_JAR" -Dfabric.addMods="$(IFS=:; echo "${MODS[*]}:$F/robot/build/robot.jar")" \
   -cp "$CP:$MC_JAR" net.fabricmc.loader.impl.launch.knot.KnotClient --username Robot --version "$MC_VERSION" --gameDir "$T/juego" --assetsDir "$T/recursos" --assetIndex "$INDICE" \
   --uuid 00000000000000000000000000000001 --accessToken 0 --width 854 --height 480 > "$S/minecraft.txt" 2>&1 &
-JUEGO=$!; wait $JUEGO || true
-tail -1 "$S/robot.txt" 2>/dev/null | grep -q ' fin$' || { echo "Minecraft no terminó la vuelta:"; grep -aE 'ERROR|FATAL|Exception|error ' "$S/minecraft.txt" "$S/robot.txt" 2>/dev/null | head -12 | cut -c1-260; exit 1; }
+JUEGO=$!
+estado=0
+wait "$JUEGO" || estado=$?
+JUEGO=""
+tail -1 "$S/robot.txt" 2>/dev/null | grep -qE '^[0-9]+ fin$' || { echo "Minecraft no terminó la vuelta:"; grep -aE 'ERROR|FATAL|Exception|error ' "$S/minecraft.txt" "$S/robot.txt" 2>/dev/null | head -12 | cut -c1-260; exit 1; }
+exit "$estado"

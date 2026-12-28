@@ -144,6 +144,10 @@ bash fase-14/probar.sh                          # unos cinco minutos con 97 arch
 | `bash probar.sh general` | Solo esa vuelta |
 | `bash probar.sh ver takeaseat` | Función por función, qué corrió de ese mod en cada juego, y en qué paso |
 
+La orden devuelve **0** cuando las vueltas terminan bien. Si falta una traza, un contador o la tabla, devuelve **1**. Si hay datos para comparar pero falló una partida, el árbitro encontró diferencias o el robot perdió una acción, devuelve **3** y marca la tabla como diagnóstico. Revisa los archivos `robot.txt`, `minecraft.log` y `horizon.log` de esa vuelta. El choque de los dos mods del gólem de cobre puede producir este último resultado.
+
+`ver` consulta las vueltas de la última medición en esa carpeta. Para conservar varias mediciones, usa una carpeta por prueba con `SALIDA` y repite ese valor al consultar. Compara las mismas vueltas con la misma lista de mods. El mod de prueba `cartero` de la fase 13 se usa en la ronda de escenas y se excluye de esta comparación.
+
 El robot juega en una pantalla que nadie ve, y para eso usa `kwin_wayland`, que viene con el escritorio KDE. También necesita los sonidos y las letras de tu Minecraft, que solo se leen: si están en otro lanzador, indícalo con `ASSETS=/ruta/a/assets`.
 
 No hay que escribir nada para un mod nuevo. Si pruebas uno y falla, nos sirve mucho [saber qué ocurrió](../README.md#contribuir).
