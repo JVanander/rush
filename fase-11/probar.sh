@@ -80,7 +80,8 @@ partida() ( # partida NOMBRE escena...: varias escenas seguidas en un mismo Hori
   ctl tp 0.5 200 0.5 > /dev/null
   for e in "$@"; do
     # Un piso de piedra en el aire, limpio y sin criaturas que estorben.
-    hacer "fill -7 197 -7 7 199 7 stone"; hacer "fill -7 200 -7 7 204 7 air"; ctl tp 0.5 200 0.5 > /dev/null; hacer "kill @e[type=!player]"
+    # Con el equipo ocupado, ese pedazo del mundo puede tardar en cargar, y los comandos se perderían.
+    for _ in $(seq 150); do [[ $(orden "fill -7 197 -7 7 199 7 stone") == *"not loaded"* ]] || break; sleep 0.4; done; hacer "fill -7 200 -7 7 204 7 air"; ctl tp 0.5 200 0.5 > /dev/null; hacer "kill @e[type=!player]"
     hacer "clear @s"; hacer "effect clear @s"
     touch "$T/ya"; echo "== $e"; source "$ESCENAS/$e.sh"
   done

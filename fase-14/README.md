@@ -93,7 +93,7 @@ Tampoco lo eran dos comprobaciones de la [fase 13](../fase-13/README.md) que fal
 
 ### Lo que falta
 
-De los cambios que los mods le hacen a Minecraft, en Minecraft corrieron **575** y en Horizon **182** de esos: uno de cada tres. Así estaba al cerrar esta fase. Con las siguientes, y con cinco mods más, ya son **444 de 628**. Esta era la lista:
+De los cambios que los mods le hacen a Minecraft, en Minecraft corrieron **575** y en Horizon **182** de esos: uno de cada tres. Así estaba al cerrar esta fase. Con las siguientes, y con cinco mods más, ya son **443 de 629**. Esta era la lista:
 
 | Qué cambian los mods | Corre en Horizon | Mods y librerías a los que les falta algo |
 |---|---|---|

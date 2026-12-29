@@ -383,8 +383,8 @@ Un botón nuevo en el cofre, una vaca verde porque está enferma, una niebla de 
 |---|---|
 | **El resto del modpack** | De sus 135 mods, 51 están revisados a mano y 88 cargan juntos. [El plan, grupo por grupo](docs/ruta.md) |
 | **Mods que agregan criaturas** | No está hecho. Los que cambian a las que ya existen sí funcionan, salvo en [unos casos](fase-15/README.md#lo-que-todavía-no-cubre) |
-| **Mods que cambian lo de siempre** | De los cambios que los mods le hacen a Minecraft corren 444 de 628. Falta sobre todo lo que cambian las librerías que usan muchos mods. [Lo que falta, por tema](fase-14/README.md#lo-que-falta) |
-| **Que se pueda instalar otra vez** | La versión de Horizon que usamos ya no está en su lista, y hay que pasar a otra. [Qué pasó](docs/ruta.md#versiones-congeladas) |
+| **Mods que cambian lo de siempre** | De los cambios que los mods le hacen a Minecraft corren 443 de 629. Falta sobre todo lo que cambian las librerías que usan muchos mods. [Lo que falta, por tema](fase-14/README.md#lo-que-falta) |
+| **Que la instalación no caduque** | Horizon retira cada versión de su lista en pocos días, y entonces hay que pasar rush a otra. [Por qué pasa](docs/ruta.md#versiones-congeladas) |
 | **Instalarlo con un clic** | Ya es un mod nativo, pero hoy se compila con un script, y hay que repetirlo para agregar un mod |
 | **Varios jugadores** | El código los tiene en cuenta en algunas partes, pero nunca lo hemos probado |
 | **Terminar Farmer's Delight** | Faltan el libro de recetas y otros detalles. [La lista completa](fase-11/README.md#lo-que-todavía-no-cubre) |
@@ -395,8 +395,8 @@ Los mods de rendimiento, como Sodium o Lithium, quedan fuera a propósito: reemp
 
 ### Jugar con mods
 
-> [!WARNING]
-> **Desde el 29 de diciembre de 2026, una instalación nueva no termina.** Horizon solo deja compilar mods con las versiones de una lista firmada, y esa lista guarda las tres más recientes. La que usamos (`0342a42`) ya salió. A quien lo instaló antes le puede seguir funcionando. Para arreglarlo hay que pasar a una versión más nueva y repetir todas las pruebas: [el plan](docs/ruta.md#versiones-congeladas).
+> [!NOTE]
+> **La instalación puede dejar de terminar por temporadas.** Horizon solo deja compilar mods con las versiones de una lista firmada, que guarda las tres más recientes. El 29 de diciembre de 2026 pasamos a `fbf1ec3`, que está en la lista, y la instalación en una carpeta vacía terminó bien. Cuando esa versión salga de la lista, las instalaciones nuevas fallarán hasta que rush cambie otra vez. [Por qué pasa](docs/ruta.md#versiones-congeladas).
 
 Necesitas Linux de 64 bits, un [JDK](https://adoptium.net/) 25 o más nuevo, `gcc`, `git`, `curl`, `unzip`, Python 3, unos 6 GB libres y Minecraft 26.4.1, abierto al menos una vez desde un launcher.
 

@@ -84,10 +84,12 @@ public final class Pantallas {
     public static synchronized int[] forma(String bloque) {
         AbstractContainerMenu m = modelo(bloque);
         if (m == null) return new int[0];
-        Pantalla antes = abierta;
-        int[] f = new Pantalla(m, mundo.jugador, mundo.nivel.getBlockState(MESA).getBlock().getName(), 427, 240).forma();
-        if (antes != null) antes.mostrar(); // esa consulta no debe quitar la que está abierta
-        return f;
+        synchronized (CLIENTE) {
+            Pantalla antes = abierta;
+            int[] f = new Pantalla(m, mundo.jugador, mundo.nivel.getBlockState(MESA).getBlock().getName(), 427, 240).forma();
+            if (antes != null) antes.mostrar(); // esa consulta no debe quitar la que está abierta
+            return f;
+        }
     }
 
     /** Cuántos de ese objeto acepta la casilla: 0 es que no lo deja poner. */
@@ -127,6 +129,13 @@ public final class Pantallas {
     // ---- La pantalla que está abierta ----
 
     /**
+     * Estas pantallas las arma el hilo del servidor o el que dibuja, y usan el mismo Minecraft.getInstance() que el hilo
+     * que avanza el cliente, que le pone y le quita el mundo. Con su candado, ese hilo espera a que la pantalla termine.
+     * Siempre se toma después del de esta clase, nunca al revés.
+     */
+    private static final Object CLIENTE = horizon.juego.Vista.CANDADO;
+
+    /**
      * Un cuadro de la pantalla del bloque que está en x, y, z.
      *
      * @param alrededor cambios desde el cuadro anterior: "dx dy dz bloque" por línea, contando desde el bloque
@@ -142,27 +151,31 @@ public final class Pantallas {
             mundo.poner(p.offset(Integer.parseInt(t[0]), Integer.parseInt(t[1]), Integer.parseInt(t[2])), t[3]);
         }
         String esta = x + " " + y + " " + z + " " + ancho + " " + alto + " " + BuiltInRegistries.BLOCK.getKey(mundo.nivel.getBlockState(p).getBlock());
-        if (abierta == null || !esta.equals(cual)) {
-            MenuProvider m = mundo.quien(p);
-            if (m == null) return new byte[0];
-            abierta = new Pantalla(mundo.menu(m), mundo.jugador, m.getDisplayName(), ancho, alto);
-            cual = esta;
-            objetos = "";
+        synchronized (CLIENTE) {
+            if (abierta == null || !esta.equals(cual)) {
+                MenuProvider m = mundo.quien(p);
+                if (m == null) return new byte[0];
+                abierta = new Pantalla(mundo.menu(m), mundo.jugador, m.getDisplayName(), ancho, alto);
+                cual = esta;
+                objetos = "";
+            }
+            abierta.datos(datos);
+            if (!dentro.equals(objetos)) { llenar(abierta.casillas(), dentro, objetos); objetos = dentro; }
+            return abierta.dibujar(ratonX, ratonY);
         }
-        abierta.datos(datos);
-        if (!dentro.equals(objetos)) { llenar(abierta.casillas(), dentro, objetos); objetos = dentro; }
-        return abierta.dibujar(ratonX, ratonY);
     }
 
     /** Un clic donde no hay casilla. Devuelve qué botón del menú se apretó, o Integer.MIN_VALUE. */
     public static synchronized int clic(int x, int y, int tecla) {
         mundo.entrar();
-        return abierta == null ? ClienteMudo.NADA : abierta.clic(x, y, tecla);
+        synchronized (CLIENTE) { return abierta == null ? ClienteMudo.NADA : abierta.clic(x, y, tecla); }
     }
 
     public static synchronized void cerrar() {
-        if (abierta != null) abierta.cerrar();
-        abierta = null;
+        synchronized (CLIENTE) {
+            if (abierta != null) abierta.cerrar();
+            abierta = null;
+        }
     }
 
     /** Lo que alguna pantalla quiso dibujar y todavía no sabemos pasar a Horizon. */

@@ -19,11 +19,11 @@ done
 cd "$(dirname "$0")"
 : "${MINECRAFT_DIR:=$PWD/../local/minecraft}"; : "${MC_VERSION:=26.4.1}"
 export MINECRAFT_DIR MC_VERSION
-LANZADOR=0.2.131
+LANZADOR=0.2.161
 D=$PWD/../local/nativo
 source datos-donde.sh
 HORIZON=$(sed -n 's/^horizon = "\(.*\)"/\1/p' rush/horizon-mod.toml)
-NIGHTLY=nightly-2026-12-25-${HORIZON:0:7}
+NIGHTLY=nightly-2026-12-29-${HORIZON:0:7}
 
 echo "==> 1/5 El lanzador de Horizon"
 if [ ! -x "$D/lanzador/horizon-launcher" ]; then

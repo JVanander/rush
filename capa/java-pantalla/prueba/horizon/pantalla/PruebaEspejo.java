@@ -110,8 +110,38 @@ public final class PruebaEspejo {
         mal.forEach(System.out::println);
         ver("las " + cuantas + " ventanas de Minecraft se abren, se dibujan sin fallar y conservan sus botones", cuantas > 20 && mal.isEmpty());
 
+        ver("al abrir la pantalla de un bloque, otro hilo no le cambia el mundo al cliente", aSolas());
+
         System.out.println(fallos + " fallos");
         if (fallos > 0) System.exit(1);
+    }
+
+    /**
+     * El hilo que avanza el cliente pone el mundo un momento y lo quita. Si lo hace mientras otro hilo arma la pantalla
+     * de un bloque, un mod puede ver que hay mundo y quedarse sin él antes de usarlo. Aquí, con la pantalla a medio
+     * armar, el tic intenta entrar: tiene que esperar a que la pantalla esté lista.
+     */
+    private static boolean aSolas() throws Exception {
+        var armando = new java.util.concurrent.atomic.AtomicReference<Thread>(Thread.currentThread());
+        var entro = new java.util.concurrent.CountDownLatch(1);
+        var seMetio = new java.util.concurrent.atomic.AtomicBoolean();
+        Thread tic = new Thread(() -> {
+            synchronized (horizon.juego.Prediccion.class) { ClienteMudo.enElMundo(() -> { entro.countDown(); return null; }); }
+        }, "tic del cliente");
+        // El aviso «antes de armar una pantalla» de Fabric API. Va por su nombre: al compilar esta prueba no se tiene a mano.
+        Class<?> avisos = Class.forName("net.fabricmc.fabric.api.client.screen.v1.ScreenEvents"), aviso = Class.forName(avisos.getName() + "$BeforeInit");
+        Object oyente = java.lang.reflect.Proxy.newProxyInstance(aviso.getClassLoader(), new Class<?>[]{aviso}, (yo, metodo, args) -> {
+            if (!metodo.getName().equals("beforeInit") || !armando.compareAndSet(Thread.currentThread(), null)) return null; // solo la primera
+            tic.start();
+            seMetio.set(entro.await(1, java.util.concurrent.TimeUnit.SECONDS));
+            return null;
+        });
+        Object evento = avisos.getField("BEFORE_INIT").get(null);
+        Class.forName("net.fabricmc.fabric.api.event.Event").getMethod("register", Object.class).invoke(evento, oyente);
+        boolean armada = Pantallas.forma("minecraft:furnace").length > 0;
+        boolean despues = entro.await(10, java.util.concurrent.TimeUnit.SECONDS); // y al terminar, el tic sigue: no quedaron trabados
+        System.out.println("dos hilos: se armó " + armada + ", el tic se metió en medio " + seMetio + ", y siguió después " + despues);
+        return armada && armando.get() == null && !seMetio.get() && despues;
     }
 
     private static String dibujar(String menu, String titulo, String casillas, int rx, int ry) throws Exception {

@@ -1246,7 +1246,9 @@ enum Cambio { Casillas, Datos, Todo }
 /// Un comando como /data merge cambia lo que guardó el mod y no las casillas. Esa vez vale lo del mod.
 fn que_cambio(mut antes: Compound, ahora: &Compound) -> Cambio {
     let mut ahora = ahora.clone();
-    let mismas = antes.remove(&"Items".into()) == ahora.remove(&"Items".into());
+    // Un contenedor vacío puede venir sin lista o con una lista vacía, según quién lo escribió. Es lo mismo.
+    let lista = |c: &mut Compound| c.remove(&"Items".into()).filter(|t| !matches!(t, Tag::List(l) if l.is_empty()));
+    let mismas = lista(&mut antes) == lista(&mut ahora);
     if antes == ahora { Cambio::Casillas } else if mismas { Cambio::Datos } else { Cambio::Todo }
 }
 
@@ -1448,4 +1450,25 @@ fn funciones() -> Vec<NativeMethod> {
         n("quitarEfecto", "(Ljava/lang/String;)V", quitar_efecto as *mut c_void),
         n("queda", "([B)V", queda as *mut c_void),
     ]
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    fn olla(casillas: Option<Vec<Tag>>, dentro: i8) -> Compound {
+        let mut c = Compound::from([("Inventory".into(), Tag::Byte(dentro))]);
+        if let Some(l) = casillas { c.insert("Items".into(), Tag::List(l)); }
+        c
+    }
+
+    #[test]
+    fn un_comando_vale_aunque_aparezca_la_lista_vacia() {
+        let algo = || Some(vec![Tag::Byte(1)]);
+        assert!(que_cambio(olla(None, 0), &olla(Some(vec![]), 1)) == Cambio::Datos);
+        assert!(que_cambio(olla(Some(vec![]), 0), &olla(None, 1)) == Cambio::Datos);
+        assert!(que_cambio(olla(None, 0), &olla(algo(), 0)) == Cambio::Casillas);
+        assert!(que_cambio(olla(algo(), 0), &olla(Some(vec![]), 0)) == Cambio::Casillas);
+        assert!(que_cambio(olla(None, 0), &olla(algo(), 1)) == Cambio::Todo);
+    }
 }

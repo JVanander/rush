@@ -61,7 +61,7 @@ La [fase 11](../fase-11/README.md) usó sobre todo la puerta normal para mods: H
 
 **Un cuidado que nos costó un error:** Horizon numera los bloques casi igual que Minecraft, pero no del todo. De los 40 420 estados que hay con Farmer's Delight puesto, 2580 tienen otro número. Todo lo que cruza de Java a Rust con un número de bloque tiene que traducirse, hasta el aviso de "se rompió este bloque". Uno se nos pasó, y los cultivos sonaban a cadena.
 
-La [fase 12](../fase-12/README.md) hizo muchas preguntas más, con 36 mods a la vez, y encontró cosas que la versión de Horizon que usamos (`0342a42`) todavía no hace como Minecraft:
+La [fase 12](../fase-12/README.md) hizo muchas preguntas más, con 36 mods a la vez, y encontró cosas que la versión de Horizon que usábamos entonces (`0342a42`) no hacía como Minecraft. No hemos revisado una por una si la de ahora ya las hace:
 
 | En Minecraft | En esa versión de Horizon | Qué hacemos |
 |---|---|---|

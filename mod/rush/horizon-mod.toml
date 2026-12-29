@@ -10,7 +10,7 @@ capabilities = ["registries"]
 # Un mod nativo se compila para una versión exacta de Horizon.
 [native]
 game = "26.4.1"
-horizon = "0342a42bd8279d6d5ba4b06ef6f3271b797f5667"
+horizon = "fbf1ec3bd1fa6b7749fb4e9c66f58f94a2e6c5b6"
 mixins = "4b21053b491513f3991272cca1898e39889de06c"
 
 # Horizon avisa antes del turno de cada criatura que mueve Java (lo pide src/lib.rs). Aquí ese aviso

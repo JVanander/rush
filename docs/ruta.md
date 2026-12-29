@@ -24,7 +24,7 @@ Un mod de Forge no solo se carga distinto: usa otra lista de avisos y otras clas
 
 ## Versiones congeladas
 
-Trabajamos siempre con **Minecraft 26.4.1** y **la misma compilación de Horizon** (`0342a42`), aunque salgan nuevas. Si las piezas se movieran a mitad del camino, no sabríamos si algo falló por nuestro cambio o por el de otros.
+Trabajamos siempre con **Minecraft 26.4.1** y **la misma compilación de Horizon** (`fbf1ec3`, desde el 29 de diciembre de 2026), aunque salgan nuevas. Si las piezas se movieran a mitad del camino, no sabríamos si algo falló por nuestro cambio o por el de otros.
 
 ```mermaid
 flowchart LR
@@ -35,7 +35,9 @@ flowchart LR
 
 Solo se decide al terminar un grupo, nunca en medio.
 
-**Ahora toca decidir.** Al cerrar la [fase 22](../fase-22/README.md) probamos la instalación en una carpeta vacía, y no terminó. Todo se descarga, pero el lanzador se niega a compilar: rush cambia el código del juego, y Horizon solo entrega ese código para las versiones de una lista que él firma. La lista guarda las tres más recientes, y `0342a42` ya no está. En una carpeta donde se instaló antes sigue compilando. No buscamos cómo saltarnos la lista, porque es la que garantiza que el código es de Horizon. Lo que toca es pasar a una versión de la lista y repetir todas las pruebas. Y como las versiones salen de la lista en pocos días, habrá que hacerlo seguido, o pedirle a Horizon que conserve alguna.
+**El último cambio.** Al cerrar la [fase 22](../fase-22/README.md) probamos la instalación en una carpeta vacía, y no terminó. Todo se descargaba, pero el lanzador se negaba a compilar: rush cambia el código del juego, y Horizon solo entrega ese código para las versiones de una lista que él firma. La lista guarda las tres más recientes, y la que usábamos (`0342a42`) ya no estaba. Pasamos a `fbf1ec3`, y [repetimos las pruebas](cambios.md#rush-pasa-a-una-versión-más-nueva-de-horizon).
+
+**Va a volver a pasar.** Las versiones salen de la lista en pocos días. Cuando salga esta, una instalación nueva no terminará, aunque a quien ya la tiene le puede seguir funcionando. No buscamos cómo saltarnos la lista, porque es la que garantiza que el código es de Horizon. Quedan dos caminos: cambiar de versión cada tanto, o pedirle a Horizon que conserve alguna.
 
 ## ¿Cada mod cuesta menos?
 
