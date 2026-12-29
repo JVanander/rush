@@ -15,6 +15,7 @@ pub use bloques::toques::{cuerpo::postura, mapas, repone};
 pub use capa::{Golpe, Hecho, Herida, Jugador, Mundo, Otra, Otras, Trozo, Turno, con_turno, cronometro, empieza_a_medir, encendido, parte, la_mueve_java, solo_medir, tiene_momento, turno};
 pub use criaturas::{Prestada, V3};
 pub use pantalla::guardar;
+pub use bloques::toques::cuerpos::postura as enderezar;
 
 use bloques::toques::{self, comandos, cuerpo, golpes, mesas, momentos, presencia, tablero};
 
@@ -71,7 +72,9 @@ impl mod_api::Hooks for Mod {
     fn play_sound(&self, _: &dyn mod_api::LoopContext, e: &mut mod_api::PlaySoundEvent<'_>) { toques::lluvia::al_sonar(e); }
     fn client_tick_post(&self, h: &mut dyn mod_api::ClientHost, _: &mut mod_api::ClientTickPostEvent) { toques::tic_del_cliente(h); }
     fn server_tick(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::ServerTickEvent<'_>) {
-        toques::momento(h, if matches!(e.phase, mod_api::ServerTickPhase::ServerTickStart { .. }) { 0 } else { 3 });
+        let empieza = matches!(e.phase, mod_api::ServerTickPhase::ServerTickStart { .. });
+        toques::momento(h, if empieza { 0 } else { 3 });
+        if !empieza { toques::cuerpos::tic(h); }
     }
 
     fn item_model_property(&self, h: &dyn mod_api::ClientHost, e: &mut mod_api::ItemModelPropertyEvent<'_>) { toques::pregunta(h, e); }
@@ -109,6 +112,11 @@ impl mod_api::Hooks for Mod {
     fn experience_orb_can_merge(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::ExperienceOrbCanMergeEvent<'_>) { mesas::se_juntan(h, e); }
     fn experience_orb_merge(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::ExperienceOrbMergeEvent<'_>) -> mod_api::Flow { mesas::junta(h, e) }
     fn item_toss(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::ItemTossEvent) -> mod_api::Flow { mesas::lanza(h, e) }
+
+    fn render_living_tint(&self, _: &dyn mod_api::ClientHost, e: &mut mod_api::RenderLivingTintEvent<'_>) {
+        let t = toques::cuerpos::tinte(e.entity.id);
+        if t != u32::MAX { e.tint = t; }
+    }
 
     fn movement_input(&self, _: &dyn mod_api::ClientHost, e: &mut mod_api::MovementInputEvent) { cuerpo::moverse(e); }
 

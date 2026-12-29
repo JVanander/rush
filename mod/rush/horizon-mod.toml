@@ -135,6 +135,14 @@ kind = "HEAD"
 helper = "src/mixins/postura.rs"
 bindings = [{ name = "juego", ty = "&mut Game<'_>", value = "&mut *self" }]
 
+# Las criaturas que un mod dibuja de otra manera: su postura (src/cuerpos.rs).
+[[native.mixin]]
+id = "enderezar"
+target = "horizon_client::mobs::render::base_transform"
+kind = "RETURN"
+helper = "src/mixins/enderezar.rs"
+bindings = [{ name = "base", ty = "glam::Mat4", value = "$value" }, { name = "m", ty = "&Mob", value = "m" }]
+
 # Nuestro código que necesita ver los tipos internos del juego.
 [[native.module]]
 id = "enlace"

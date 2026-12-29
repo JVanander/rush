@@ -30,6 +30,7 @@ pub mod lluvia;
 pub mod avisos;
 #[path = "momentos.rs"]
 pub mod momentos;
+#[path = "cuerpos.rs"] pub mod cuerpos;
 #[path = "presencia.rs"]
 pub mod presencia;
 
@@ -73,6 +74,7 @@ pub(super) fn conectar(j: &Java, clase: &impl Fn(&str) -> Result<GlobalRef>) -> 
     let quita = if std::env::var_os("RUSH_SIN_BLOQUES").is_some() { PONER_OTRO | mapas::TODO } else { 0 };
     let _ = ESCUCHAN.set(j.entero(M::QueEscuchan, &[])? as u32 & !quita);
     if quita == 0 { momentos::conectar(j)?; }
+    cuerpos::conectar(clase)?;
     let _ = TAMBIEN.set(if quita == 0 { j.entero(M::QueMas, &[])? as u32 } else { 0 });
     let mut r = Rarezas::default();
     for linea in j.texto(M::Rarezas, &[])?.lines() {
