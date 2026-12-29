@@ -15,6 +15,11 @@ n=$(orden "execute as @e[type=item] run data get entity @s Item" | grep -oE 'cou
 ver "una vaca gorda suelta más de lo que suelta una de Minecraft (6 cosas a lo sumo, con la rienda)" '^([7-9]|[1-9][0-9]+)$' "$n"
 hacer "kill @e[type=!player]"; hacer "clear @s"
 
+# Con agua cerca suelta más, y el mod la busca a 6 bloques. El árbitro no conoce ese lugar: hay que anotarle lo que el mod miró.
+hacer "setblock 5 199 5 water"; for x in -1 0 1; do hacer "summon cow $x 200 3 {NoAI:1b,Silent:1b}"; done; sleep 0.5; hacer "kill @e[type=cow]"; sleep 1
+ver "el árbitro sabe del agua que miró el mod" '^bloque 5 199 5 ' "$(grep -am1 '^bloque 5 199 5 ' "$SALIDA/$nombre.guion")"
+hacer "setblock 5 199 5 stone"; hacer "kill @e[type=!player]"
+
 # La olla de Farmer's Delight abre su pantalla con datos propios; y la grava que se cae ya no está cuando le toca su turno.
 hacer "setblock 0 200 2 farmersdelight:cooking_pot"; sleep 0.4; ctl interact 0 200 2 > /dev/null; sleep 0.8
 ver "se abre la pantalla de la olla" 'farmersdelight:cooking_pot|Cooking Pot' "$(ctl screen)"; ctl key escape > /dev/null; sleep 0.3

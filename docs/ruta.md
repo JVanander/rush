@@ -35,6 +35,8 @@ flowchart LR
 
 Solo se decide al terminar un grupo, nunca en medio.
 
+**Ahora toca decidir.** Al cerrar la [fase 22](../fase-22/README.md) probamos la instalación en una carpeta vacía, y no terminó. Todo se descarga, pero el lanzador se niega a compilar: rush cambia el código del juego, y Horizon solo entrega ese código para las versiones de una lista que él firma. La lista guarda las tres más recientes, y `0342a42` ya no está. En una carpeta donde se instaló antes sigue compilando. No buscamos cómo saltarnos la lista, porque es la que garantiza que el código es de Horizon. Lo que toca es pasar a una versión de la lista y repetir todas las pruebas. Y como las versiones salen de la lista en pocos días, habrá que hacerlo seguido, o pedirle a Horizon que conserve alguna.
+
 ## ¿Cada mod cuesta menos?
 
 **Sí, en lo que los mods agregan.** Separamos lo que un mod puede necesitar en 53 piezas, como "abrir una pantalla" o "mandar un mensaje". Una pieza se hace una vez y les sirve a todos.
@@ -57,14 +59,14 @@ Solo se decide al terminar un grupo, nunca en medio.
 
 *Cómo leerla: tener las piezas es necesario, pero no alcanza. Antes de la [fase 13](../fase-13/README.md) eran 66.*
 
-**¿Y cuántos de esos 84 hacen lo suyo?** Desde la [fase 14](../fase-14/README.md) ya no hay que adivinarlo: una prueba automática los juega en Minecraft y en Horizon, y compara. De los 88 que cargan juntos, 24 corren completos, 19 corren una parte y 4 ninguno de sus cambios. Los demás solo agregan cosas o datos. [La lista, mod por mod](../fase-14/resultados.md).
+**¿Y cuántos de esos 84 hacen lo suyo?** Desde la [fase 14](../fase-14/README.md) ya no hay que adivinarlo: una prueba automática los juega en Minecraft y en Horizon, y compara. De los 88 que cargan juntos, 28 corren completos, 18 corren una parte y 1 ninguno de sus cambios. Los demás solo agregan cosas o datos. [La lista, mod por mod](../fase-14/resultados.md).
 
 | Grupo | Estado | Qué hay que construir | Mods de ejemplo |
 |---|---|---|---|
 | **1 y 2** | ✅ [Fase 12](../fase-12/README.md): 36 mods, 33 funcionando | Varios mods a la vez, paquetes de datos, avisos del jugador | Beautify, Stoneworks, Visual Workbench, Gardener's Dream |
 | **3** | ✅ [Fase 13](../fase-13/README.md): 4 mods probados, 10 más cargan | Mensajes entre cliente y servidor, comandos, teclas, dibujos en pantalla | AppleSkin, FallingTree, KleeSlabs |
-| **Repaso** | En marcha. Ya están las criaturas ([fase 15](../fase-15/README.md)) y los bloques de siempre ([fase 16](../fase-16/README.md)), los animales cuestan la mitad ([fase 17](../fase-17/README.md)), y los mods cambian los golpes y las muertes ([fase 18](../fase-18/README.md)), los mapas ([fase 19](../fase-19/README.md)) y lo que hace el jugador ([fase 20](../fase-20/README.md)) | Lo que la [prueba automática](../fase-14/README.md#lo-que-falta) encontró en los mods que ya cargan. Sigue el jugador | Crawl, Tax Free Levels |
-| **4** | En marcha. Los avisos de criaturas y el saludo ya están ([fase 21](../fase-21/README.md)) | Falta enterarse de `/reload`, y probar Penchant y Client Sort | Villager Names, Animal Weights, Universal Bone Meal |
+| **Repaso** | En marcha. Ya están las criaturas ([fase 15](../fase-15/README.md)) y los bloques de siempre ([fase 16](../fase-16/README.md)), los animales cuestan la mitad ([fase 17](../fase-17/README.md)), y los mods cambian los golpes y las muertes ([fase 18](../fase-18/README.md)), los mapas ([fase 19](../fase-19/README.md)), lo que hace el jugador ([fase 20](../fase-20/README.md)) y lo que se ve ([fase 22](../fase-22/README.md)) | Lo que la [prueba automática](../fase-14/README.md#lo-que-falta) encontró en los mods que ya cargan | Crawl, Tax Free Levels |
+| **4** | Las piezas ya están: los avisos de criaturas y el saludo ([fase 21](../fase-21/README.md)), y `/reload` y las pantallas ([fase 22](../fase-22/README.md)) | Avisos de criaturas, saludo entre las dos mitades, `/reload`, botones en las pantallas | Villager Names, Animal Weights, Universal Bone Meal, Penchant, ClientSort |
 | **5** | | Datos guardados en el mundo, asientos y barcos, ropa | Serene Seasons, Trinkets, Old Cannons |
 | **6** | | Colores, líneas en el mundo y construcciones | Simple Voice Chat, Damage Numbers, Not Enough Trials |
 | **7** | | Criaturas nuevas | Carry On, Useless Reptile |
@@ -76,7 +78,7 @@ El orden puede cambiar. Los Mixins se van conectando en cada grupo, según los m
 
 Sensible MC no permite volver a distribuirlo, así que **no lo vamos a copiar**. Publicaremos nuestra propia lista, con enlaces a la descarga oficial de cada mod, y crecerá con cada grupo que pase las pruebas. Solo entran los mods que funcionan.
 
-Antes falta una instalación fácil, y es en lo que estamos ahora: vale más que sumar mods que nadie más puede probar. Ya se instala [con una sola orden](../README.md#jugar-con-mods), pero todavía desde una terminal y solo en Linux. Después seguiremos por la pieza que más mods tenga detenidos, casi siempre de dibujo.
+Antes falta una instalación fácil: vale más que sumar mods que nadie más puede probar. Existe [una sola orden](../README.md#jugar-con-mods) para instalarlo, desde una terminal y solo en Linux, pero hoy no termina en un equipo nuevo. Lo primero es [pasar a una versión de Horizon que sí se pueda bajar](#versiones-congeladas). Después seguiremos por la pieza que más mods tenga detenidos, casi siempre de dibujo.
 
 ## Qué tan seguro es esto
 

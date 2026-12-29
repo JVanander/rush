@@ -1,4 +1,4 @@
-//! Lo que los mods cambian de cómo se usan las puertas; ver Puertas.java. Lo preguntan los dos cerebros de Horizon.
+//! Lo que los mods cambian de cómo se usan las puertas; ver Puertas.java. Las usa `enlace.rs`.
 
 use super::tambien;
 

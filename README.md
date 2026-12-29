@@ -2,7 +2,7 @@
 
 **Un experimento para que los mods de Java de Minecraft funcionen en un Minecraft escrito en Rust.**
 
-> **Estado:** investigación, con mods de verdad. [47 mods de Fabric](#qué-está-probado) ya funcionan en Horizon, tal como se descargan. La meta es un [modpack completo](docs/ruta.md) que cualquiera pueda probar. Pero **hoy es una prueba, no algo para tu mundo de siempre**, y hay que compilarlo. Es un proyecto independiente, no oficial de Horizon ni de Mojang.
+> **Estado:** investigación, con mods de verdad. [51 mods de Fabric](#qué-está-probado) ya funcionan en Horizon, tal como se descargan. La meta es un [modpack completo](docs/ruta.md) que cualquiera pueda probar. Pero **hoy es una prueba, no algo para tu mundo de siempre**, y hay que compilarlo. Es un proyecto independiente, no oficial de Horizon ni de Mojang.
 
 ![Una cocina de ladrillo en Horizon, con alacenas de cerezo, dos estufas encendidas, una olla, pollo asado, pasteles y cajas de verduras](fase-11/cocina.jpg)
 
@@ -367,13 +367,24 @@ También huye toda la manada cuando le pegas a una vaca, y los cuchillos de Farm
 
 → [Detalles de la fase 21](fase-21/README.md)
 
+### ✅ Fase 22: ¿y lo que se ve?
+
+Un botón nuevo en el cofre, una vaca verde porque está enferma, una niebla de otro color. Todo eso lo dibuja Horizon, que no sabe nada de los mods. Ahora Java hace el mismo dibujo por detrás, y rush le pasa a Horizon solo lo que un mod cambió. Los clics hacen el camino de vuelta.
+
+![Un cofre abierto en Horizon, con los ítems ya ordenados y seis botones a la derecha](fase-22/cofre-despues.png)
+
+*ClientSort en Horizon: los botones de la derecha son del mod.*
+
+→ [Detalles de la fase 22](fase-22/README.md)
+
 ## Qué falta
 
 | Falta | Por qué importa |
 |---|---|
-| **El resto del modpack** | De sus 135 mods, 47 están revisados a mano y 88 cargan juntos. [El plan, grupo por grupo](docs/ruta.md) |
+| **El resto del modpack** | De sus 135 mods, 51 están revisados a mano y 88 cargan juntos. [El plan, grupo por grupo](docs/ruta.md) |
 | **Mods que agregan criaturas** | No está hecho. Los que cambian a las que ya existen sí funcionan, salvo en [unos casos](fase-15/README.md#lo-que-todavía-no-cubre) |
-| **Mods que cambian lo de siempre** | De los cambios que los mods le hacen a Minecraft corren 400 de 630. Falta sobre todo lo que se dibuja: poses, niebla y capas sobre las criaturas. [Lo que falta, por tema](fase-14/README.md#lo-que-falta) |
+| **Mods que cambian lo de siempre** | De los cambios que los mods le hacen a Minecraft corren 444 de 628. Falta sobre todo lo que cambian las librerías que usan muchos mods. [Lo que falta, por tema](fase-14/README.md#lo-que-falta) |
+| **Que se pueda instalar otra vez** | La versión de Horizon que usamos ya no está en su lista, y hay que pasar a otra. [Qué pasó](docs/ruta.md#versiones-congeladas) |
 | **Instalarlo con un clic** | Ya es un mod nativo, pero hoy se compila con un script, y hay que repetirlo para agregar un mod |
 | **Varios jugadores** | El código los tiene en cuenta en algunas partes, pero nunca lo hemos probado |
 | **Terminar Farmer's Delight** | Faltan el libro de recetas y otros detalles. [La lista completa](fase-11/README.md#lo-que-todavía-no-cubre) |
@@ -383,6 +394,9 @@ Los mods de rendimiento, como Sodium o Lithium, quedan fuera a propósito: reemp
 ## Pruébalo
 
 ### Jugar con mods
+
+> [!WARNING]
+> **Desde el 29 de diciembre de 2026, una instalación nueva no termina.** Horizon solo deja compilar mods con las versiones de una lista firmada, y esa lista guarda las tres más recientes. La que usamos (`0342a42`) ya salió. A quien lo instaló antes le puede seguir funcionando. Para arreglarlo hay que pasar a una versión más nueva y repetir todas las pruebas: [el plan](docs/ruta.md#versiones-congeladas).
 
 Necesitas Linux de 64 bits, un [JDK](https://adoptium.net/) 25 o más nuevo, `gcc`, `git`, `curl`, `unzip`, Python 3, unos 6 GB libres y Minecraft 26.4.1, abierto al menos una vez desde un launcher.
 
@@ -470,12 +484,13 @@ No. Todo se genera en tu computadora con tu copia, y nada de eso se sube aquí.
 | [`fase-19/`](fase-19/README.md) | Los mapas: qué se pinta y dónde va cada marca, arriba y en el Nether |
 | [`fase-20/`](fase-20/README.md) | El jugador: arrastrarse, usar cosas, montarse, dormir, y la lluvia |
 | [`fase-21/`](fase-21/README.md) | Quién llega al mundo, quién lo ve, y el saludo entre las dos mitades de cada mod |
+| [`fase-22/`](fase-22/README.md) | Lo que los mods cambian en las pantallas, las criaturas, la niebla, las manos y los sonidos |
 | [`instalar.sh`](instalar.sh) y [`packs/`](packs/) | Instala todo con una orden, y la lista de mods que usa |
 | [`probar.sh`](probar.sh) | Todas las pruebas que se juegan en Horizon, en una sola ronda |
 | [`comprobar.sh`](comprobar.sh) | Lo que se revisa en segundos y sin abrir el juego: scripts, Python y las firmas entre Rust y Java |
 | [`docs/cambios.md`](docs/cambios.md) | Registro de lo pequeño que cambia entre fases |
 | [`mod/`](mod/README.md) | El mod nativo para Horizon, que crece desde la fase 9. **Lo más avanzado del proyecto** |
-| [`capa/`](capa/README.md) | El código de Java que comparten las fases 2 y 4 a 21 |
+| [`capa/`](capa/README.md) | El código de Java que comparten las fases 2 y 4 a 22 |
 
 Dentro de cada fase, `rust-host/` es el lado de Rust y `java/` el lado de Java. La fase 3 solo tiene Java y un script de Python.
 

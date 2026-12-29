@@ -46,7 +46,7 @@ public final class Injertos {
             ORBE = "net.minecraft.world.entity.ExperienceOrb", HUD = "net.minecraft.client.gui.Hud", PILA = "net.minecraft.world.item.ItemStack", VIVA = "net.minecraft.world.entity.LivingEntity", COLOCA = "net.minecraft.world.item.BlockItem";
 
     /** Las criaturas y los bloques interesan todos: cualquiera pudo cambiar. */
-    static boolean interesa(String clase) { return CLASES.contains(clase) || clase.matches("net\\.minecraft\\.(world\\.(entity|level\\.block|item)\\..*|server\\.level\\.Server\\w+(\\$EntityCallbacks)?|server\\.network\\.ServerConfiguration\\w+|server\\.MinecraftServer|commands\\.Commands|world\\.level\\.(ServerExplosion|Level)|client\\.multiplayer\\.(chat\\.)?\\w+|client\\.Camera|client\\.player\\.\\w+|server\\.PlayerAdvancements|client\\.renderer\\.(fog\\.FogRenderer|FirstPersonHandsAndItemsRenderer|extract\\.LevelExtractor)|client\\.sounds\\.SoundEngine)"); }
+    static boolean interesa(String clase) { return CLASES.contains(clase) || clase.matches("net\\.minecraft\\.(world\\.(entity|level\\.block|item)\\..*|server\\.level\\.Server\\w+(\\$EntityCallbacks)?|server\\.network\\.ServerConfiguration\\w+|server\\.MinecraftServer|commands\\.Commands|world\\.level\\.(ServerExplosion|Level)|client\\.multiplayer\\.(chat\\.)?\\w+|client\\.Camera|client\\.player\\.\\w+|server\\.PlayerAdvancements|client\\.renderer\\.(fog\\.FogRenderer|FirstPersonHandsAndItemsRenderer|extract\\.LevelExtractor|entity\\.(LivingEntityRenderer|EntityRenderer))|client\\.sounds\\.SoundEngine)"); }
 
     /** Las clases que interesan. CargadorCascaron guarda cómo quedaron después de Mixin. */
     static final Set<String> CLASES = Set.of(CLIENTE, SERVIDOR, LISTA, RED_CLIENTE, MUNDO_CLIENTE, CABLE, JUGADOR_SERVIDOR, JUGADOR, MUNDO, BLOQUE, ORBE, HUD, PILA, COLOCA, MAPA, MAPA_VACIO, MAPA_DATOS, YUNQUE, ENCANTAR, JUGADOR_CLIENTE);
@@ -217,10 +217,14 @@ public final class Injertos {
         RATO.set(new Rato(cajas, variables));
         try { return que.get(); } finally { RATO.set(antes); }
     }
-    private static Object variable(Class<?> t) {
+    private static Object variable(Class<?> t, Object[] datos) {
+        Class<?> c = MethodType.methodType(t).wrap().returnType();
         Rato r = RATO.get();
-        if (r != null) for (Object o : r.variables) if (MethodType.methodType(t).wrap().returnType().isInstance(o)) return o;
-        return vacio(t);
+        if (r != null) for (Object o : r.variables) if (c.isInstance(o)) return o;
+        // Un mod también puede pedir así lo que recibió el método. Como en Mixin, sirve si hay uno solo de ese tipo.
+        Object uno = null;
+        for (Object o : datos) if (c.isInstance(o)) { if (uno != null) return vacio(t); uno = o; }
+        return uno != null ? uno : vacio(t);
     }
 
     private static final Map<String, List<Injerto>> CAMBIOS = new ConcurrentHashMap<>();
@@ -250,7 +254,7 @@ public final class Injertos {
                     Class<?> t = i.tipos[k];
                     if (CallbackInfo.class.isAssignableFrom(t)) con[k] = aviso = t == CallbackInfo.class ? new CallbackInfo(metodo, true) : new CallbackInfoReturnable<>(metodo, true, ahora);
                     else if (t.getName().startsWith(CAJA)) con[k] = caja(i, t, cajas);
-                    else con[k] = k - 1 < datos.length && MethodType.methodType(t).wrap().returnType().isInstance(datos[k - 1]) ? datos[k - 1] : variable(t);
+                    else con[k] = k - 1 < datos.length && MethodType.methodType(t).wrap().returnType().isInstance(datos[k - 1]) ? datos[k - 1] : variable(t, datos);
                 }
                 ahora = i.que.invoke(Modifier.isStatic(i.que.getModifiers()) ? null : quien.get(), con);
                 if (aviso != null && aviso.isCancelled()) { corto = true; break; }
@@ -392,7 +396,7 @@ public final class Injertos {
             try {
                 CallbackInfo aviso = i.tipos[i.aviso] == CallbackInfo.class ? new CallbackInfo(metodo, true) : new CallbackInfoReturnable<>(metodo, true, respuesta[0]);
                 Object[] con = new Object[i.tipos.length];
-                for (int k = 0; k < con.length; k++) con[k] = k == i.aviso ? aviso : k < i.aviso && k < datos.length ? datos[k] : i.tipos[k].getName().startsWith(CAJA) ? caja(i, i.tipos[k], cajas) : k > i.aviso ? variable(i.tipos[k]) : vacio(i.tipos[k]);
+                for (int k = 0; k < con.length; k++) con[k] = k == i.aviso ? aviso : k < i.aviso && k < datos.length ? datos[k] : i.tipos[k].getName().startsWith(CAJA) ? caja(i, i.tipos[k], cajas) : k > i.aviso ? variable(i.tipos[k], datos) : vacio(i.tipos[k]);
                 i.que.invoke(Modifier.isStatic(i.que.getModifiers()) ? null : quien.get(), con);
                 if (aviso instanceof CallbackInfoReturnable<?> c) respuesta[0] = c.getReturnValue();
                 if (aviso.isCancelled()) return true; // el mod dijo "hasta aquí", y las que siguen no correrían

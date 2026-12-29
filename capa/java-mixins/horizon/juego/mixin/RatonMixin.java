@@ -17,4 +17,8 @@ import java.nio.FloatBuffer;
 public abstract class RatonMixin {
     @Inject(method = "SDL_GetMouseState(Ljava/nio/FloatBuffer;Ljava/nio/FloatBuffer;)I", at = @At("HEAD"), cancellable = true)
     private static void capa$raton(FloatBuffer x, FloatBuffer y, CallbackInfoReturnable<Integer> r) { r.setReturnValue(Teclas.botones()); }
+
+    /** Tampoco hay dónde cambiarle la forma al puntero: sin ventana, pedir uno falla y se lleva la pantalla entera. */
+    @Inject(method = "SDL_CreateSystemCursor(I)J", at = @At("HEAD"), cancellable = true)
+    private static void capa$puntero(int cual, CallbackInfoReturnable<Long> r) { r.setReturnValue(0L); }
 }

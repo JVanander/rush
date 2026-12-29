@@ -65,7 +65,7 @@ public final class ServidorPuro {
 
     public static void repetir(String archivo) throws Exception {
         crear();
-        long tick = 0, comparados = 0;
+        long tick = 0, comparados = 0, barajados = 0;
         List<BlockPos> terreno = new ArrayList<>();
         List<Cambio> cambios = new ArrayList<>();
         try (BufferedReader r = Files.newBufferedReader(Path.of(archivo))) {
@@ -92,7 +92,10 @@ public final class ServidorPuro {
                         String debe = t.hasMoreTokens() ? Turnos.despues(id, entero(t) == 1) : Escena.despues(nivel, nivel.getEntity(id));
                         StringBuilder hay = new StringBuilder();
                         for (int i = lineas; i > 0; i--) hay.append(r.readLine()).append('\n');
-                        if (!debe.contentEquals(hay)) throw new IllegalStateException("tick " + tick + "\n  Minecraft: " + debe + "\n  con Rust:  " + hay);
+                        if (!debe.contentEquals(hay)) {
+                            if (!Turnos.efectosEnOrden(debe).equals(Turnos.efectosEnOrden(hay.toString()))) throw new IllegalStateException("tick " + tick + "\n  Minecraft: " + debe + "\n  con Rust:  " + hay);
+                            barajados++;
+                        }
                         comparados += debe.lines().count();
                     }
                     // Y esto, desde la fase 15, donde el turno puede ser de cualquier especie.
@@ -153,7 +156,8 @@ public final class ServidorPuro {
                 }
             }
         }
-        if (costos == null) System.out.println("ARBITRO " + tick + " ticks, " + comparados + " números iguales a los de Minecraft puro");
+        if (costos == null) System.out.println("ARBITRO " + tick + " ticks, " + comparados + " números iguales a los de Minecraft puro"
+                + (barajados == 0 ? "" : " (" + barajados + " veces, los mismos efectos en otro orden)"));
     }
 
     private static String nombres(List<Integer> ids) {

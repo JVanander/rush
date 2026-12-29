@@ -28,8 +28,8 @@ LD_LIBRARY_PATH="$JAVA_HOME/lib/server" timeout 600 nice -n 10 "${AISLADO[@]}" "
   --control-socket "$Z/s.sock" --resources "$DATOS" --game-dir "$T/juego" --home "$T/casa" > "$LOG" 2>&1 & JUEGO=$!
 ctl() { timeout 90 "$CTL" --socket "$Z/s.sock" "$@" 2>&1; }
 hacer() { ctl command "$1" > /dev/null; }
-FALLOS=0
-ver() { if grep -qE -- "$2" <<< "$3"; then echo "  bien   $1"; else echo "  FALLÓ  $1"; echo "         ${3:0:300}"; FALLOS=$((FALLOS + 1)); fi; }
+FALLOS=0; BIEN=0; antes=$SECONDS; echo "== encantos"
+ver() { if grep -qE -- "$2" <<< "$3"; then echo "  bien   $1"; BIEN=$((BIEN + 1)); else echo "  FALLÓ  $1"; echo "         ${3:0:300}"; FALLOS=$((FALLOS + 1)); fi; }
 for _ in $(seq 600); do [ -S "$Z/s.sock" ] && break; kill -0 $JUEGO 2>/dev/null || { echo "Horizon no abrió"; tail -20 "$LOG"; exit 1; }; sleep 0.2; done
 ctl open prueba 8 creative > /dev/null; ctl wait-ready 180 > /dev/null
 for _ in $(seq 900); do grep -qaE 'Java (está listo|no arrancó)' "$LOG" && break; sleep 0.2; done
@@ -60,5 +60,5 @@ hacer "reload"; for _ in $(seq 100); do grep -aq '\[prueba\] recarga' "$LOG" && 
 ver "el mod se entera del /reload" 'recarga true' "$(grep -a '\[prueba\] recarga' "$LOG" | tail -1)"
 
 ctl quit > /dev/null; wait $JUEGO 2>/dev/null; JUEGO=""
-echo "Fallos: $FALLOS. Registro y foto en $SALIDA"
+echo "$BIEN bien, $FALLOS fallos, $((SECONDS - antes)) s"; [ -z "${AL_CERRAR:-}" ] || touch "$AL_CERRAR"
 [ $FALLOS = 0 ]

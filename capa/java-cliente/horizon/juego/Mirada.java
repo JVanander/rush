@@ -171,7 +171,7 @@ public final class Mirada {
             var antes = mc.hitResult;
             mc.hitResult = new BlockHitResult(Vec3.atCenterOf(donde), Direction.UP, donde, false);
             try {
-                boolean corta = Injertos.correr(() -> extractor, EXTRACTOR, "extractBlockOutline", ClienteMudo.mirar(Vec3.atCenterOf(donde), 0, 0), estado);
+                boolean corta = Injertos.correr(() -> extractor, EXTRACTOR, "extractBlockOutline", "fabric-", () -> { }, ClienteMudo.mirar(Vec3.atCenterOf(donde), 0, 0), estado);
                 return corta || estado.blockOutlineRenderState == null;
             } finally { mc.hitResult = antes; }
         });

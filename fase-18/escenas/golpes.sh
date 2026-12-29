@@ -25,10 +25,14 @@ hacer "gamemode survival"; hacer "clear @s"; blanco iron_golem; sleep 0.5; pegar
 ver "y en supervivencia, tampoco" '^99' "$(vida)"
 
 # Farmer's Delight: los cuchillos empujan menos.
+pegar_seguro() { # una vez de cada muchas el juego no toma el clic del probador; se repite solo si la vaca sigue entera, y se dice
+  local n; for n in 1 2 3; do pegar; [ "$(vida)" = 200.0 ] || break; done
+  [ $n = 1 ] || echo "  hicieron falta $n clics" >&2
+}
 empuje() {
   hacer "clear @s"; hacer "item replace entity @s hotbar.0 with $1"; hacer "kill @e[type=!player]"
   hacer 'summon armor_stand 0.5 200 6.5'; hacer 'summon cow 0.5 200 2.5 {Tags:["blanco"],Silent:1b,attributes:[{id:"minecraft:movement_speed",base:0.0},{id:"minecraft:max_health",base:200.0}],Health:200f}'; sleep 0.9
-  local a b; a=$(orden "data get entity @e[tag=blanco,limit=1] Pos[2]" | grep -oE '[0-9.]+d'); pegar; b=$(orden "data get entity @e[tag=blanco,limit=1] Pos[2]" | grep -oE '[0-9.]+d')
+  local a b; a=$(orden "data get entity @e[tag=blanco,limit=1] Pos[2]" | grep -oE '[0-9.]+d'); pegar_seguro; b=$(orden "data get entity @e[tag=blanco,limit=1] Pos[2]" | grep -oE '[0-9.]+d')
   awk -v a="${a%d}" -v b="${b%d}" 'BEGIN {printf "%.3f", b - a}'
 }
 palo=$(empuje stick); cuchillo=$(empuje farmersdelight:iron_knife)

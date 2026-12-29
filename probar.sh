@@ -41,21 +41,27 @@ PARTIDAS=(
   "20 jugador   mesas cuerpo momentos clima"
   "16 bloques   lluvia arbusto farol cercas plantas"
   "21 avisos    avisos aldeanos peso nombres"
+  "22 vista     cuerpos repartir puertas vista"
+  "22 pantallas pantallas"
+  "22 encantos  encantos"
 )
 
 jugar() { # jugar FASE NOMBRE escena...
   local fase=$1 nombre=$2 t=$SECONDS; shift 2
   export ESCENAS=$R/fase-$fase/escenas SALIDA=$S/$fase-$nombre VENTANA= AL_CERRAR=$S/$fase-$nombre.cerrada
+  local prueba=(bash fase-11/probar.sh "$@")
   case $fase-$nombre in
     11-campo) VENTANA=$1 ;; # esta abre la ventana de verdad, en una pantalla que no se ve
     13-*) export AJUSTES=$R/fase-13/ajustes ;;
     15-*) export TURNOS=1 ;;
     21-*) export RUSH_OYE=1 ;;
+    22-pantallas|22-encantos) prueba=(bash "fase-22/$nombre/probar.sh") ;; # con la ventana grande, para hacer clic
+    22-*) export RUSH_OYE=1 MAS_MODS=$S/$fase-$nombre.mods; ls "$R/fase-22/mod-mirador/build/mirador.jar" > "$MAS_MODS" ;;
     20-*) export TECLAS="key.rush.key.crawl:key.keyboard.c" RUSH_OYE=1 ;;
   esac
   rm -rf "$SALIDA"; mkdir -p "$SALIDA"
   local log=$S/$fase-$nombre.log estado=0
-  bash fase-11/probar.sh "$@" > "$log" 2>&1 || estado=$?
+  "${prueba[@]}" > "$log" 2>&1 || estado=$?
   if ! grep -q '^  FALLÓ' "$log"; then
     if [ "$estado" -ne 0 ]; then echo "  FALLÓ  la partida terminó con código $estado" >> "$log"; fi
     # Una escena que se interrumpe puede dejar un resumen válido de las anteriores.

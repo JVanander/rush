@@ -10,6 +10,9 @@ ver "la tabla conserva los repollos" 'count: 3, Slot: 0b, id: farmersdelight:cab
 ver "la olla conserva las papas" 'count: 4, Slot: 0b, id: minecraft:potato' "$(datos '0 200 3')"
 ver "el armario conserva las manzanas" 'count: 5, .*id: minecraft:apple' "$(datos '2 200 3')"
 ver "el cartel conserva lo escrito" 'messages: \[Abierto, ' "$(datos '-1 200 2')"
-ctl select 9 > /dev/null; clic=$(ctl interact 1 200 2)
-ver "y Java los sigue manejando: se recogen con la mano" '"farmersdelight:cabbage":3' "$(esperar 5 cabbage ctl inventory) (el clic: $clic)"
+# Un clic dado justo al entrar puede perderse, y quien juega lo repetiría. Se dice cuántos hicieron falta.
+ctl select 9 > /dev/null; clic=""
+for n in 1 2 3; do clic+="$n: $(ctl interact 1 200 2 | tr -d '\n') "; TIENE=$(esperar 3 'farmersdelight:cabbage' ctl inventory); ! grep -q 'farmersdelight:cabbage' <<< "$TIENE" || break; done
+[ $n = 1 ] || echo "         hicieron falta $n clics: ${clic:0:300}"
+ver "y Java los sigue manejando: se recogen con la mano" '"farmersdelight:cabbage":3' "$(grep -oE '"counts":[^}]*' <<< "$TIENE") (los clics: $clic)"
 cerrar; mv "$SALIDA/$nombre.guion" "$SALIDA/$nombre-2.guion"; mv "$SALIDA/$nombre-1.guion" "$SALIDA/$nombre.guion"; JUEGO="" # el árbitro repite la primera parte

@@ -17,6 +17,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityEquipment;
+import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -120,8 +121,18 @@ public final class Espejo {
         Minecraft mc = ClienteMudo.solo();
         ClienteMudo.JugadorLocal j = Fuerza.hueco(ClienteMudo.JugadorLocal.class);
         j.verdadero = Cliente.quien();
+        // Es el mismo jugador, con otra mochila y otros menús: lo que le pregunten un dibujo, un globo o un mod, lo sabe.
+        if (j.verdadero instanceof net.minecraft.client.player.LocalPlayer l) Fuerza.heredar(net.minecraft.client.player.LocalPlayer.class, l, j);
         j.recetas = new net.minecraft.client.ClientRecipeBook();
-        j.mochila = new Inventory(j, new EntityEquipment());
+        Abilities puede = new Abilities();
+        if (j.verdadero != null) puede.apply(j.verdadero.getAbilities().pack());
+        // Con la mochila de creativo abierta, Horizon no pasa por aquí. Si alguien cambia de modo con esta abierta, Minecraft querría poner la otra él mismo.
+        if (menu.isEmpty()) puede.instabuild = false;
+        Fuerza.poner(Player.class, "abilities", j, puede);
+        j.conEfectos();
+        EntityEquipment puesto = new EntityEquipment();
+        j.mochila = new Inventory(j, puesto);
+        Fuerza.poner(net.minecraft.world.entity.LivingEntity.class, "equipment", j, puesto);
         Fuerza.poner(net.minecraft.client.player.LocalPlayer.class, "connection", j, Prediccion.conexion());
         InventoryMenu propio = new InventoryMenu(j.mochila, false, j);
         Fuerza.poner(Player.class, "inventoryMenu", j, propio);
@@ -198,12 +209,22 @@ public final class Espejo {
     private static List<Renderable> agregados() {
         List<Renderable> r = new ArrayList<>();
         for (Object o : Fuerza.<List<?>>leer(Screen.class, "renderables", pantalla)) {
-            Class<?> c = o.getClass();
-            if (c.getName().startsWith("net.minecraft.client.gui.screens.")) continue;
-            if (c == ImageButton.class && pantalla instanceof InventoryScreen) continue;
-            r.add((Renderable) o);
+            if (!delJuego(o)) r.add((Renderable) o);
         }
         return r;
+    }
+
+    /**
+     * Si es de la ventana del juego. Las piezas que usa cualquiera, como un botón, pueden ser de un mod.
+     * Una lista que se desliza es del juego si todo lo que tiene adentro lo es: así son las opciones de
+     * la mesa de encantar, el telar y el cortapiedras.
+     */
+    private static boolean delJuego(Object o) {
+        Class<?> c = o.getClass();
+        if (c.getName().startsWith("net.minecraft.client.gui.screens.") || c.getName().startsWith("net.minecraft.client.gui.components.inventory.")) return true;
+        if (c == ImageButton.class) return pantalla instanceof InventoryScreen;
+        if (c == net.minecraft.client.gui.components.EditBox.class) return pantalla instanceof net.minecraft.client.gui.screens.inventory.AnvilScreen;
+        return c.getName().startsWith("net.minecraft.") && o instanceof net.minecraft.client.gui.components.events.ContainerEventHandler k && k.children().stream().allMatch(Espejo::delJuego);
     }
 
     private static byte[] dibujar(String titulo, int izquierda, int arriba, int ancho, int alto, int rx, int ry) {
@@ -231,6 +252,7 @@ public final class Espejo {
 
     /** Un mod puede cambiar el título: Horizon escribe el de siempre, así que se tapa y se escribe el nuevo. */
     private static void titulos(Apuntador a, String titulo, int izquierda, int arriba) {
+        if (pantalla instanceof net.minecraft.client.gui.screens.inventory.BeaconScreen) return; // el faro no lleva título: lo primero que escribe es otra cosa
         Apuntador prueba = Apuntador.suelto(ClienteMudo.solo(), a.guiWidth(), a.guiHeight());
         prueba.letreros = new ArrayList<>();
         prueba.pose().translate(izquierda, arriba);

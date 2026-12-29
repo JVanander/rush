@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cuenta qué parte de un pedazo de una foto es de un color.  mirar.py foto.png rojo|verde|cielo|negro x0 y0 x1 y1 (en fracciones) -> por mil"""
+"""Cuenta qué parte de un pedazo de una foto es de un color.  mirar.py foto.png rojo|verde|azul|negro x0 y0 x1 y1 (en fracciones) -> por mil"""
 import struct, sys, zlib
 
 
@@ -37,7 +37,7 @@ def leer(ruta):
 COLORES = {
     "rojo": lambda r, g, b: r > 150 and g < 60 and b < 60,
     "verde": lambda r, g, b: g > 90 and g > r * 1.6 and g > b * 1.2,
-    "cielo": lambda r, g, b: b > 170 and b > r * 1.25,
+    "azul": lambda r, g, b: b > 80 and b > r * 1.8 and b > g * 1.3,
     "negro": lambda r, g, b: r < 110 and g < 110 and b < 110,
 }
 ancho, alto, canales, filas = leer(sys.argv[1])

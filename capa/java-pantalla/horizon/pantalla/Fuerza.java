@@ -53,4 +53,15 @@ final class Fuerza {
             return (T) f.get(o);
         } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
     }
+
+    /** Los objetos que tiene uno, puestos en el otro: desde esa clase para arriba, y con los campos que agregan los mods. */
+    static void heredar(Class<?> desde, Object de, Object a) {
+        for (Class<?> c = desde; c != Object.class; c = c.getSuperclass()) {
+            for (Field f : c.getDeclaredFields()) {
+                if (java.lang.reflect.Modifier.isStatic(f.getModifiers()) || f.getType().isPrimitive()) continue;
+                long lugar = U.objectFieldOffset(f);
+                U.putObject(a, lugar, U.getObject(de, lugar));
+            }
+        }
+    }
 }

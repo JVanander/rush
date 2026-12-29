@@ -30,7 +30,7 @@ Medimos cada orden del armado y de las pruebas, con 98 mods, para ver en qué se
 - **El juego adelanta el reloj.** Una prueba que esperaba 15 segundos a que las criaturas vivieran un rato ahora le pide al juego que haga esos 300 ticks tan rápido como pueda. Las criaturas viven lo mismo.
 - **Se abre el juego 6 veces en vez de 8**, y la siguiente partida empieza mientras el árbitro revisa la anterior.
 
-No se quitó ninguna prueba: son las mismas 278, y el árbitro compara lo mismo. Desde la [fase 20](../fase-20/README.md) son 341, y con la [21](../fase-21/README.md) son 383. Tres fallaban a veces con el equipo ocupado, porque dependían de que algo pasara en un momento exacto. Dos ahora insisten hasta unos segundos, y la otra ya no exige a qué altura está el jugador, que se revisa en otra prueba.
+No se quitó ninguna prueba: son las mismas 278, y el árbitro compara lo mismo. Desde la [fase 20](../fase-20/README.md) son 341, con la [21](../fase-21/README.md) fueron 383, y con la [22](../fase-22/README.md) son 411. Tres fallaban a veces con el equipo ocupado, porque dependían de que algo pasara en un momento exacto. Dos ahora insisten hasta unos segundos, y la otra ya no exige a qué altura está el jugador, que se revisa en otra prueba.
 
 ```bash
 bash probar.sh fallos               # solo las escenas que fallaron la última vez
@@ -43,9 +43,11 @@ Lo que no se pudo bajar: un cambio en el código de Rust cuesta unos 45 segundos
 
 [`instalar.sh`](../instalar.sh) busca tu Minecraft, baja los mods probados y arma el juego. Después, [`mod/jugar.sh`](../mod/jugar.sh) lo abre con el lanzador oficial de Horizon, que pide una cuenta con Minecraft. Quien desarrolla puede saltarse ese paso con `--directo`.
 
+Desde el 29 de diciembre de 2026 no termina en un equipo nuevo: Horizon ya no entrega el código de la versión que usamos. [Qué falta para arreglarlo](ruta.md#versiones-congeladas).
+
 ### Todas las pruebas en una sola ronda
 
-Cada fase tenía sus pruebas y pedía armar el juego con sus propios mods. Ahora se arma una vez, con todos juntos, y [`probar.sh`](../probar.sh) corre las de las fases 11, 12, 13, 15, 16, 18, 19, 20 y 21. Al principio tardaba unos diez minutos, y luego bajó a poco más de seis. Con las fases 20 y 21, que suman 105 pruebas, son unos once. Con cada fase por su lado eran unos veinticinco.
+Cada fase tenía sus pruebas y pedía armar el juego con sus propios mods. Ahora se arma una vez, con todos juntos, y [`probar.sh`](../probar.sh) corre las de las fases 11, 12, 13, 15, 16, 18, 19, 20, 21 y 22. Al principio tardaba unos diez minutos, y luego bajó a poco más de seis. Con las fases 20 a 22, y una sola partida a la vez para no llenar la memoria, son 26 minutos. Con cada fase por su lado eran unos veinticinco.
 
 ```bash
 bash probar.sh               # todas

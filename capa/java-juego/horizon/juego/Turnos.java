@@ -205,6 +205,27 @@ public final class Turnos {
         return r.isEmpty() && !anota ? null : r;
     }
 
+    /**
+     * Para el árbitro. Minecraft guarda los efectos de una criatura (hambre, congelación...) en una tabla sin orden fijo: con dos
+     * o más, la lista sale distinta en cada arranque, también sin rush. Aquí se ordenan, y todo lo demás queda como estaba.
+     */
+    public static String efectosEnOrden(String lineas) {
+        StringBuilder sb = new StringBuilder();
+        for (String l : lineas.split("\n", -1)) {
+            if (l.startsWith("datos ")) {
+                CompoundTag c = (CompoundTag) Entidades.leer(HexFormat.of().parseHex(l.substring(l.lastIndexOf(' ') + 1)));
+                if (c.get("active_effects") instanceof ListTag t) {
+                    ListTag orden = new ListTag();
+                    t.stream().sorted(java.util.Comparator.comparing(Tag::toString)).forEach(orden::add);
+                    c.put("active_effects", orden);
+                    l = l.substring(0, l.lastIndexOf(' ') + 1) + c;
+                }
+            }
+            sb.append(l).append('\n');
+        }
+        return sb.toString();
+    }
+
     // ---- Qué especies mueve Java ----
 
     /**

@@ -6,13 +6,20 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityProcessor;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 
 
@@ -95,6 +102,22 @@ public final class Prediccion {
         }, modo, jugador, mano, donde);
         if (que == Bloques.EVENTO_OBJETO) return Injertos.envolver(Cliente::mudo, Injertos.CLIENTE, CLIC, eventos, modo, jugador, mano);
         return eventos.get();
+    }
+
+    /** Quien juega tocó una criatura: los mods que escuchan ese clic lo oyen también de este lado. "Datos" es lo que el cliente sabe de ella. */
+    public static synchronized int criatura(byte[] datos, int id, boolean otraMano, byte[] item, byte[] otro, double jx, double jy, double jz, float giro, float inclinacion, boolean agachado, String modo, int comida) {
+        deMentira();
+        Thread.currentThread().setContextClassLoader(Prediccion.class.getClassLoader());
+        Entity e = EntityType.loadEntityRecursive(TagValueInput.create(ProblemReporter.DISCARDING, nivel.registryAccess(), (CompoundTag) Entidades.leer(datos)), nivel, EntitySpawnReason.LOAD, EntityProcessor.NOP);
+        if (e == null) return Bloques.numero(InteractionResult.PASS);
+        e.setId(id);
+        jugador.estar(jx, jy, jz, giro, inclinacion, agachado, modo, comida);
+        InteractionHand mano = otraMano ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+        jugador.setItemInHand(mano, Prediccion.datos.item(item));
+        jugador.setItemInHand(otraMano ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND, Prediccion.datos.item(otro));
+        var donde = new EntityHitResult(e);
+        Cliente.mudo().hitResult = donde;
+        return Bloques.numero(Cliente.prestado(() -> Eventos.<InteractionResult>disparar(Eventos.CRIATURA, InteractionResult.PASS, jugador, nivel, mano, e, donde)));
     }
 
     /**

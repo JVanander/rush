@@ -11,7 +11,7 @@ mkdir -p "$R/fase-22/pantallas/build"; T=$(mktemp -d "$R/fase-22/pantallas/build
 CP=$(cat "$J/classpath.txt"); P=$R/capa/java-pantalla/prueba
 javac -nowarn -proc:none -cp "$CP:$J/prueba.jar:$MC_JAR" -d "$T/c" "$P"/horizon/pantalla/{Leer,PruebaEspejo}.java "$P"/PruebaPantallaFabric.java
 cp "$J/prueba.jar" "$T/prueba.jar"; jar --update --file "$T/prueba.jar" -C "$T/c" horizon
-codigo=0
+codigo=0; cd "$T/f" # hay mods que dejan sus ajustes en la carpeta donde se abrió Java
 CARPETA_MUNDO=$T/m timeout 300 nice java -Xmx1300m -XX:+UseSerialGC -cp "$CP:$T/prueba.jar:$T/c" PruebaPantallaFabric "$MC_JAR" "$T/prueba.jar" \
   "azar.mixins.json;capa.mixins.json" "$(paste -sd";" "$R/mod/build/mods.txt")" "$T/f" horizon.pantalla.PruebaEspejo "" > "$R/fase-22/pantallas/build/sin-juego.log" 2>&1 || codigo=$?
 grep -aE "STDOUT|\[rush\]|Exception|Caused by" "$R/fase-22/pantallas/build/sin-juego.log" | sed -E "s/^.*\[STDOUT\]: //" | cut -c1-300 | head -90

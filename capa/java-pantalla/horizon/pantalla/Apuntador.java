@@ -113,7 +113,8 @@ public final class Apuntador extends GuiGraphicsExtractor {
     /** Lo que siga va a esta otra hoja. */
     void anotar(Apunte otro) { apunte = otro; }
 
-    private static void falta(String que) { FALTAN.add(que); }
+    /** De una pantalla del juego no falta nada: el libro de la mesa de encantar, por ejemplo, ya lo pinta Horizon. */
+    private void falta(String que) { if (!ajeno()) FALTAN.add(que); }
 
     @Override public int guiWidth() { return ancho; }
     @Override public int guiHeight() { return alto; }
@@ -268,4 +269,9 @@ public final class Apuntador extends GuiGraphicsExtractor {
     @Override public void setPreeditOverlay(Renderable r) { }
     @Override public void map(MapRenderState m) { falta("mapas"); }
     @Override public void entity(EntityRenderState e, float a, Vector3fc b, Quaternionfc c, Quaternionfc d, int x0, int y0, int x1, int y1) { falta("criaturas"); }
+    // Estos cuatro los arma la tarjeta gráfica, que aquí no hay. Si se dejan como en Minecraft, la pantalla entera falla.
+    @Override public void book(net.minecraft.client.model.object.book.BookModel m, Identifier t, float a, float b, float c, int x0, int y0, int x1, int y1) { falta("libros"); }
+    @Override public void skin(net.minecraft.client.model.Model.Simple m, Identifier t, float a, float b, float c, float d, int x0, int y0, int x1, int y1) { falta("aspectos de jugador"); }
+    @Override public void bannerPattern(net.minecraft.client.model.object.banner.BannerFlagModel m, net.minecraft.world.item.DyeColor c, net.minecraft.world.level.block.entity.BannerPatternLayers l, int x0, int y0, int x1, int y1) { falta("estandartes"); }
+    @Override public void profilerChart(List<net.minecraft.util.profiling.ResultField> l, int x0, int y0, int x1, int y1) { falta("gráficas de rendimiento"); }
 }

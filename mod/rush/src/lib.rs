@@ -16,7 +16,7 @@ pub use bloques::toques::{cuerpo::postura, mapas, puertas::{al_reves, apunta_sie
 pub use capa::{Golpe, Hecho, Herida, Jugador, Mundo, Otra, Otras, Trozo, Turno, con_turno, cronometro, empieza_a_medir, encendido, parte, la_mueve_java, solo_medir, tiene_momento, turno};
 pub use criaturas::{Prestada, V3};
 pub use pantalla::guardar;
-pub use bloques::toques::cuerpos::postura as enderezar;
+pub use bloques::toques::cuerpos::{hay as hay_posturas, postura as enderezar};
 
 use bloques::toques::{self, comandos, cuerpo, golpes, mesas, momentos, presencia, tablero};
 

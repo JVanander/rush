@@ -3,8 +3,8 @@
 
 use super::Game;
 use horizon_client::lan::playerdata::uuid_ints;
-use horizon_client::mobs::{Damage, DamageKind, Mob, PlayerView, Species, Who, aquatic, rabbit, sync};
-use horizon_core::{LevelKey, geometry::Vec3};
+use horizon_client::mobs::{anim, render, Damage, DamageKind, Mob, PlayerView, Species, Who, aquatic, rabbit, sync};
+use horizon_core::{LevelKey, geometry::Vec3, position::BlockPos};
 use horizon_world::registry::{BlockRegistry, BlockStateId};
 use horizon_client::chunk::Section;
 use horizon_client::world::World;
@@ -336,4 +336,117 @@ fn recoger(m: &mut Mob, p: &rush::Prestada) {
     m.velocity = Vec3::new(p.velocidad[0], p.velocidad[1], p.velocidad[2]);
     m.first_tick = false;
     m.update_walk_animation(); // mueve las patas según lo que avanzó
+}
+
+thread_local! {
+    /// Las criaturas a las que les pusimos una postura en el cuadro anterior.
+    static GIRADAS: RefCell<HashSet<u32>> = RefCell::default();
+    /// El último punto del camino que miró cada criatura que usa puertas, y cuánto espera para volver a mirar.
+    static PASOS: RefCell<HashMap<u32, (Option<[i32; 3]>, i32)>> = RefCell::default();
+}
+
+/// Antes de dibujar un cuadro: pone en cada criatura la postura que le da un mod, donde Horizon guarda la del modelo entero.
+pub fn enderezar(juego: &mut Game<'_>, parte: f32) {
+    GIRADAS.with_borrow_mut(|giradas| {
+        if !rush::hay_posturas() && giradas.is_empty() { return; }
+        for m in juego.mobs.iter_mut().filter(|m| m.kind.id != "minecraft:player") {
+            if giradas.remove(&m.id) { m.mod_pose = None; }
+            // Si otro mod ya le puso la suya, se queda.
+            if m.mod_pose.is_some() { continue; }
+            let Some(d) = rush::enderezar(m.id) else { continue };
+            // Horizon la aplica por dentro de sus giros, y la del mod va por fuera y desde los pies: se pasa de un lado al otro.
+            let suya = render::base_transform_at(m, parte, glam::Mat4::IDENTITY) * glam::Mat4::from_translation(glam::Vec3::new(0.0, 1.501, 0.0));
+            let r = suya.inverse() * glam::Mat4::from_cols_array(&d) * suya;
+            m.mod_pose = Some(Box::new(anim::ModPose { root: Some(raiz(r)), ..Default::default() }));
+            giradas.insert(m.id);
+        }
+    });
+}
+
+/// Una matriz, en los nueve números de `ModPose::root`: gira y escala alrededor de la mitad del cuerpo, y los pasos van en píxeles.
+fn raiz(r: glam::Mat4) -> [f32; 9] {
+    let (escala, giro, paso) = r.to_scale_rotation_translation();
+    let medio = glam::Vec3::new(0.0, 0.75, 0.0);
+    let p = (paso + medio - giro * (escala * medio)) * 16.0;
+    let (z, y, x) = giro.to_euler(glam::EulerRot::ZYX);
+    [p.x, p.y, p.z, x, y, z, escala.x, escala.y, escala.z]
+}
+
+/// Antes de los turnos de un mundo: InteractWithDoor, con lo que los mods le cambian. Horizon hace también el suyo, que
+/// abre y cierra las mismas puertas pero se salta algunas; aquí se apuntan las que faltan y se cierran.
+pub fn puertas(juego: &mut Game<'_>) {
+    let (siempre, al_reves) = (rush::apunta_siempre(), rush::al_reves());
+    if !siempre && !al_reves { return; }
+    let quienes: Vec<usize> = (0..juego.mobs.len()).filter(|&k| {
+        let m = &juego.mobs[k];
+        matches!(m.species(), Species::Villager | Species::CopperGolem) && m.alive() && !m.removed && !m.extra.client_side && !m.no_ai
+    }).collect();
+    let mut mover = Vec::new();
+    for k in quienes {
+        let Some((antes, paso)) = camino(&juego.mobs[k]) else { continue };
+        let id = juego.mobs[k].id;
+        let toca = PASOS.with_borrow_mut(|p| {
+            if p.len() > 4096 { p.clear(); }
+            let (ultimo, espera) = p.entry(id).or_default();
+            if (*ultimo == Some(paso)) != al_reves { *espera = 20; } else {
+                *espera -= 1;
+                if *espera > 0 { return false; }
+            }
+            *ultimo = Some(paso);
+            true
+        });
+        if !toca { continue; }
+        let mut lista = apuntadas(&juego.mobs[k]).unwrap_or_default();
+        for (p, apunta) in [(antes, true), (paso, siempre)] {
+            let Some(abierta) = puerta(juego, p) else { continue };
+            if !abierta { mover.push((p, true)); }
+            if (apunta || !abierta) && !lista.contains(&p) { lista.push(p); }
+        }
+        let (donde, aldeano) = (juego.mobs[k].position, juego.mobs[k].species() == Species::Villager);
+        lista.retain(|&p| {
+            if p == antes || p == paso { return true; }
+            // No se le cierra en la cara a otro aldeano que la está cruzando.
+            let cruza = || aldeano && juego.mobs.iter().any(|o| o.id != id && o.species() == Species::Villager && !o.removed
+                && cerca(p, o.position, 2.0) && camino(o).is_some_and(|(a, s)| a == p || s == p));
+            if cerca(p, donde, 3.0) && puerta(juego, p) == Some(true) && !cruza() { mover.push((p, false)); }
+            false
+        });
+        apuntar(&mut juego.mobs[k], lista);
+    }
+    for (p, abrir) in mover {
+        let p = BlockPos::new(p[0], p[1], p[2]);
+        juego.with_level(|b, nivel, ticks| b.set_door_open(nivel, ticks, p, abrir));
+        if let Err(e) = juego.process_level_events() { eprintln!("[rush] al mover una puerta: {e:#}"); }
+    }
+}
+
+/// El punto del camino que está dejando una criatura y el que sigue.
+fn camino(m: &Mob) -> Option<([i32; 3], [i32; 3])> {
+    let sigue = m.extra.villager.as_ref().and_then(|v| v.brain.as_ref()).map(|b| b.mem.path.present())
+        .or_else(|| m.extra.animal_brain.as_ref().map(|b| b.mem.path.present()));
+    let c = m.ai.nav.path.as_ref().filter(|c| sigue == Some(true) && c.next > 0 && !c.is_done())?;
+    let (a, s) = (c.nodes[c.next - 1], c.next_node());
+    Some(([a.x, a.y, a.z], [s.x, s.y, s.z]))
+}
+
+/// Las puertas que recuerda para cerrarlas (DOORS_TO_CLOSE). Los aldeanos y los animales las guardan en cerebros distintos.
+fn apuntadas(m: &Mob) -> Option<Vec<[i32; 3]>> {
+    if let Some(b) = m.extra.villager.as_ref().and_then(|v| v.brain.as_ref()) { return b.mem.doors_to_close.get().cloned(); }
+    m.extra.animal_brain.as_ref()?.mem.doors_to_close.get().cloned()
+}
+
+fn apuntar(m: &mut Mob, lista: Vec<[i32; 3]>) {
+    if let Some(b) = m.extra.villager.as_mut().and_then(|v| v.brain.as_mut()) { b.mem.doors_to_close.set(lista); }
+    else if let Some(b) = m.extra.animal_brain.as_mut() { b.mem.doors_to_close.set(lista); }
+}
+
+/// Si ahí hay una puerta de las que abren las criaturas, y si está abierta.
+fn puerta(juego: &Game<'_>, p: [i32; 3]) -> Option<bool> {
+    let b = juego.pack.assets.registry.state(juego.world.block(p[0], p[1], p[2]))?;
+    let suya = b.name.ends_with("_door") && juego.items().block_tags.get("minecraft:mob_interactable_doors").is_some_and(|t| t.contains(&*b.name));
+    suya.then(|| b.properties.iter().any(|(k, v)| &**k == "open" && &**v == "true"))
+}
+
+fn cerca(p: [i32; 3], de: Vec3, cuanto: f64) -> bool {
+    Vec3::new(f64::from(p[0]) + 0.5, f64::from(p[1]) + 0.5, f64::from(p[2]) + 0.5).distance_squared(de) < cuanto * cuanto
 }

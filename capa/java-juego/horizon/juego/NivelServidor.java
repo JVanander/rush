@@ -26,6 +26,7 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.entity.PersistentEntitySectionManager;
@@ -254,6 +255,12 @@ public final class NivelServidor extends NivelBase {
     @Override public void blockEvent(BlockPos p, Block b, int uno, int dos) { if (deBloques()) Bloques.eventoBloque(p, b, uno, dos); else super.blockEvent(p, b, uno, dos); }
 
     @Override public void broadcastEntityEvent(Entity e, byte cual) { Turnos.gesto(e, cual); super.broadcastEntityEvent(e, cual); }
+
+    @Override public BlockState getBlockState(BlockPos p) { return Testigo.vio(p, super.getBlockState(p)); }
+    @Override public FluidState getFluidState(BlockPos p) {
+        FluidState f = super.getFluidState(p);
+        return !Testigo.anotaVistos() || isOutsideBuildHeight(p) ? f : Testigo.vio(p, super.getBlockState(p)).getFluidState();
+    }
 
     private boolean luzDeHorizon() { return deBloques() || Testigo.puro; }
 

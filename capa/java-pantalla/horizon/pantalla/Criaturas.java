@@ -19,6 +19,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.ai.attributes.AttributeMap;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
@@ -68,12 +69,14 @@ public final class Criaturas {
             return ClienteMudo.enElMundo(() -> {
                 var bytes = new ByteArrayOutputStream();
                 var salida = new DataOutputStream(bytes);
-                for (int id : ids) {
-                    Entity e = horizon.juego.Cuerpos.criatura(id);
-                    if (!(e instanceof LivingEntity viva)) continue;
-                    try { una(salida, id, viva, new Vec3(ojoX, ojoY, ojoZ)); }
-                    catch (Throwable x) { quejarse(viva.getType(), x); }
-                }
+                try {
+                    for (int id : ids) {
+                        Entity e = horizon.juego.Cuerpos.criatura(id);
+                        if (!(e instanceof LivingEntity viva)) continue;
+                        try { una(salida, id, viva, new Vec3(ojoX, ojoY, ojoZ)); }
+                        catch (Throwable x) { quejarse(viva.getType(), x); }
+                    }
+                } finally { horizon.juego.Cuerpos.soltar(); }
                 return bytes.toByteArray();
             });
         }
@@ -90,7 +93,33 @@ public final class Criaturas {
         var camara = Fuerza.leer(GameRenderer.class, "mainCamera", net.minecraft.client.Minecraft.getInstance().gameRenderer);
         Fuerza.poner(EntityRenderDispatcher.class, "camera", reparto, camara);
         CAMARA.pos = ojo;
-        visto(salida, id, e, d, d.quien);
+        try (var como = new SinTocar(e)) { visto(salida, id, e, d, d.quien); }
+    }
+
+    /**
+     * Minecraft dibuja la copia del cliente; aquí se mira a la criatura de verdad. Preguntarle un atributo que no
+     * tenía se lo crea (el dibujo de los nombres lo hace siempre), y después se guardaría con ella. Mientras se la
+     * mira usa listas prestadas, y luego recupera las suyas, en el mismo orden.
+     */
+    private static final class SinTocar implements AutoCloseable {
+        private static final String[] LISTAS = {"attributesToSync", "attributesToUpdate"};
+        private final AttributeMap suyos;
+        private final Map<?, ?> mapa;
+        private final Set<?>[] listas = new Set<?>[LISTAS.length];
+
+        SinTocar(LivingEntity e) {
+            suyos = e.getAttributes();
+            mapa = Fuerza.leer(AttributeMap.class, "attributes", suyos);
+            Fuerza.poner(AttributeMap.class, "attributes", suyos, new HashMap<>(mapa));
+            for (int i = 0; i < LISTAS.length; i++) {
+                listas[i] = Fuerza.leer(AttributeMap.class, LISTAS[i], suyos);
+                Fuerza.poner(AttributeMap.class, LISTAS[i], suyos, new HashSet<>(listas[i]));
+            }
+        }
+        @Override public void close() {
+            Fuerza.poner(AttributeMap.class, "attributes", suyos, mapa);
+            for (int i = 0; i < LISTAS.length; i++) Fuerza.poner(AttributeMap.class, LISTAS[i], suyos, listas[i]);
+        }
     }
 
     @SuppressWarnings("unchecked")

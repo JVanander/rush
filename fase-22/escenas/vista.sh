@@ -6,6 +6,8 @@ parte() { python3 -I "$MIRAR" "$SALIDA/$1.png" "${@:2}"; }
 con() { hacer "clear @s"; [ -z "$1" ] || hacer "item replace entity @s weapon.mainhand with minecraft:$1"; }
 mira() { ctl look "$1" "$2" > /dev/null; }
 hacer "gamerule show_advancement_messages false"; hacer "weather clear"; hacer "tp @s 0.5 200 -5.5 0 0"; mira 0 0
+# Un piso azul, para saber cuándo la cámara mira abajo: el cielo cambia de color según el bioma.
+hacer "fill -7 199 -7 7 199 7 blue_concrete"
 
 con ""; foto normal 4
 con redstone; foto niebla
@@ -13,18 +15,22 @@ ver "la niebla del mod llega a la pantalla: el cielo se ve rojo" '^([5-9][0-9][0
 ver "y sin el objeto no" '^0$' "$(parte normal rojo 0.1 0.05 0.9 0.4)"
 
 con compass; foto camara
-ver "la cámara mira al suelo: se ve mucho menos cielo" '^([0-9]|[1-9][0-9]|1[0-9][0-9])$' "$(parte camara cielo 0.05 0.05 0.95 0.45)"
-ver "y sin brújula se ve el cielo" '^([7-9][0-9][0-9]|1000)$' "$(parte normal cielo 0.05 0.05 0.95 0.45)"
+ver "la cámara mira al suelo: el piso azul llena la parte de arriba" '^([6-9][0-9][0-9]|1000)$' "$(parte camara azul 0.05 0.05 0.95 0.4)"
+ver "y sin brújula ahí no hay piso" '^0$' "$(parte normal azul 0.05 0.05 0.95 0.4)"
 con clock; foto ladeo
+hacer "fill -7 199 -7 7 199 7 stone"
 
-con emerald_block; foto mano-grande
-ver "la mano del mod: la esmeralda ocupa media pantalla" '^([3-9][0-9][0-9]|1000)$' "$(parte mano-grande verde 0.4 0.4 1 1)"
+con lime_concrete; foto mano-normal; con emerald_block; foto mano-grande
+# Una franja a la izquierda de la mano, donde un bloque de tamaño normal casi no llega.
+una=$(parte mano-normal verde 0.56 0.4 0.66 1); otra=$(parte mano-grande verde 0.56 0.4 0.66 1)
+ver "la mano del mod: la esmeralda, enorme, llena una franja adonde otro bloque casi no llega ($una y $otra por mil)" '^bien$' "$([ "$una" -lt 20 ] && [ "$otra" -ge 60 ] && echo bien || echo mal)"
 con stick; foto mano-nada
 
 hacer "fill -3 200 -3 3 203 -3 quartz_block"; mira 0 10
 con ""; foto contorno-si
 con feather; foto contorno-no
-si=$(parte contorno-si negro 0.3 0.3 0.7 0.8); no=$(parte contorno-no negro 0.3 0.3 0.7 0.8)
+# Por encima del chat, que también es oscuro.
+si=$(parte contorno-si negro 0.4 0.24 0.6 0.47); no=$(parte contorno-no negro 0.4 0.24 0.6 0.47)
 ver "el contorno del bloque se puede quitar (líneas oscuras: $si sin pluma, $no con ella)" '^bien$' "$([ "$si" -gt 0 ] && [ "$no" -lt $((si / 2 + 1)) ] && echo bien || echo mal)"
 hacer "fill -3 200 -3 3 203 -3 air"; con ""
 

@@ -93,7 +93,7 @@ Tampoco lo eran dos comprobaciones de la [fase 13](../fase-13/README.md) que fal
 
 ### Lo que falta
 
-De los cambios que los mods le hacen a Minecraft, en Minecraft corrieron **575** y en Horizon **182** de esos: uno de cada tres. Los demás están aquí:
+De los cambios que los mods le hacen a Minecraft, en Minecraft corrieron **575** y en Horizon **182** de esos: uno de cada tres. Así estaba al cerrar esta fase. Con las siguientes, y con cinco mods más, ya son **444 de 628**. Esta era la lista:
 
 | Qué cambian los mods | Corre en Horizon | Mods y librerías a los que les falta algo |
 |---|---|---|
@@ -117,7 +117,7 @@ Antes elegíamos el siguiente mod por las piezas que pedía. Ahora se empieza po
 | ✅ **Los golpes y las muertes** ([fase 18](../fase-18/README.md)) | Creative One-Punch, HerdMentality, Farmer's Delight |
 | ✅ **Los mapas** ([fase 19](../fase-19/README.md)) | Better Nether Map, MapDistanceFix, Interdimensional Map Markers |
 | ✅ **El jugador** ([fase 20](../fase-20/README.md)) | Crawl, Tax Free Levels, Clumps, CoolRain, Seaworthy Boats |
-| **Lo que se dibuja**: poses, capas sobre una criatura, niebla y la caja de texto de los objetos | Room For Two, Player Animation Library, Architectury |
+| ✅ **Lo que se dibuja** ([fase 22](../fase-22/README.md)): poses, colores, niebla, pantallas y la caja de texto de los objetos | Room For Two, Player Animation Library, Architectury |
 
 Cada una debería arreglar varios mods a la vez, incluso algunos que todavía no probamos. [La ruta completa](../docs/ruta.md).
 
@@ -126,7 +126,7 @@ Cada una debería arreglar varios mods a la vez, incluso algunos que todavía no
 - **Coincide con lo que ya sabíamos.** De los que habíamos probado a mano y funcionan, ninguno salió en ❌.
 - **Se repite.** En dos partidas seguidas, en Horizon corrieron exactamente los mismos cambios. En Minecraft coincidió el 98 %: la diferencia son cosas al azar, como qué cultivo creció.
 - **El robot acierta.** Anota qué tenía delante en cada clic. Así vimos que al principio no alcanzaba el bote, y que no se dormía porque le estorbaba un zombi recién muerto.
-- **El árbitro sigue mirando.** En la vuelta de contenido comparó 395 514 cosas con Minecraft puro, sin ninguna diferencia. En la general hay una sola, y es el gólem de cobre, que [falla también allá](#lo-que-no-era-culpa-nuestra). Si un mod manda una lista con los mismos datos en otro orden, el árbitro la acepta, pero lo avisa.
+- **El árbitro sigue mirando.** En la vuelta de contenido comparó 395 514 cosas con Minecraft puro, sin ninguna diferencia. En la general hay cinco, todas del mismo gólem de cobre, que [falla también allá](#lo-que-no-era-culpa-nuestra). Si un mod manda una lista con los mismos datos en otro orden, el árbitro la acepta, pero lo avisa.
 
 ## Cómo correrlo
 

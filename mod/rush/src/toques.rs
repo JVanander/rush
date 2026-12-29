@@ -454,9 +454,38 @@ pub fn tic_del_cliente(h: &mut dyn ClientHost) {
     if tics { cuerpo::aprender(); }
 }
 
-/// `Hooks::entity_interact` y `ItemPart::item_interact_mob`. El cliente no conoce los datos de la criatura, así que no adivina.
+/// Lo que el cliente sabe de una criatura, escrito como la guardaría Minecraft: qué es, dónde está, su nombre y su oficio.
+fn la_que_se_ve(h: &dyn ClientHost, id: u32) -> Option<Compound> {
+    let e = h.entity(id)?;
+    let texto = |s: &str| Tag::String(s.into());
+    let mut c = Compound::from([("id".into(), texto(&e.kind(h)?.id(h).to_string())),
+        ("Pos".into(), Tag::List(e.position(h)?.map(|v| Tag::Double(v.to_bits())).into())), ("Rotation".into(), Tag::List(e.rotation(h).unwrap_or_default().map(|v| Tag::Float(v.to_bits())).into()))]);
+    if let Some(t) = e.custom_name(h).ok().flatten().and_then(|t| h.text_to_nbt(&t).ok()) { c.insert("CustomName".into(), t); }
+    if let Some(m) = h.client_merchant(e) && let Some(oficio) = m.profession(h) {
+        c.insert("VillagerData".into(), Tag::Compound(Compound::from([("profession".into(), texto(&oficio)), ("level".into(), Tag::Int(m.level(h).unwrap_or(1))),
+            ("type".into(), texto(&m.villager_type(h).unwrap_or_else(|| "minecraft:plains".into())))])));
+    }
+    Some(c)
+}
+
+/// El mismo clic del lado de quien juega, que en Minecraft corre primero: ahí un mod prepara lo que va a mostrar en la pantalla que se abre.
+fn criatura_en_el_cliente(h: &dyn ClientHost, mano: Hand, entidad: i32, item: Option<&ItemStack>) -> Option<InteractionResult> {
+    let (p, c) = (h.local_player()?, la_que_se_ve(h, u32::try_from(entidad).ok()?)?);
+    let (e, vivo) = (p.entity(), h.living(p.entity()));
+    let otro = vivo.and_then(|v| v.hand_item(h, if mano == Hand::Off { Hand::Main } else { Hand::Off }));
+    let (donde, giro) = (e.position(h).unwrap_or_default(), e.rotation(h).unwrap_or_default());
+    let r = mirando(h, || cliente(De::Prediccion, "criatura", "([BIZ[B[BDDDFFZLjava/lang/String;I)I", |j, llamar| Ok(llamar(&[obj(&bytes(j.vm, a_bytes(&c).as_deref())?), i(entidad), z(mano == Hand::Off),
+        obj(&en_java(j, h, item)?), obj(&en_java(j, h, otro.as_ref())?), d(donde[0]), d(donde[1]), d(donde[2]), f(giro[0]), f(giro[1]), z(e.is_shift_key_down(h).unwrap_or(false)),
+        obj(&cadena(j, modo(p.game_mode(h)))?), i(p.food(h).map_or(20, |c| c.level))])?.i()?)))?;
+    resultado(r).filter(|r| *r != InteractionResult::Pass)
+}
+
+/// `Hooks::entity_interact` y `ItemPart::item_interact_mob`.
 pub fn clic_en_criatura(h: HostSide, que: i32, mano: Hand, entidad: i32, item: Option<&ItemStack>) -> Option<InteractionResult> {
-    let HostSide::Server(h) = h else { return None };
+    let h = match h {
+        HostSide::Server(h) => h,
+        HostSide::Client(h) => return if que == 0 && escuchan(CLIC_CRIATURA) { criatura_en_el_cliente(h, mano, entidad, item) } else { None },
+    };
     if que == 0 && !escuchan(CLIC_CRIATURA) || que == 1 && !item.is_some_and(|s| objeto_importa(s, TOCAR)) { return None; }
     let r = con_jugador(h, |j, hora, azar| j.largo(M::TocarCriatura, &[i(que), i(entidad), z(mano == Hand::Off), l(hora), l(azar)]))?;
     resultado(r).filter(|r| *r != InteractionResult::Pass)

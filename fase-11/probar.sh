@@ -12,7 +12,8 @@ cd "$(dirname "$0")"; F=$PWD; R=$(cd .. && pwd)
 source ../fase-2/rutas.sh; source ../mod/datos-donde.sh
 export JAVA_HOME="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")}"
 H=$R/local/horizon; CTL=$H/target/fast/horizon-ctl; JAVA_LADO=$R/mod/build/java
-JUEGO_DIR=${JUEGO_DIR:-$(readlink -f "$R/mod/build/juego")}; MODS=$(paste -sd';' "$R/mod/build/mods.txt") || { echo "Primero corre mod/build.sh con el mod"; exit 1; }
+JUEGO_DIR=${JUEGO_DIR:-$(readlink -f "$R/mod/build/juego")}; MODS=$(cat "$R/mod/build/mods.txt" ${MAS_MODS:+"$MAS_MODS"} | paste -sd';') || { echo "Primero corre mod/build.sh con el mod"; exit 1; }
+# MAS_MODS: una lista de mods solo para esta partida, aparte de los que ya tiene el juego.
 SALIDA=${SALIDA:-$F/build/pruebas}; ESCENAS=${ESCENAS:-$F/escenas}; mkdir -p "$SALIDA" # otra fase puede traer sus propias escenas
 
 # Horizon lee los controles aunque no tenga ventana: si alguien está jugando a otra cosa, sus botones entrarían a la prueba.
@@ -57,7 +58,8 @@ abrir() {
   for _ in $(seq 900); do [ "$(grep -acE 'Java (está listo|no arrancó)' "$SALIDA/$1.txt")" -ge "${2:-1}" ] && return; sleep 0.2; done
   echo "  FALLÓ  Java no arrancó en 3 minutos"; return 1
 }
-cerrar() { ctl quit > /dev/null; wait $JUEGO 2>/dev/null; rm -f "$Z/s.sock"; [ -z "${AL_CERRAR:-}" ] || touch "$AL_CERRAR"; } # AL_CERRAR: le avisa a ../probar.sh que ya cabe otra partida
+# Si el juego se cayó solo, el código dice cómo: 137 es que lo mataron, 139 o 134 que falló por dentro.
+cerrar() { local c=0; ctl quit > /dev/null; wait $JUEGO 2>/dev/null || c=$?; [ $c = 0 ] || echo "  el juego terminó con el código $c"; rm -f "$Z/s.sock"; [ -z "${AL_CERRAR:-}" ] || touch "$AL_CERRAR"; } # AL_CERRAR: le avisa a ../probar.sh que ya cabe otra partida
 partida() ( # partida NOMBRE escena...: varias escenas seguidas en un mismo Horizon
   local nombre=$1; shift
   # Los mundos van al disco: en muchos equipos /tmp vive en la memoria. Allá queda solo el canal para hablar con el juego.
@@ -65,7 +67,7 @@ partida() ( # partida NOMBRE escena...: varias escenas seguidas en un mismo Hori
   trap 'kill $JUEGO $([ -z "$PANTALLA" ] || pgrep -P $PANTALLA) $PANTALLA 2>/dev/null; sleep 0.5; rm -rf "$T" "$Z"' EXIT
   mkdir -p "$T"/{casa/jars,datos,config,juego,mundo,fabric2}
   [ -z "${AJUSTES:-}" ] || for f in juego fabric2; do cp -r "$AJUSTES" "$T/$f/config"; done # los de los mods, en Horizon y en Minecraft puro
-  local jar; while read -r jar; do ln -s "$jar" "$T/casa/jars/$(sha512sum "$jar" | cut -d' ' -f1).jar"; done < "$R/mod/build/mods.txt"
+  local jar; while read -r jar; do ln -s "$jar" "$T/casa/jars/$(sha512sum "$jar" | cut -d' ' -f1).jar"; done <<< "${MODS//;/$'\n'}"
   printf "tutorialStep:none\nguiScale:3\nrenderDistance:4\nsimulationDistance:5\n" > "$T/juego/options.txt" # todo pasa en una plataforma: cargar menos mundo ahorra memoria
   [ -z "${TECLAS:-}" ] || printf '%s\n' $TECLAS > "$T/juego/horizon-mods.txt" # una tecla de un mod, como quedaría al elegirla en los controles
   export HORIZON_HOME=$T/casa HORIZON_LAUNCHER_HOME=$T/casa XDG_DATA_HOME=$T/datos XDG_CONFIG_HOME=$T/config HORIZON_NO_AUDIO=1 HORIZON_LAUNCHER_NO_SELF_UPDATE=1
@@ -83,7 +85,7 @@ partida() ( # partida NOMBRE escena...: varias escenas seguidas en un mismo Hori
     touch "$T/ya"; echo "== $e"; source "$ESCENAS/$e.sh"
   done
   cerrar
-  grep -aE '\[rush\].*(error|falló|no arrancó|panick)' "$SALIDA/$nombre.txt" | { [ -z "${A_PROPOSITO:-}" ] && cat || grep -avE "$A_PROPOSITO"; } | sort -u | sed 's/^/  FALLÓ  /' | cut -c1-300
+  grep -aE '\[rush\].*(error|falló|no arrancó|no pueden cambiar la pantalla|panick)' "$SALIDA/$nombre.txt" | { [ -z "${A_PROPOSITO:-}" ] && cat || grep -avE "$A_PROPOSITO"; } | sort -u | sed 's/^/  FALLÓ  /' | cut -c1-300
   [ "$*" != vaca ] || return 0 # sola no usa ningún bloque del mod: no hay nada que comparar
   # El árbitro: Minecraft puro con el mismo mod, sin Horizon. No tiene que heredar la orden de grabar.
   mkdir -p "$T"/mundo2

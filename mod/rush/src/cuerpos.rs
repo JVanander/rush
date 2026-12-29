@@ -106,7 +106,10 @@ pub fn tinte(id: u32) -> u32 {
     t
 }
 
-/// Lo que un mod le hace a la postura, medido desde los pies; la matriz va por columnas. Lo usa `mixins/enderezar.rs`.
+/// Si hay algo anotado de alguna criatura.
+pub fn hay() -> bool { HAY.load(Relaxed) }
+
+/// Lo que un mod le hace a la postura, medido desde los pies; la matriz va por columnas. Lo usa `enlace.rs`.
 pub fn postura(id: u32) -> Option<[f32; 16]> {
     let p = dibujo(id)?.postura;
     if p.is_some() { avisar(id, "la postura"); }

@@ -35,5 +35,9 @@ fi
 
 echo "3/3 Armar el juego. La primera vez tarda varios minutos, porque descarga Horizon"
 export MINECRAFT_DIR=$M; R=$PWD/local/instalar.txt
-xargs -d '\n' -a "$LISTA" bash mod/build.sh > "$R" 2>&1 || { tail -20 "$R"; echo "No se pudo armar. Todo lo que pasó está en local/instalar.txt"; exit 1; }
+xargs -d '\n' -a "$LISTA" bash mod/build.sh > "$R" 2>&1 || {
+  tail -20 "$R"
+  ! grep -q "releases list doesn't pin" "$R" || echo "Horizon ya no ofrece la versión que usa rush. No es un problema de tu equipo: https://github.com/JVanander/rush/blob/main/docs/ruta.md#versiones-congeladas"
+  echo "No se pudo armar. Todo lo que pasó está en local/instalar.txt"; exit 1
+}
 echo; echo "Listo en $(((SECONDS - antes + 59) / 60)) min, con $(wc -l < "$LISTA") archivos de mods. Para jugar:"; echo "  bash mod/jugar.sh"

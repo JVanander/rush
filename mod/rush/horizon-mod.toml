@@ -135,13 +135,16 @@ kind = "HEAD"
 helper = "src/mixins/postura.rs"
 bindings = [{ name = "juego", ty = "&mut Game<'_>", value = "&mut *self" }]
 
-# Las criaturas que un mod dibuja de otra manera: su postura (src/cuerpos.rs).
+# Las criaturas que un mod dibuja de otra manera: su postura (src/cuerpos.rs), en cada cuadro y antes de dibujar ningún modelo.
 [[native.mixin]]
 id = "enderezar"
-target = "horizon_client::mobs::render::base_transform"
-kind = "RETURN"
+target = "horizon_client::game::native_set_player_pose::Game::pose_players"
+kind = "HEAD"
 helper = "src/mixins/enderezar.rs"
-bindings = [{ name = "base", ty = "glam::Mat4", value = "$value" }, { name = "m", ty = "&Mob", value = "m" }]
+bindings = [
+  { name = "juego", ty = "&mut Game<'_>", value = "&mut *self" },
+  { name = "parte", ty = "f32", value = "partial" },
+]
 
 # Nuestro código que necesita ver los tipos internos del juego.
 [[native.module]]
@@ -155,45 +158,3 @@ id = "enlace-mapas"
 file = "crates/horizon-client/src/game/blocks/maps/mod.rs"
 name = "rush_mapas"
 source = "src/mapas_enlace.rs"
-
-# Las puertas, para quien las usa: aldeano.
-[[native.mixin]]
-id = "puerta-aldeano"
-target = "horizon_client::mobs::villager_brain::interact_with_doors"
-kind = "MODIFY_EXPRESSION_VALUE"
-selector = "door_open(cx.w, p)"
-require = 1
-ordinal = 0
-helper = "src/mixins/puerta.rs"
-bindings = [{ name = "abierta", ty = "Option<bool>", value = "$value" }]
-
-# Las puertas, para quien las usa: animal.
-[[native.mixin]]
-id = "puerta-animal"
-target = "horizon_client::mobs::animal_brain::interact_with_doors"
-kind = "MODIFY_EXPRESSION_VALUE"
-selector = "door_open(cx.w, p)"
-require = 1
-ordinal = 0
-helper = "src/mixins/puerta.rs"
-bindings = [{ name = "abierta", ty = "Option<bool>", value = "$value" }]
-
-[[native.mixin]]
-id = "misma-puerta-aldeano"
-target = "horizon_client::mobs::villager_brain::B::try_start"
-kind = "MODIFY_EXPRESSION_VALUE"
-selector = "*last_node == Some(next)"
-require = 1
-ordinal = 0
-helper = "src/mixins/misma.rs"
-bindings = [{ name = "igual", ty = "bool", value = "$value" }]
-
-[[native.mixin]]
-id = "misma-puerta-animal"
-target = "horizon_client::mobs::animal_brain::B::trigger"
-kind = "MODIFY_EXPRESSION_VALUE"
-selector = "*last_node == Some(next)"
-require = 1
-ordinal = 0
-helper = "src/mixins/misma.rs"
-bindings = [{ name = "igual", ty = "bool", value = "$value" }]

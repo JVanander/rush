@@ -2,13 +2,13 @@
 
 Esta página la escribe [`probar.sh`](probar.sh) con una partida de verdad. No se edita a mano, salvo el aviso de abajo. [Cómo leerla](README.md#cómo-leer-los-resultados).
 
-> **Con dos avisos.** Better Copper Golem y Faster Copper Golem chocan entre sí, también en Minecraft, y eso da 5 de las 1707 comparaciones distintas en la vuelta general. En la de contenido, el robot cerró una mesa de trabajo antes de que terminara de abrirse.
+> **Con un aviso.** Better Copper Golem y Faster Copper Golem chocan entre sí, también en Minecraft, y eso da 5 de las 1748 comparaciones distintas en la vuelta general. Por eso el robot da esa vuelta por fallida. En la de contenido no hubo diferencias.
 
 | Resultado | Mods | Qué quiere decir |
 |---|---|---|
-| ✅ Corre todo | **24** | Todo lo que el mod cambió y corrió en Minecraft corrió también en Horizon. |
-| 🟡 Corre una parte | **19** | Unos cambios corren y otros no. |
-| ❌ Sus cambios no corren | **4** | Carga sin errores, pero Horizon nunca pasa por donde el mod cambió algo. |
+| ✅ Corre todo | **28** | Todo lo que el mod cambió y corrió en Minecraft corrió también en Horizon. |
+| 🟡 Corre una parte | **18** | Unos cambios corren y otros no. |
+| ❌ Sus cambios no corren | **1** | Carga sin errores, pero Horizon nunca pasa por donde el mod cambió algo. |
 | 🧱 Solo agrega cosas | **15** | No toca el código de Minecraft: agrega bloques, objetos, comandos o avisos. Se cuenta su propio código. |
 | ❔ Falta provocarlo | **1** | La vuelta no pasó por lo que cambia este mod, ni en Minecraft. |
 | 📦 Solo datos | **25** | No trae código: recetas, botines o dibujos. Los revisa la fase 12. |
@@ -26,8 +26,10 @@ Esta página la escribe [`probar.sh`](probar.sh) con una partida de verdad. No s
 | CoolRain | 2 de 2 | 6 de 6 |
 | Creative One-Punch | 2 de 2 | 19 de 19 |
 | Crops Love Rain | 9 de 9 | 8 de 8 |
+| Doors Closed | 1 de 1 | — |
 | Droppable Villager Trades | 1 de 1 | 2 de 2 |
-| FallingTree | 3 de 3 | 440 de 449 |
+| DropSpread | 1 de 1 | 2 de 2 |
+| FallingTree | 3 de 3 | 440 de 450 |
 | Glowing Eyeblossom | 4 de 4 | 9 de 9 |
 | GolemsKillCreepers | 3 de 3 | 20 de 20 |
 | HerdMentality | 2 de 2 | 5 de 5 |
@@ -37,9 +39,11 @@ Esta página la escribe [`probar.sh`](probar.sh) con una partida de verdad. No s
 | MapDistanceFix | 3 de 3 | 25 de 25 |
 | No Animal Tempt Delay | 1 de 1 | 6 de 6 |
 | OverpoweredMending | 1 de 1 | 80 de 83 |
-| Potion Stacking | 3 de 3 | 1 de 1 |
+| Potion Stacking | 2 de 2 | 1 de 1 |
+| Rabbit Pathfinding Fixed | 6 de 6 | — |
 | Shifting Wares | 6 de 6 | 11 de 11 |
 | Stone Is Stone | 1 de 1 | 7 de 7 |
+| Stormie's Spiders | 28 de 28 | 83 de 89 |
 | Take a Seat | 1 de 1 | 25 de 38 |
 | Tax Free Levels | 3 de 3 | 36 de 36 |
 | Thorny Bush Protection | 1 de 1 | 8 de 8 |
@@ -49,34 +53,30 @@ Esta página la escribe [`probar.sh`](probar.sh) con una partida de verdad. No s
 
 | Mod | Cambios | Código propio |
 |---|---|---|
-| Animal Weights | 5 de 11 | 153 de 170 |
+| Animal Weights | 7 de 11 | 153 de 170 |
 | AppleSkin | 6 de 8 | 118 de 129 |
 | Better Frost Walker | 3 de 4 | 43 de 45 |
-| ClientSort | 3 de 9 | 198 de 209 |
+| ClientSort | 4 de 9 | 198 de 209 |
 | Clumps | 4 de 8 | 1 de 16 |
-| Crawl | 8 de 15 | 40 de 41 |
-| Farmer's Delight | 17 de 30 | 680 de 794 |
+| Crawl | 10 de 15 | 41 de 41 |
+| Farmer's Delight | 19 de 30 | 659 de 774 |
 | Inventory Essentials | 1 de 4 | 46 de 69 |
 | Natural Temperature | 1 de 6 | 20 de 70 |
 | Penchant | 6 de 24 | 79 de 164 |
-| Rabbit Pathfinding Fixed | 6 de 7 | — |
 | Respawning Animals | 5 de 6 | 33 de 39 |
-| Room For Two | 13 de 28 | 81 de 91 |
-| Roughly Enough Items | 7 de 9 | 630 de 2243 |
-| Seaworthy Boats | 9 de 17 | 22 de 26 |
+| Room For Two | 16 de 28 | 81 de 91 |
+| Roughly Enough Items | 7 de 9 | 634 de 2244 |
+| Seaworthy Boats | 10 de 15 | 22 de 25 |
 | Sound Physics Remastered | 5 de 7 | 160 de 160 |
 | SquidNoGlitch | 2 de 3 | 1 de 1 |
-| Stormie's Spiders | 25 de 28 | 75 de 147 |
 | Stretchy Leash | 1 de 3 | 12 de 13 |
+| Villager Names | 1 de 2 | 19 de 19 |
 
 ## ❌ Sus cambios no corren
 
 | Mod | Cambios | Código propio |
 |---|---|---|
-| Doors Closed | 0 de 1 | — |
-| DropSpread | 0 de 1 | 2 de 2 |
 | NetherPortalFix | 0 de 1 | 3 de 9 |
-| Villager Names | 0 de 2 | 18 de 19 |
 
 ## 🧱 Solo agrega cosas
 
@@ -89,7 +89,7 @@ Esta página la escribe [`probar.sh`](probar.sh) con una partida de verdad. No s
 | Bottle Your Xp | — | 9 de 9 |
 | Bundle Upgrade | — | 7 de 7 |
 | Iron Door Key | — | 4 de 5 |
-| KleeSlabs | — | 26 de 27 |
+| KleeSlabs | — | 27 de 27 |
 | More Delight | — | 2 de 2 |
 | Stoneworks | — | 47 de 55 |
 | Superflat World No Slimes | — | 6 de 8 |
@@ -114,14 +114,14 @@ No hacen nada por sí solas: otros mods las piden.
 
 | Mod | Cambios | Código propio |
 |---|---|---|
-| Architectury | 44 de 67 | 159 de 280 |
-| Balm | 38 de 58 | 549 de 599 |
+| Architectury | 45 de 68 | 160 de 280 |
+| Balm | 42 de 59 | 552 de 599 |
 | Bookshelf | 5 de 8 | 162 de 173 |
 | Cloth Config v26.4 | — | 255 de 302 |
-| Collective | 53 de 77 | 374 de 414 |
+| Collective | 57 de 77 | 379 de 414 |
 | Delight Lib | — | 56 de 59 |
 | Forge Config API Port | — | 191 de 203 |
 | MonkeyLib538 | 1 de 1 | 128 de 134 |
-| Player Animation Library | 1 de 22 | 119 de 331 |
+| Player Animation Library | 8 de 22 | 120 de 331 |
 | PrickleMC | — | 100 de 100 |
-| Puzzles Lib | 61 de 91 | 642 de 690 |
+| Puzzles Lib | 73 de 91 | 643 de 690 |

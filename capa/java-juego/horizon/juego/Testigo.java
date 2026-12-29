@@ -87,10 +87,12 @@ final class Testigo {
         guion.println("entra " + hora + ' ' + azar + ' ' + p.getX() + ' ' + p.getY() + ' ' + p.getZ() + ' ' + orden);
         if (j != null) jugador(en, j);
         mundo(n, en);
+        if (p.equals(BlockPos.ZERO)) mirando = Thread.currentThread();
     }
 
     static void despues(NivelServidor n, Entidades en, JugadorRust j, long resultado) {
         if (guion == null) return;
+        mirando = null;
         for (String l : luces) guion.println(l);
         guion.println("sale " + (resultado >>> 48) + ' ' + (resultado & (1L << 48) - 1));
         if (j != null) jugador(en, j);
@@ -273,6 +275,7 @@ final class Testigo {
         switch (c[0]) {
             case "criatura" -> criaturas.put(Integer.parseInt(c[1]), HexFormat.of().parseHex(c[2]));
             case "cerca" -> cercanas.put(String.join(" ", java.util.Arrays.asList(c).subList(0, 8)), java.util.Arrays.stream(c).skip(8).mapToInt(Integer::parseInt).toArray());
+            case "bloque" -> lejos.putIfAbsent(new BlockPos(Integer.parseInt(c[1]), Integer.parseInt(c[2]), Integer.parseInt(c[3])), Block.stateById(Integer.parseInt(c[4])));
             case "ven" -> vistas.put(Integer.parseInt(c[1]), l);
             case "luz" -> luz.put(l.substring(0, l.lastIndexOf(' ')), Integer.parseInt(c[6]));
             case "esta" -> jugadores.put(c[1], java.util.Arrays.stream(c).skip(2).mapToDouble(Double::parseDouble).toArray());
@@ -282,7 +285,21 @@ final class Testigo {
         }
         return true;
     }
-    static void olvidarLoQueSupo() { criaturas.clear(); cercanas.clear(); luz.clear(); jugadores.clear(); vistas.clear(); }
+    /**
+     * Las entradas que tratan de una criatura no tienen lugar: su caja está en 0 0 0. Si ahí un mod mira
+     * bloques, como el que busca agua cerca del que murió, se anota cuáles vio.
+     */
+    private static volatile Thread mirando;
+    static final Map<BlockPos, BlockState> lejos = new java.util.HashMap<>();
+    static boolean anotaVistos() { return mirando != null || !lejos.isEmpty(); }
+    static BlockState vio(BlockPos p, BlockState s) {
+        if (puro) return lejos.isEmpty() ? s : lejos.getOrDefault(p, s);
+        if (mirando != null && mirando == Thread.currentThread() && p.distChessboard(BlockPos.ZERO) > RADIO)
+            luces.add("bloque " + p.getX() + ' ' + p.getY() + ' ' + p.getZ() + ' ' + Block.getId(s));
+        return s;
+    }
+
+    static void olvidarLoQueSupo() { lejos.clear(); criaturas.clear(); cercanas.clear(); luz.clear(); jugadores.clear(); vistas.clear(); }
 
     static int luz(int cual, BlockPos p, int menos) {
         String que = "luz " + cual + ' ' + p.getX() + ' ' + p.getY() + ' ' + p.getZ() + ' ' + menos;

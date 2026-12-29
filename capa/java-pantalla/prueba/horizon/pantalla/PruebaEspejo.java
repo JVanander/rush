@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * La pantalla que se abre detrás de la de Horizon, sin abrir el juego: lo que los mods dibujan encima
- * y lo que piden al hacer clic. Comprueba ClientSort. La pantalla de comercio solo se abre, para ver que no falle:
+ * y lo que piden al hacer clic. Comprueba ClientSort en un cofre y en la mochila. La pantalla de comercio solo se abre, para ver que no falle:
  * el título que le pone un mod depende del aldeano y eso se ve jugando.
  */
 public final class PruebaEspejo {
@@ -53,6 +53,62 @@ public final class PruebaEspejo {
         String trato = dibujar("minecraft:merchant", "Farmer", String.join("\n", comercio), 0, 0);
         System.out.println("comercio:\n" + recorte(trato));
         Espejo.cerrar();
+
+        // La mochila no trae nombre de menú. Tiene lo que las otras no: el retrato de quien juega, y pregunta en cada tic si está en creativo.
+        String[] mochila = new String[46];
+        java.util.Arrays.fill(mochila, "");
+        mochila[9] = "minecraft:bread 3";
+        mochila[36] = "minecraft:stone 5";
+        // Un tic que falla no corta el dibujo, solo se anota: por eso se mira lo que anotó.
+        var anotado = new java.io.ByteArrayOutputStream();
+        var antes = System.err;
+        String dentro;
+        System.setErr(new java.io.PrintStream(anotado, true));
+        try {
+            dibujar("", "Crafting", String.join("\n", mochila), 0, 0);
+            Thread.sleep(60); // un tic dura 50 ms
+            dentro = dibujar("", "Crafting", String.join("\n", mochila), 0, 0);
+        } finally { System.setErr(antes); }
+        System.out.println("mochila:\n" + recorte(dentro) + "\n" + anotado);
+        ver("la mochila corre sus tics sin fallar", !anotado.toString().contains("falló"));
+        ver("la mochila se dibuja entera, con los botones de los mods", !botones().isEmpty() && !dentro.isEmpty());
+        ver("y sigue siendo la mochila, con lo que tenía", pantalla() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen && total() == 8);
+        Espejo.cerrar();
+
+        // La primera opción de la mesa de encantar: es del juego, así que el clic tiene que seguir hasta Horizon.
+        String[] mesa = new String[38];
+        java.util.Arrays.fill(mesa, "");
+        mesa[0] = "minecraft:iron_pickaxe 1";
+        mesa[1] = "minecraft:lapis_lazuli 3";
+        dibujar("minecraft:enchantment", "Enchant", String.join("\n", mesa), 0, 0);
+        List<AbstractWidget> encima = botones();
+        for (AbstractWidget b : encima) System.out.println("en la mesa de encantar: " + b.getClass().getName() + " " + b.getX() + "," + b.getY() + " " + b.getWidth() + "x" + b.getHeight());
+        boolean quitado = Espejo.clic(X + 114, Y + 24, 0, 0);
+        String movio = Espejo.clics();
+        System.out.println("clic en la primera opción: quitado " + quitado + ", movió «" + movio + "»");
+        ver("elegir un encantamiento le llega a Horizon", !quitado && movio.isEmpty());
+        Espejo.cerrar();
+
+        // Las demás ventanas del juego, con sus casillas vacías: ninguna puede fallar al abrirse ni al dibujarse, aunque ningún mod la cambie.
+        List<String> mal = new ArrayList<>();
+        int cuantas = 0;
+        for (var id : net.minecraft.core.registries.BuiltInRegistries.MENU.keySet()) {
+            if (!id.getNamespace().equals("minecraft")) continue;
+            cuantas++;
+            anotado.reset();
+            System.setErr(new java.io.PrintStream(anotado, true));
+            try {
+                dibujar(id.toString(), "Prueba", "", 0, 0);
+                Thread.sleep(60);
+                dibujar(id.toString(), "Prueba", "", X + 88, Y + 40);
+                // En esta prueba todo lo que agregan los mods es de una clase suya: si sale una del juego, es que rush se la quitaría a Horizon.
+                for (AbstractWidget b : botones()) if (b.getClass().getName().startsWith("net.minecraft.")) mal.add(id.getPath() + ": rush cree que es de un mod " + b.getClass().getName());
+                if (anotado.toString().contains("[rush]")) mal.add(id.getPath() + ": " + anotado.toString().lines().filter(l -> l.contains("[rush]")).findFirst().orElse(""));
+            } catch (Exception | LinkageError e) { mal.add(id.getPath() + ": " + e); }
+            finally { System.setErr(antes); Espejo.cerrar(); }
+        }
+        mal.forEach(System.out::println);
+        ver("las " + cuantas + " ventanas de Minecraft se abren, se dibujan sin fallar y conservan sus botones", cuantas > 20 && mal.isEmpty());
 
         System.out.println(fallos + " fallos");
         if (fallos > 0) System.exit(1);

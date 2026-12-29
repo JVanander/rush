@@ -379,6 +379,9 @@ public final class Golpes {
         return Huespedes.cualquiera(clase, 0, 0, 0) instanceof LivingEntity l ? l : null; // ya no está
     }
 
+    /** Para comparar: con RUSH_SIN_BLOQUES=1, lo que suelta el jugador sale como en Minecraft. */
+    private static final boolean SIN_CAMBIOS = System.getenv("RUSH_SIN_BLOQUES") != null;
+
     /**
      * Murió, y va a soltar esto. Corre dropAllDeathLoot con las cosas de Horizon en lugar de las que sortearía Minecraft.
      *
@@ -392,7 +395,7 @@ public final class Golpes {
             LivingEntity v = elQueSuelta(id, clase);
             if (v == null) return null;
             // Un mod puede cambiar hacia dónde vuela lo que suelta un jugador sin tocar qué suelta.
-            boolean aventado = v instanceof JugadorRust && Injertos.cambiado(Injertos.VIVA, AVENTAR);
+            boolean aventado = !SIN_CAMBIOS && v instanceof JugadorRust && Injertos.cambiado(Injertos.VIVA, AVENTAR);
             if (!aventado && !cambiaBotin()) { Bloques.contestar("igual"); Bloques.cerrarEntrada(); return null; }
             Entity a = alguien(quien);
             DamageSource d = fuente(tipo, directo == quien ? a : null, a);
