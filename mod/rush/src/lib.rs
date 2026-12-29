@@ -11,7 +11,7 @@ mod pantalla; // de la fase 11: las pantallas de los mods
 mod vista; // de la fase 11: lo que los bloques de los mods dibujan y hacen sonar
 mod zonas;
 
-pub use bloques::toques::{cuerpo::postura, mapas, repone};
+pub use bloques::toques::{cuerpo::postura, mapas, puertas::{al_reves, apunta_siempre}, repone};
 pub use capa::{Golpe, Hecho, Herida, Jugador, Mundo, Otra, Otras, Trozo, Turno, con_turno, cronometro, empieza_a_medir, encendido, parte, la_mueve_java, solo_medir, tiene_momento, turno};
 pub use criaturas::{Prestada, V3};
 pub use pantalla::guardar;
