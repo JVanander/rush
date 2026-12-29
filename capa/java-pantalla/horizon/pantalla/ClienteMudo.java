@@ -47,6 +47,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 import java.io.File;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -166,15 +167,18 @@ public final class ClienteMudo {
     static final class JugadorLocal extends LocalPlayer {
         Player verdadero;
         ClientRecipeBook recetas;
+        Inventory mochila; // si no es null, una copia: la del jugador no se toca (ver Espejo)
         private JugadorLocal() { super(null, null, null, null, null, null, false, null, null); }
         @Override public ClientRecipeBook getRecipeBook() { return recetas; }
-        @Override public Inventory getInventory() { return verdadero.getInventory(); }
+        @Override public Inventory getInventory() { return mochila != null ? mochila : verdadero.getInventory(); }
         @Override public Level level() { return verdadero.level(); }
         @Override public int getUseItemRemainingTicks() { return verdadero.getUseItemRemainingTicks(); }
         @Override public boolean isSpectator() { return verdadero.isSpectator(); }
         @Override public void sendSystemMessage(Component c) { Sesion.decir(c, false); }
         @Override public void sendOverlayMessage(Component c) { Sesion.decir(c, true); }
         @Override public boolean isAlive() { return true; } // si muere, la pantalla la cierra Horizon
+        // Es para el tutorial, que aquí no hay: sin esto, un clic en una pantalla se corta a la mitad.
+        @Override public void updateTutorialInventoryAction(net.minecraft.world.item.ItemStack llevado, net.minecraft.world.item.ItemStack casilla, net.minecraft.world.inventory.ClickAction clic) { }
     }
 
     static final class HudMudo extends Hud {
@@ -211,6 +215,10 @@ public final class ClienteMudo {
         private RatonMudo() { super(null); }
         @Override public double getScaledXPos(Window w) { return x; }
         @Override public double getScaledYPos(Window w) { return y; }
+        // Gui.setScreen suelta y toma el ratón: eso lo maneja Horizon.
+        @Override public void releaseMouse() { }
+        @Override public void grabMouse() { }
+        @Override public void resyncMousePosition() { }
     }
 
     /** Escribir en una casilla de texto: las letras llegan por Horizon, y no hay ventana a la que avisarle. */
@@ -248,6 +256,20 @@ public final class ClienteMudo {
         @Override public boolean hasExperience() { return getPlayerMode().isSurvival(); }
         @Override public boolean isSpectator() { return getPlayerMode() == GameType.SPECTATOR; }
         @Override public void handleInventoryButtonClick(int menu, int cual) { boton = cual; }
-        @Override public void handleContainerInput(int menu, int casilla, int tecla, ContainerInput que, Player p) { }
+        // Solo la pantalla copiada del juego hace clics de verdad. Un mod puede pedirlos desde un hilo suyo
+        // mientras tiene algo tomado que el hilo del juego también quiere: ese hilo no espera a nadie, deja
+        // el clic anotado y el juego lo hace en su turno, como hace Minecraft con lo que llega de otro hilo.
+        @Override public void handleContainerInput(int menu, int casilla, int tecla, ContainerInput que, Player p) {
+            boolean enSuTurno = Thread.holdsLock(Prediccion.class);
+            if (enSuTurno && !Espejo.es(p)) return; // fuera del turno, el jugador de ahora no es el de la pantalla
+            Espejo.pedir(menu, casilla, tecla, que);
+            if (enSuTurno) Espejo.atender();
+        }
+
+        /** El cuerpo original, con lo que los mods le hayan metido. */
+        void hacer(int menu, int casilla, int tecla, ContainerInput que, Player p) {
+            try { super.handleContainerInput(menu, casilla, tecla, que, p); }
+            catch (RuntimeException sinConexion) { } // al final le avisa al servidor, y aquí no hay por dónde
+        }
     }
 }

@@ -359,6 +359,7 @@ impl Capa {
             let pantallas = capa.clase("horizon.pantalla.Pantallas")?;
             capa.llamar(&pantallas, "conectar", "()V", &[])?;
             crate::pantalla::conectar(vm, pantallas);
+            crate::espejo::conectar(vm, capa.clase("horizon.pantalla.Espejo")?);
             crate::vista::conectar(vm, capa.clase("horizon.juego.Vista")?, capa.clase("horizon.pantalla.Dibujante")?)?;
         }
         eprintln!("[rush] Java está listo en {:.1} s", antes.elapsed().as_secs_f64());
