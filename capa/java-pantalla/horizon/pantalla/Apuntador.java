@@ -28,6 +28,7 @@ import org.joml.Matrix3x2fc;
 import org.joml.Quaternionfc;
 import org.joml.Vector3fc;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -90,6 +91,25 @@ public final class Apuntador extends GuiGraphicsExtractor {
     }
 
     byte[] listo() { return apunte.listo(); }
+
+    // ---- Solo lo de los mods (ver Espejo) ----
+
+    /** Si es verdad, se anota solo lo que dibuja un mod: lo del juego ya lo pinta Horizon. */
+    boolean soloMods;
+    /** Si no es null, aquí quedan las letras que se escriben, con su lugar. */
+    List<Letrero> letreros;
+    record Letrero(Component texto, int x, int y, int color, boolean sombra) { }
+
+    /** Si algún paso de quien pide el trazo es de un mod: una clase suya, o algo que metió en una del juego. */
+    private static boolean deUnMod() {
+        return StackWalker.getInstance().walk(pila -> pila.anyMatch(f -> {
+            String c = f.getClassName(), m = f.getMethodName();
+            if (m.indexOf('$') > 0 && m.matches("(handler|redirect|localvar|constant|args|modify\\w*|wrap\\w*)\\$.*")) return true;
+            return !(c.startsWith("net.minecraft.") || c.startsWith("com.mojang.") || c.startsWith("net.fabricmc.") || c.startsWith("horizon.")
+                    || c.startsWith("java.") || c.startsWith("jdk."));
+        }));
+    }
+    private boolean ajeno() { return soloMods && !deUnMod(); }
     /** Lo que siga va a esta otra hoja. */
     void anotar(Apunte otro) { apunte = otro; }
 
@@ -106,6 +126,7 @@ public final class Apuntador extends GuiGraphicsExtractor {
     private void con(Runnable trazo) { con(pose(), trazo); }
 
     private void con(Matrix3x2fc m, Runnable trazo) {
+        if (ajeno()) return;
         boolean corrida = m.m00() == 1 && m.m01() == 0 && m.m10() == 0 && m.m11() == 1 && m.m20() == (int) m.m20() && m.m21() == (int) m.m21();
         dx = corrida ? (int) m.m20() + bx : 0;
         dy = corrida ? (int) m.m21() + by : 0;
@@ -160,6 +181,7 @@ public final class Apuntador extends GuiGraphicsExtractor {
 
     private void letras(Component c, int x, int y, int color, boolean sombra) {
         if (ARGB.alpha(color) == 0) return;
+        if (letreros != null) letreros.add(new Letrero(c, x + (int) pose().m20(), y + (int) pose().m21(), color, sombra));
         con(() -> apunte.cosa(Apunte.TEXTO).texto(c).n(x + dx, y + dy, color).cosa(sombra ? 1 : 0));
     }
 
@@ -172,6 +194,7 @@ public final class Apuntador extends GuiGraphicsExtractor {
             @Override public Parameters defaultParameters() { return suyos; }
             @Override public void defaultParameters(Parameters p) { suyos = p; }
             @Override public void accept(TextAlignment a, int x, int y, Parameters p, FormattedCharSequence t) {
+                if (ajeno()) return;
                 ScreenRectangle r = p.scissor();
                 if (r != null) apunte.cosa(Apunte.RECORTE).n(r.left() + bx, r.top() + by, r.width(), r.height());
                 int color = ARGB.white(p.opacity()), donde = a.calculateLeft(x, letra, t);
@@ -209,14 +232,14 @@ public final class Apuntador extends GuiGraphicsExtractor {
 
     @Override public void enableScissor(int x0, int y0, int x1, int y1) {
         super.enableScissor(x0, y0, x1, y1);
-        con(() -> apunte.cosa(Apunte.RECORTE).n(x0 + dx, y0 + dy, x1 - x0, y1 - y0));
+        if (!soloMods) con(() -> apunte.cosa(Apunte.RECORTE).n(x0 + dx, y0 + dy, x1 - x0, y1 - y0));
     }
-    @Override public void disableScissor() { super.disableScissor(); apunte.cosa(Apunte.SIN_RECORTE); }
+    @Override public void disableScissor() { super.disableScissor(); if (!soloMods) apunte.cosa(Apunte.SIN_RECORTE); }
 
     // ---- Los globos de ayuda ----
 
     private void globo(List<Component> lineas) {
-        if (lineas.isEmpty()) return;
+        if (lineas.isEmpty() || ajeno()) return;
         apunte.cosa(Apunte.GLOBO).n(lineas.size());
         lineas.forEach(apunte::texto);
     }

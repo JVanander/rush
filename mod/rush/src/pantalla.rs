@@ -67,11 +67,15 @@ pub fn conectar(vm: &'static JavaVM, clase: GlobalRef) { let _ = JAVA.set(Java {
 
 /// Llama a una función de Pantallas. Si Java se queja, se muestra una vez y esa pantalla sale vacía.
 fn java<T>(que: &str, f: impl FnOnce(&Java, &mut jni::JNIEnv) -> Result<T>) -> Option<T> {
-    static QUEJAS: Mutex<Vec<String>> = Mutex::new(Vec::new());
     let j = JAVA.get()?;
-    let r = jvm::entrar(j.vm)
+    java_estatico(j.vm, que, |env| f(j, env))
+}
+
+pub(crate) fn java_estatico<T>(vm: &'static JavaVM, que: &str, f: impl FnOnce(&mut jni::JNIEnv) -> Result<T>) -> Option<T> {
+    static QUEJAS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    let r = jvm::entrar(vm)
         // Todo lo que Java devuelva se suelta al salir: estos hilos no vuelven nunca a Java.
-        .and_then(|mut env| env.with_local_frame(16, |env| f(j, env)));
+        .and_then(|mut env| env.with_local_frame(16, |env| f(env)));
     match r {
         Ok(v) => Some(v),
         Err(e) => {
@@ -105,7 +109,7 @@ fn forma(bloque: &str) -> Option<Vec<i32>> {
 }
 
 /// Un ítem como lo entiende Java: "minecraft:carrot 5", o nada.
-fn escribir(host: &dyn Host, s: Option<&ItemStack>) -> String {
+pub(crate) fn escribir(host: &dyn Host, s: Option<&ItemStack>) -> String {
     s.map(|s| format!("{} {}", s.item().id(host), s.count())).unwrap_or_default()
 }
 

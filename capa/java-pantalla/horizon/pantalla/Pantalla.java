@@ -136,7 +136,7 @@ public final class Pantalla {
     int clic(int x, int y, int tecla) {
         ClienteMudo.boton = ClienteMudo.NADA;
         raton(x + izquierda(), y + arriba());
-        var e = new MouseButtonEvent(x + izquierda(), y + arriba(), new MouseButtonInfo(tecla, 0));
+        var e = new MouseButtonEvent(x + izquierda(), y + arriba(), new MouseButtonInfo(Espejo.boton(tecla), 0));
         pantalla.mouseClicked(e, false);
         pantalla.mouseReleased(e);
         return ClienteMudo.boton;

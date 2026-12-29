@@ -6,6 +6,7 @@ mod capa;
 #[allow(dead_code)]
 mod criaturas;
 mod datos; // de la fase 11: recetas y botines de los mods
+mod espejo; // de la fase 22: lo que los mods cambian en las pantallas del juego
 mod jvm;
 mod pantalla; // de la fase 11: las pantallas de los mods
 mod vista; // de la fase 11: lo que los bloques de los mods dibujan y hacen sonar
@@ -70,7 +71,13 @@ impl mod_api::Hooks for Mod {
         if let mod_api::HostSide::Server(h) = h && h.level("minecraft:overworld") == Some(e.level) { toques::empieza_el_tic(h); }
     }
     fn play_sound(&self, _: &dyn mod_api::LoopContext, e: &mut mod_api::PlaySoundEvent<'_>) { toques::lluvia::al_sonar(e); toques::mirada::suena(e); }
-    fn client_tick_post(&self, h: &mut dyn mod_api::ClientHost, _: &mut mod_api::ClientTickPostEvent) { toques::tic_del_cliente(h); }
+    fn client_tick_post(&self, h: &mut dyn mod_api::ClientHost, _: &mut mod_api::ClientTickPostEvent) { toques::tic_del_cliente(h); espejo::tic(h); }
+
+    // Lo que los mods cambian en las pantallas del juego: src/espejo.rs.
+    fn screen_render_post(&self, h: &dyn mod_api::ClientHost, e: &mut mod_api::ScreenRenderPostEvent<'_>) { espejo::dibujar(h, &mut *e.draw, e.screen); }
+    fn screen_mouse_button_pressed_pre(&self, _: &dyn mod_api::ClientHost, e: &mut mod_api::ScreenMouseButtonPressedPreEvent<'_>) -> mod_api::Flow { espejo::clic(e.screen, e.button, e.modifiers) }
+    fn screen_key_pressed_pre(&self, _: &dyn mod_api::ClientHost, e: &mut mod_api::ScreenKeyPressedPreEvent<'_>) -> mod_api::Flow { espejo::tecla(e.screen, e.key, e.modifiers) }
+    fn screen_closing(&self, _: &dyn mod_api::ClientHost, _: &mut mod_api::ScreenClosingEvent<'_>) { espejo::cerrar(); }
     fn server_tick(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::ServerTickEvent<'_>) {
         let empieza = matches!(e.phase, mod_api::ServerTickPhase::ServerTickStart { .. });
         toques::momento(h, if empieza { 0 } else { 3 });
