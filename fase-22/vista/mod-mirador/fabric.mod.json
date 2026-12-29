@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "mirador",
+  "version": "1.0.0",
+  "name": "Mirador",
+  "description": "Cambia lo que se ve y se oye, para probarlo en la plataforma de prueba.",
+  "license": "MIT",
+  "environment": "*",
+  "mixins": ["mirador.mixins.json"],
+  "depends": { "fabric-api": "*" }
+}

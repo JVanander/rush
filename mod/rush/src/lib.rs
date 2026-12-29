@@ -69,7 +69,7 @@ impl mod_api::Hooks for Mod {
     fn level_tick_pre(&self, h: mod_api::HostSide, e: &mut mod_api::LevelTickPreEvent) {
         if let mod_api::HostSide::Server(h) = h && h.level("minecraft:overworld") == Some(e.level) { toques::empieza_el_tic(h); }
     }
-    fn play_sound(&self, _: &dyn mod_api::LoopContext, e: &mut mod_api::PlaySoundEvent<'_>) { toques::lluvia::al_sonar(e); }
+    fn play_sound(&self, _: &dyn mod_api::LoopContext, e: &mut mod_api::PlaySoundEvent<'_>) { toques::lluvia::al_sonar(e); toques::mirada::suena(e); }
     fn client_tick_post(&self, h: &mut dyn mod_api::ClientHost, _: &mut mod_api::ClientTickPostEvent) { toques::tic_del_cliente(h); }
     fn server_tick(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::ServerTickEvent<'_>) {
         let empieza = matches!(e.phase, mod_api::ServerTickPhase::ServerTickStart { .. });
@@ -156,6 +156,16 @@ impl mod_api::Hooks for Mod {
     fn camera_pose(&self, _: &dyn mod_api::ClientHost, e: &mut mod_api::CameraPoseEvent<'_>) { toques::avisos::camara(e); }
     fn compute_fov_modifier(&self, _: &dyn mod_api::ClientHost, e: &mut mod_api::ComputeFovModifierEvent<'_>) { toques::avisos::vista_del_jugador(e); }
     fn compute_fov(&self, _: &dyn mod_api::ClientHost, e: &mut mod_api::ComputeFovEvent) { toques::avisos::grados(e); }
+    // Lo que se ve y se oye fuera de las pantallas: src/mirada.rs.
+    fn camera_roll(&self, _: &dyn mod_api::ClientHost, e: &mut mod_api::CameraRollEvent) { toques::avisos::ladeo(e); }
+    fn render_fog(&self, _: &dyn mod_api::ClientHost, e: &mut mod_api::RenderFogEvent<'_>) { toques::mirada::niebla(e); }
+    fn render_hand(&self, h: &dyn mod_api::ClientHost, e: &mut mod_api::RenderHandEvent<'_, '_>) -> mod_api::Flow { toques::mirada::mano(h, e) }
+    fn block_highlight(&self, _: &dyn mod_api::ClientHost, e: &mut mod_api::BlockHighlightEvent) -> mod_api::Flow { toques::mirada::contorno(e.pos) }
+    fn play_level_sound_at_position(&self, h: mod_api::HostSide, e: &mut mod_api::PlayLevelSoundAtPositionEvent) -> mod_api::Flow {
+        if matches!(h, mod_api::HostSide::Client(_)) { toques::mirada::suena_en_el_mundo(e) } else { mod_api::Flow::Continue }
+    }
+    fn client_player_logging_out(&self, _: &mut dyn mod_api::ClientHost, _: &mut mod_api::ClientPlayerLoggingOutEvent) { toques::mirada::sale(); }
+    fn client_mining_predict(&self, _: &dyn mod_api::ClientHost, e: &mut mod_api::ClientMiningPredictEvent) -> mod_api::Flow { toques::mirada::pica(&e.prediction) }
     // Los momentos que hace Horizon y de los que un mod se quiere enterar.
     fn living_entity_use_item_start(&self, h: mod_api::HostSide, e: &mut mod_api::LivingEntityUseItemStartEvent<'_>) -> mod_api::Flow { momentos::empieza_uso(h, e) }
     fn living_entity_use_item_tick(&self, h: mod_api::HostSide, e: &mut mod_api::LivingEntityUseItemTickEvent<'_>) -> mod_api::Flow { momentos::sigue_uso(h, e) }
