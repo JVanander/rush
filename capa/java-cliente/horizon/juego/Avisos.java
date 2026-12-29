@@ -1,11 +1,13 @@
 package horizon.juego;
 
 import horizon.capa.Injertos;
+import horizon.capa.Otros;
 import horizon.pantalla.ClienteMudo;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.Vec3;
 
@@ -27,7 +29,7 @@ public final class Avisos {
     /** Un bit por aviso, si algún mod metió algo ahí. */
     public static int cuales() {
         String[][] donde = {{Injertos.CLIENTE, "startAttack"}, {Injertos.CLIENTE, "startUseItem"}, {Injertos.RED_CLIENTE, "handleRespawn"}, {Injertos.RED_CLIENTE, "handleUpdateRecipes"},
-                {OIDO, "handleSystemMessage"}, {OJO, "alignWithEntity", OJO, "update"}, {CUERPO, "getFieldOfViewModifier", OJO, "modifyFovBasedOnDeathOrFluid"}};
+                {OIDO, "handleSystemMessage"}, {OJO, "alignWithEntity", OJO, "update", OJO, "setRotation"}, {CUERPO, "getFieldOfViewModifier", OJO, "modifyFovBasedOnDeathOrFluid"}};
         int r = 0;
         for (int i = 0; i < donde.length; i++) for (int k = 0; k < donde[i].length; k += 2) if (Injertos.cambiado(donde[i][k], donde[i][k + 1])) r |= 1 << i;
         return r;
@@ -71,24 +73,48 @@ public final class Avisos {
         });
     }
 
-    /** Dónde va la cámara en este cuadro. Devuelve el lugar si un mod la movió, o null. */
+    /** Para comprobar las pruebas: sin lo que los mods cambian de la vista (ver {@link Mirada}). */
+    private static final boolean QUITADA = System.getenv("RUSH_SIN_MIRADA") != null;
+
+    /** Dónde va la cámara en este cuadro y hacia dónde mira: x, y, z, giro, inclinación y ladeo. Null si ningún mod la cambió. */
     public static double[] camara(double x, double y, double z, float giro, float inclinacion, float parcial) {
         return dentro(() -> {
             Vec3 era = new Vec3(x, y, z);
             Camera c = ClienteMudo.mirar(era, giro, inclinacion);
             Interno.poner(Camera.class, "entity", c, Prediccion.alguien());
             Interno.poner(Camera.class, "level", c, Prediccion.nivel);
+            Interno.poner(Camera.class, "yRot", c, giro);
+            Interno.poner(Camera.class, "xRot", c, inclinacion);
             Injertos.correr(() -> c, OJO, "alignWithEntity", "fabric-", () -> { }, parcial);
             Injertos.correr(() -> c, OJO, "update", "fabric-", () -> { }, DeltaTracker.ZERO);
             Vec3 es = c.position();
-            return es.equals(era) ? null : new double[]{es.x, es.y, es.z};
+            float gira = giro, inclina = inclinacion, ladeo = 0;
+            if (!QUITADA) {
+                // Los mods que dan otro giro y otra inclinación reemplazan los dos datos de setRotation.
+                Object[] ejes = {gira, inclina};
+                Otros.args(() -> c, OJO, "alignWithEntity", ejes, parcial);
+                gira = (Float) ejes[0];
+                inclina = (Float) ejes[1];
+                // Y el ladeo lo meten como tercer ángulo del giro de la cámara: en radianes y al revés.
+                ladeo = -Injertos.cambiar(() -> c, OJO, "setRotation", "modify\\w*", 0F, gira, inclina) * Mth.RAD_TO_DEG;
+            }
+            if (es.equals(era) && gira == giro && inclina == inclinacion && ladeo == 0) return null;
+            return new double[]{es.x, es.y, es.z, gira, inclina, ladeo};
         });
+    }
+
+    private static float delJugador(float era) {
+        float r = Injertos.cambiar(Prediccion::alguien, CUERPO, "getFieldOfViewModifier", "modify\\w*", era, true, 1F);
+        if (QUITADA) return r;
+        // Los mods que entran al final ven cuánto quedó, y pueden contestar otra cosa.
+        return Injertos.juntos(new HashMap<>(), new Object[]{r},
+                () -> Injertos.contestar(Prediccion::alguien, CUERPO, "getFieldOfViewModifier", "fabric-", r, true, 1F));
     }
 
     /** Cuánto se abre la vista: con "delJugador", lo que cambia por correr o tensar un arco; si no, los grados de este cuadro. */
     public static float vista(boolean delJugador, float era, float parcial) {
         return dentro(() -> delJugador
-                ? Injertos.cambiar(Prediccion::alguien, CUERPO, "getFieldOfViewModifier", "modify\\w*", era, true, 1F)
+                ? delJugador(era)
                 : Injertos.cambiar(() -> Minecraft.getInstance().gameRenderer.mainCamera(), OJO, "modifyFovBasedOnDeathOrFluid", "modifyReturnValue", era, parcial));
     }
 }

@@ -28,6 +28,8 @@ pub mod cuerpo;
 pub mod lluvia;
 #[path = "avisos.rs"]
 pub mod avisos;
+#[path = "mirada.rs"]
+pub mod mirada;
 #[path = "momentos.rs"]
 pub mod momentos;
 #[path = "presencia.rs"]
@@ -64,9 +66,9 @@ static RAREZAS: OnceLock<Rarezas> = OnceLock::new();
 pub static PROYECTILES: OnceLock<HashSet<String>> = OnceLock::new();
 
 /// Las clases de Java que solo se usan aquí, con el candado del cliente adentro.
-struct Cliente { vista: GlobalRef, globos: GlobalRef, modelo: GlobalRef, sesion: GlobalRef, comandos: GlobalRef, tablero: GlobalRef, avisos: GlobalRef }
+struct Cliente { vista: GlobalRef, globos: GlobalRef, modelo: GlobalRef, sesion: GlobalRef, comandos: GlobalRef, tablero: GlobalRef, avisos: GlobalRef, mirada: GlobalRef }
 #[derive(Clone, Copy)]
-enum De { Vista, Globos, Modelo, Sesion, Comandos, Tablero, Prediccion, Avisos }
+enum De { Vista, Globos, Modelo, Sesion, Comandos, Tablero, Prediccion, Avisos, Mirada }
 static CLIENTE: OnceLock<Cliente> = OnceLock::new();
 
 pub(super) fn conectar(j: &Java, clase: &impl Fn(&str) -> Result<GlobalRef>) -> Result<()> {
@@ -87,7 +89,7 @@ pub(super) fn conectar(j: &Java, clase: &impl Fn(&str) -> Result<GlobalRef>) -> 
     }
     let _ = RAREZAS.set(r);
     // Los globos son de la parte de cliente de los mods, que solo está cuando hay mods de Fabric.
-    if std::env::var_os("RUSH_MODS").is_some() { let _ = CLIENTE.set(Cliente { vista: clase("horizon.juego.Vista")?, globos: clase("horizon.pantalla.Globos")?, modelo: clase("horizon.pantalla.ModeloDeObjeto")?, sesion: clase("horizon.juego.Sesion")?, comandos: clase("horizon.juego.Comandos")?, tablero: clase("horizon.pantalla.Tablero")?, avisos: clase("horizon.juego.Avisos")? }); }
+    if std::env::var_os("RUSH_MODS").is_some() { let _ = CLIENTE.set(Cliente { vista: clase("horizon.juego.Vista")?, globos: clase("horizon.pantalla.Globos")?, modelo: clase("horizon.pantalla.ModeloDeObjeto")?, sesion: clase("horizon.juego.Sesion")?, comandos: clase("horizon.juego.Comandos")?, tablero: clase("horizon.pantalla.Tablero")?, avisos: clase("horizon.juego.Avisos")?, mirada: clase("horizon.juego.Mirada")? }); }
     Ok(())
 }
 
@@ -494,7 +496,7 @@ const UN_RATO: Duration = Duration::from_millis(300);
 /// Llama a una función de esas clases. Se sueltan sus objetos al salir: el hilo que dibuja no vuelve nunca a Java.
 fn cliente<T>(de: De, que: &str, firma: &str, f: impl FnOnce(&Java, &dyn Fn(&[jvalue]) -> Result<jni::objects::JValueOwned<'static>>) -> Result<T>) -> Option<T> {
     let (j, c) = (JAVA.get()?.as_ref()?, CLIENTE.get()?);
-    let clase = match de { De::Vista => &c.vista, De::Globos => &c.globos, De::Modelo => &c.modelo, De::Sesion => &c.sesion, De::Comandos => &c.comandos, De::Tablero => &c.tablero, De::Avisos => &c.avisos, De::Prediccion => &j.prediccion.0 };
+    let clase = match de { De::Vista => &c.vista, De::Globos => &c.globos, De::Modelo => &c.modelo, De::Sesion => &c.sesion, De::Comandos => &c.comandos, De::Tablero => &c.tablero, De::Avisos => &c.avisos, De::Mirada => &c.mirada, De::Prediccion => &j.prediccion.0 };
     let r = (|| {
         let mut env = jvm::entrar(j.vm)?;
         env.push_local_frame(16)?;

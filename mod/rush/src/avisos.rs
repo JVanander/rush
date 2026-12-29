@@ -3,6 +3,7 @@
 
 use super::*;
 use super::f as fl;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 const PEGA_AL_AIRE: i32 = 0;
 const USA_AL_AIRE: i32 = 1;
@@ -42,12 +43,22 @@ pub fn camara(e: &mut CameraPoseEvent<'_>) {
     let r = cliente(De::Avisos, "camara", "(DDDFFF)[D", |j, f| {
         let a = jni::objects::JDoubleArray::from(f(&[d(x), d(y), d(w), fl(e.yaw), fl(e.pitch), fl(e.partial)])?.l()?);
         if a.is_null() { return Ok(None); }
-        let mut p = [0.0; 3];
+        let mut p = [0.0; 6];
         jvm::entrar(j.vm)?.get_double_array_region(&a, 0, &mut p)?;
         Ok(Some(p))
     });
-    if let Some(Some(p)) = r { *e.position = p; }
+    let p = r.flatten();
+    LADEO.store(p.map_or(0.0, |p| p[5] as f32).to_bits(), Ordering::Relaxed);
+    if let Some([x, y, w, giro, inclinacion, _]) = p {
+        *e.position = [x, y, w];
+        e.yaw = giro as f32;
+        e.pitch = inclinacion as f32;
+    }
 }
+
+/// Horizon pregunta el ladeo justo después de la posición, así que se calcula junto con ella.
+static LADEO: AtomicU32 = AtomicU32::new(0);
+pub fn ladeo(e: &mut CameraRollEvent) { e.roll += f32::from_bits(LADEO.load(Ordering::Relaxed)); }
 
 fn vista(del_jugador: bool, era: f32, parcial: f32) -> f32 {
     if !hay(VISTA) { return era; }

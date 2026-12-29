@@ -46,7 +46,7 @@ public final class Injertos {
             ORBE = "net.minecraft.world.entity.ExperienceOrb", HUD = "net.minecraft.client.gui.Hud", PILA = "net.minecraft.world.item.ItemStack", VIVA = "net.minecraft.world.entity.LivingEntity", COLOCA = "net.minecraft.world.item.BlockItem";
 
     /** Las criaturas y los bloques interesan todos: cualquiera pudo cambiar. */
-    static boolean interesa(String clase) { return CLASES.contains(clase) || clase.matches("net\\.minecraft\\.(world\\.(entity|level\\.block|item)\\..*|server\\.level\\.Server\\w+(\\$EntityCallbacks)?|server\\.network\\.ServerConfiguration\\w+|server\\.MinecraftServer|commands\\.Commands|world\\.level\\.(ServerExplosion|Level)|client\\.multiplayer\\.(chat\\.)?\\w+|client\\.Camera|client\\.player\\.\\w+|server\\.PlayerAdvancements)"); }
+    static boolean interesa(String clase) { return CLASES.contains(clase) || clase.matches("net\\.minecraft\\.(world\\.(entity|level\\.block|item)\\..*|server\\.level\\.Server\\w+(\\$EntityCallbacks)?|server\\.network\\.ServerConfiguration\\w+|server\\.MinecraftServer|commands\\.Commands|world\\.level\\.(ServerExplosion|Level)|client\\.multiplayer\\.(chat\\.)?\\w+|client\\.Camera|client\\.player\\.\\w+|server\\.PlayerAdvancements|client\\.renderer\\.(fog\\.FogRenderer|FirstPersonHandsAndItemsRenderer|extract\\.LevelExtractor)|client\\.sounds\\.SoundEngine)"); }
 
     /** Las clases que interesan. CargadorCascaron guarda cómo quedaron después de Mixin. */
     static final Set<String> CLASES = Set.of(CLIENTE, SERVIDOR, LISTA, RED_CLIENTE, MUNDO_CLIENTE, CABLE, JUGADOR_SERVIDOR, JUGADOR, MUNDO, BLOQUE, ORBE, HUD, PILA, COLOCA, MAPA, MAPA_VACIO, MAPA_DATOS, YUNQUE, ENCANTAR, JUGADOR_CLIENTE);
@@ -201,7 +201,7 @@ public final class Injertos {
     /** Las que van antes de que Minecraft llame a "llamada" dentro de ese método. Devuelve si un mod dijo que no siguiera. */
     public static boolean antes(String llamada, Supplier<Object> quien, String clase, String metodo, Object respuesta, Object... datos) { return correr(lista(clase, metodo).stream().filter(i -> !i.pasados.contains(llamada)).toList(), quien, metodo, null, () -> { }, new Object[]{respuesta}, datos); }
     /** Y las que van después. */
-    public static void despues(String llamada, Supplier<Object> quien, String clase, String metodo, Object respuesta, Object... datos) { correr(lista(clase, metodo).stream().filter(i -> i.pasados.contains(llamada)).toList(), quien, metodo, null, () -> { }, new Object[]{respuesta}, datos); }
+    public static boolean despues(String llamada, Supplier<Object> quien, String clase, String metodo, Object respuesta, Object... datos) { return correr(lista(clase, metodo).stream().filter(i -> i.pasados.contains(llamada)).toList(), quien, metodo, null, () -> { }, new Object[]{respuesta}, datos); }
 
     /** Lo que comparten las que corren dentro del mismo método: sus variables, y las cajas donde un mod se deja cosas. */
     private record Rato(Map<String, Object> cajas, Object[] variables) { }
