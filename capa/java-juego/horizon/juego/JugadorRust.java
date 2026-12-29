@@ -297,10 +297,14 @@ public final class JugadorRust extends ServerPlayer implements Pica {
             var menu = m.createMenu(1, getInventory(), this);
             if (menu == null) return OptionalInt.empty();
             containerMenu = menu;
+            abridor = m;
         }
         abrio = true;
         return OptionalInt.of(1);
     }
+
+    /** Quien le abrió la pantalla que tiene. */
+    MenuProvider abridor;
 
     /** Cerró la pantalla. Es lo que hace ServerPlayer, y ahí el mod se entera. */
     void cerrar() { if (containerMenu != inventoryMenu) doCloseContainer(); mira = null; }

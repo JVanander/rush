@@ -4,7 +4,7 @@ dice() { esperar 10 "$1" registro | tail -30; }
 charla() { ctl chat-log 12; }
 yo=$(dice '\] entra ' | sed -n 's/.*\] entra \([^,]*\),.*/\1/p' | head -1) # Horizon le inventa un nombre a quien juega sin cuenta
 A_PROPOSITO='este mensaje siempre falla|cartero:roto' # el mod tropieza adrede: que se sepa, pero no es un fallo
-escribir() { ctl chat "$1" > /dev/null; sleep 0.7; charla; }
+escribir() { local a b; a=$(charla); ctl chat "$1" > /dev/null; for _ in $(seq 60); do b=$(charla); [ "$b" != "$a" ] && break; sleep 0.05; done; sleep 0.1; charla; } # hasta que conteste
 
 ver "el servidor ve entrar al jugador, y puede escribirle desde el primer momento" "entra ${yo:-nadie}, le puedo escribir: true, juegan 1" "$(dice '\] entra ')"
 ver "el cliente entra con el nombre verdadero, en un mundo, y puede escribirle al servidor" "el cliente entra como ${yo:-nadie}, puede escribir: true, hay mundo: true, en su hilo: true" "$(dice 'el cliente entra')"

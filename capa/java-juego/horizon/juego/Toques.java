@@ -60,6 +60,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 
@@ -219,11 +220,13 @@ public final class Toques {
     private static long entra(String nombre, int id, String canales, boolean deAqui, long hora, long azar) {
         return conJugador(hora, azar, "entra", new Object[]{nombre, id, canales}, j -> {
             j.entrar(nombre, id);
+            if (deAqui && !Testigo.puro) Correo.saludar(j);
             if (deAqui) Correo.entra(j.getUUID(), nombre, id);
             // El cliente dice qué mensajes entiende antes que nada, como en Minecraft: un mod puede mandar el primero apenas alguien entra.
             if (!canales.equals("-")) j.connection.handleCustomPayload(Correo.presentacion(canales));
             for (String e : Eventos.PARTIDA) Eventos.hay(e); // que un mod roto no les corte el aviso a los demás
             var lista = Bloques.nivel.getServer().getPlayerList();
+            Presencia.llega(j); // en Minecraft entra primero al mundo, y después se avisa que entró a la partida
             Injertos.correr(() -> lista, Injertos.LISTA, "placeNewPlayer", j.tubo, j, net.minecraft.server.network.CommonListenerCookie.createInitial(j.getGameProfile(), false));
             return 0;
         });
@@ -238,6 +241,7 @@ public final class Toques {
                 Injertos.correr(() -> j.tubo, Injertos.CABLE, "handleDisconnection");
                 var lista = Bloques.nivel.getServer().getPlayerList();
                 Injertos.correr(() -> lista, Injertos.LISTA, "remove", j);
+                Presencia.seVa(j, net.minecraft.world.entity.Entity.RemovalReason.UNLOADED_WITH_PLAYER);
                 j.salir();
                 Correo.sale(j.getUUID());
             }
@@ -400,6 +404,22 @@ public final class Toques {
             Interno.poner(net.minecraft.server.level.ServerPlayer.class, "lastKnownClientMovement", j, iba);
         } finally { azar = Bloques.salir(antes, r); }
         return azar;
+    }
+
+    private static final Map<Class<?>, Boolean> USOS = new java.util.concurrent.ConcurrentHashMap<>();
+    /**
+     * ¿Un mod cambió lo que hace un objeto de Minecraft al usarlo en un bloque? Vale también si cambió una parte: el polvo de
+     * hueso hace crecer un cultivo en otro método, growCrop. Entonces ese uso lo hace Java entero.
+     */
+    static boolean usoCambiado(net.minecraft.world.item.Item i) {
+        if (i instanceof net.minecraft.world.item.BlockItem) return false; // colocar un bloque tiene su propio camino
+        return USOS.computeIfAbsent(i.getClass(), k -> {
+            List<String> suyas = new ArrayList<>();
+            for (Class<?> c = k; c != net.minecraft.world.item.Item.class; c = c.getSuperclass()) { if (!c.getName().startsWith("net.minecraft.")) return false; suyas.add(c.getName()); }
+            String por = suyas.isEmpty() ? null : Injertos.porDentro(suyas, "useOn");
+            if (por != null) System.err.println("[rush] " + BuiltInRegistries.ITEM.getKey(i) + " se usa con el código de Minecraft: un mod cambió " + por);
+            return por != null;
+        });
     }
 
     /** Va a colocar un bloque de Minecraft: ¿algún mod quiere que ahí quede otro? Por ejemplo, un farol colgado de la pared. */
@@ -659,7 +679,7 @@ public final class Toques {
         if (Injertos.hay(Injertos.MUNDO, "updateNeighborsAt") || Injertos.hay(Injertos.MUNDO, "updateNeighborsAtExceptFromFacing")) n |= 1 << 16;
         if (Injertos.cambiado(Injertos.BLOQUE, "getDestroyProgress") || Injertos.cambiado(Injertos.JUGADOR, "getDestroySpeed")) n |= 1 << 17;
         if (Injertos.cambiado(Injertos.ORBE, "playerTouch")) n |= 1 << 18;
-        if (Injertos.hay(Injertos.COLOCA, "getPlacementState")) n |= 1 << 19;
+        if (Injertos.hay(Injertos.COLOCA, "getPlacementState") || BuiltInRegistries.ITEM.stream().anyMatch(Toques::usoCambiado)) n |= 1 << 19;
         // Los que no usan los avisos de Fabric sino su propio mixin: no se sabe en cuál método, así que se les pregunta en todos.
         if (ajena(net.minecraft.server.level.ServerPlayerGameMode.class, null)) n |= 1 | 64 << 0 | 64 << 3;
         if (ajena(net.minecraft.world.entity.player.Player.class, Entity.class)) n |= 64 << 4;

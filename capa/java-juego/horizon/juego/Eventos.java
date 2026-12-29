@@ -23,6 +23,13 @@ public final class Eventos {
     private record Evento(Object llama, Method que) { }
     private static final Map<String, Evento> conocidos = new HashMap<>();
     private static final Evento NINGUNO = new Evento(null, null);
+    /** Mientras Minecraft arma algo por su cuenta, el aviso que no tiene que sonar: quien lo da es Horizon. */
+    private static String callado;
+    static void sin(String nombre, Runnable que) {
+        String antes = callado;
+        callado = hay(nombre) ? nombre : null;
+        try { que.run(); } finally { callado = antes; }
+    }
 
     /** El evento de esa clase, o de uno de sus campos: "...UseBlockCallback" o "...LootTableEvents.MODIFY_DROPS". */
     @SuppressWarnings("unchecked")
@@ -60,6 +67,7 @@ public final class Eventos {
             boolean[] avisado = {false};
             envueltos[i] = Proxy.newProxyInstance(tipo.getClassLoader(), new Class<?>[] {tipo}, (yo, m, con) -> {
                 if (!Modifier.isAbstract(m.getModifiers())) return m.getDeclaringClass() == Object.class ? m.invoke(mod, con) : InvocationHandler.invokeDefault(yo, m, con);
+                if (nombre.equals(callado)) return que.invoke(nadie, con);
                 try { return que.invoke(mod, con); }
                 catch (InvocationTargetException x) {
                     if (!avisado[0]) System.err.println("[rush] un mod falla con el aviso " + nombre.substring(nombre.lastIndexOf('.', nombre.lastIndexOf('.') - 1) + 1)

@@ -78,7 +78,7 @@ if [ ${#MODS[@]} -gt 0 ]; then
     COSECHADO=1 PAQUETE=$PWD/build/paquete SALIDA=$PWD/build/fabric bash "$F/datos/preparar.sh" "${JARS[@]}"
     { echo -n 'r##"'; python3 -I ../fase-11/convertir/lista.py build/fabric/contenido.json build/fabric/lanzables.json; cat build/fabric/comandos.txt; echo '"##'; } > build/fabric/contenido.rs
   }
-  L=build/fabric; guardado convertir "$ESTOS $L/contenido.json $L/menus.json $L/lanzables.json $L/carteles.json $L/comandos.txt $L/cosecha.json $F/convertir $F/datos $DATOS/horizon-prepare.json" "paquete fabric" convertir
+  L=build/fabric; guardado convertir "$ESTOS $L/contenido.json $L/menus.json $L/lanzables.json $L/carteles.json $L/comandos.txt $L/cosecha.json $F/convertir $F/datos $DATOS/horizon-prepare.json" "paquete fabric" convertir ${RUSH_RECURSOS:+"$RUSH_RECURSOS"} # lo lee preparar.py; aquí solo cambia la llave
   printf '%s\n' "${MODS[@]}" "$API" > build/mods.txt # run.sh los carga desde aquí
 fi
 wait $VACA; mkdir -p ../fase-7/build; cp build/fase-7/* ../fase-7/build/

@@ -6,10 +6,10 @@ ctl interact 0 200 3 > /dev/null; sleep 1; ctl click-slot 1 shift > /dev/null; s
 ctl interact 2 200 3 > /dev/null; sleep 1; ctl click-slot 2 shift > /dev/null; sleep 0.5; ctl close > /dev/null
 hacer "give @s farmersdelight:canvas_sign"; sleep 0.5; ctl place -1 200 2 --item farmersdelight:canvas_sign > /dev/null; sleep 0.7; ctl type Abierto > /dev/null; ctl close > /dev/null; sleep 0.5
 ctl save > /dev/null; cerrar; mv "$SALIDA/$nombre.guion" "$SALIDA/$nombre-1.guion"; abrir "$nombre" 2; sleep 1
-ver "la tabla conserva los repollos" 'count: 3, Slot: 0b, id: farmersdelight:cabbage' "$(datos '1 200 2')"
+ver "la tabla conserva los repollos" 'count: 3, Slot: 0b, id: farmersdelight:cabbage' "$(esperar 8 'Slot: 0b' datos '1 200 2')"
 ver "la olla conserva las papas" 'count: 4, Slot: 0b, id: minecraft:potato' "$(datos '0 200 3')"
 ver "el armario conserva las manzanas" 'count: 5, .*id: minecraft:apple' "$(datos '2 200 3')"
 ver "el cartel conserva lo escrito" 'messages: \[Abierto, ' "$(datos '-1 200 2')"
-ctl select 9 > /dev/null; ctl interact 1 200 2 > /dev/null; sleep 0.5
-ver "y Java los sigue manejando: se recogen con la mano" '"farmersdelight:cabbage":3' "$(ctl inventory)"
+ctl select 9 > /dev/null; clic=$(ctl interact 1 200 2)
+ver "y Java los sigue manejando: se recogen con la mano" '"farmersdelight:cabbage":3' "$(esperar 5 cabbage ctl inventory) (el clic: $clic)"
 cerrar; mv "$SALIDA/$nombre.guion" "$SALIDA/$nombre-2.guion"; mv "$SALIDA/$nombre-1.guion" "$SALIDA/$nombre.guion"; JUEGO="" # el árbitro repite la primera parte

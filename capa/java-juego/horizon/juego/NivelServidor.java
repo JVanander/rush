@@ -231,6 +231,13 @@ public final class NivelServidor extends NivelBase {
         if (deBloques() || Testigo.puro) Huespedes.<T>cerca(t.getBaseClass(), null, caja, e -> t.tryCast(e) != null && cual.test(e), lista, maximo);
     }
 
+    private static final AABB TODO_EL_MUNDO = new AABB(-3e7, -4096, -3e7, 3e7, 4096, 3e7);
+    /** Sin caja son todas las del mundo: así las busca un comando de un mod que dice "@e". */
+    @Override public <T extends Entity> void getEntities(EntityTypeTest<Entity, T> t, Predicate<? super T> cual, List<? super T> lista, int maximo) {
+        super.getEntities(t, cual, lista, maximo);
+        if (!Turnos.dentro() && (deBloques() || Testigo.puro)) Huespedes.<T>cerca(t.getBaseClass(), null, TODO_EL_MUNDO, e -> t.tryCast(e) != null && cual.test(e), lista, maximo);
+    }
+
     @Override public boolean addFreshEntity(Entity e) { return Golpes.recoge(e) || !Turnos.yendose && (deBloques() || Testigo.puro ? Bloques.nacer(e) : super.addFreshEntity(e)); }
 
     @Override public void scheduleTick(BlockPos p, Block b, int demora, TickPriority t) { scheduleTick(p, b, demora); }

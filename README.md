@@ -2,7 +2,7 @@
 
 **Un experimento para que los mods de Java de Minecraft funcionen en un Minecraft escrito en Rust.**
 
-> **Estado:** investigación, con mods de verdad. [44 mods de Fabric](#qué-está-probado) ya funcionan en Horizon, tal como se descargan. La meta es un [modpack completo](docs/ruta.md) que cualquiera pueda probar. Pero **hoy es una prueba, no algo para tu mundo de siempre**, y hay que compilarlo. Es un proyecto independiente, no oficial de Horizon ni de Mojang.
+> **Estado:** investigación, con mods de verdad. [47 mods de Fabric](#qué-está-probado) ya funcionan en Horizon, tal como se descargan. La meta es un [modpack completo](docs/ruta.md) que cualquiera pueda probar. Pero **hoy es una prueba, no algo para tu mundo de siempre**, y hay que compilarlo. Es un proyecto independiente, no oficial de Horizon ni de Mojang.
 
 ![Una cocina de ladrillo en Horizon, con alacenas de cerezo, dos estufas encendidas, una olla, pollo asado, pasteles y cajas de verduras](fase-11/cocina.jpg)
 
@@ -357,13 +357,23 @@ También huye toda la manada cuando le pegas a una vaca, y los cuchillos de Farm
 
 → [Detalles de la fase 20](fase-20/README.md)
 
+### ✅ Fase 21: ¿y quién llega al mundo?
+
+**También.** Horizon crea las criaturas, y ahora les avisa a los mods cuándo aparece una, cuándo se va y cuándo empiezas a verla. Además, las dos mitades de cada mod ya se saludan antes de que entres, como en Minecraft.
+
+![Tres aldeanos en un camino, cada uno con su nombre encima](fase-21/aldeanos.png)
+
+*Villager Names: cada aldeano que aparece recibe un nombre.*
+
+→ [Detalles de la fase 21](fase-21/README.md)
+
 ## Qué falta
 
 | Falta | Por qué importa |
 |---|---|
-| **El resto del modpack** | De sus 135 mods, 44 están revisados a mano y 83 cargan juntos. [El plan, grupo por grupo](docs/ruta.md) |
+| **El resto del modpack** | De sus 135 mods, 47 están revisados a mano y 88 cargan juntos. [El plan, grupo por grupo](docs/ruta.md) |
 | **Mods que agregan criaturas** | No está hecho. Los que cambian a las que ya existen sí funcionan, salvo en [unos casos](fase-15/README.md#lo-que-todavía-no-cubre) |
-| **Mods que cambian lo de siempre** | De los cambios que los mods le hacen a Minecraft corren 384 de 582. Falta sobre todo lo que se dibuja: poses, niebla y capas sobre las criaturas. [Lo que falta, por tema](fase-14/README.md#lo-que-falta) |
+| **Mods que cambian lo de siempre** | De los cambios que los mods le hacen a Minecraft corren 400 de 630. Falta sobre todo lo que se dibuja: poses, niebla y capas sobre las criaturas. [Lo que falta, por tema](fase-14/README.md#lo-que-falta) |
 | **Instalarlo con un clic** | Ya es un mod nativo, pero hoy se compila con un script, y hay que repetirlo para agregar un mod |
 | **Varios jugadores** | El código los tiene en cuenta en algunas partes, pero nunca lo hemos probado |
 | **Terminar Farmer's Delight** | Faltan el libro de recetas y otros detalles. [La lista completa](fase-11/README.md#lo-que-todavía-no-cubre) |
@@ -459,11 +469,12 @@ No. Todo se genera en tu computadora con tu copia, y nada de eso se sube aquí.
 | [`fase-18/`](fase-18/README.md) | Los golpes y las muertes, con lo que los mods les cambian |
 | [`fase-19/`](fase-19/README.md) | Los mapas: qué se pinta y dónde va cada marca, arriba y en el Nether |
 | [`fase-20/`](fase-20/README.md) | El jugador: arrastrarse, usar cosas, montarse, dormir, y la lluvia |
+| [`fase-21/`](fase-21/README.md) | Quién llega al mundo, quién lo ve, y el saludo entre las dos mitades de cada mod |
 | [`instalar.sh`](instalar.sh) y [`packs/`](packs/) | Instala todo con una orden, y la lista de mods que usa |
 | [`probar.sh`](probar.sh) | Todas las pruebas que se juegan en Horizon, en una sola ronda |
 | [`docs/cambios.md`](docs/cambios.md) | Registro de lo pequeño que cambia entre fases |
 | [`mod/`](mod/README.md) | El mod nativo para Horizon, que crece desde la fase 9. **Lo más avanzado del proyecto** |
-| [`capa/`](capa/README.md) | El código de Java que comparten las fases 2 y 4 a 20 |
+| [`capa/`](capa/README.md) | El código de Java que comparten las fases 2 y 4 a 21 |
 
 Dentro de cada fase, `rust-host/` es el lado de Rust y `java/` el lado de Java. La fase 3 solo tiene Java y un script de Python.
 

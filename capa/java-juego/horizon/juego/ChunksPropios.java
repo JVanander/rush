@@ -65,6 +65,7 @@ public final class ChunksPropios extends ServerChunkCache {
         this.trozos = trozos;
         this.fabrica = PalettedContainerFactory.create(nivel.registryAccess());
         this.luz = new LuzFija(this, chunkMap);
+        Interno.poner(net.minecraft.server.level.ChunkMap.class, "entityMap", chunkMap, new Presencia.QuienVe());
     }
 
     /** Desde ahora los turnos los hace el hilo que llama. Sirve para armar el mundo en otro hilo mientras carga el juego. */

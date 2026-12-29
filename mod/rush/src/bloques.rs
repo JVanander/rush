@@ -165,7 +165,7 @@ enum M { Adoptar, Nombres, Ganchos, GanchosObjeto, TicAzaroso, Tic, Vecino, AlPo
     // Y estos, de horizon.juego.Mesas.
     Yunque, SacaDelYunque, Encanta, SeJuntan, Junta, Lanza,
     // Y de horizon.juego.Momentos.
-    Pasa, Queda, Piston }
+    Pasa, Queda, Piston, Alcances }
 const DE_BLOQUES: usize = M::UsoTic as usize;
 const DE_TOQUES: usize = M::Comando as usize;
 const DE_COMANDOS: usize = M::Llega as usize;
@@ -173,7 +173,7 @@ const DE_GOLPES: usize = M::Pintar as usize;
 const DE_MAPAS: usize = M::Yunque as usize;
 const DE_MESAS: usize = M::Pasa as usize;
 
-const METODOS: [(&str, &str); 86] = [
+const METODOS: [(&str, &str); 87] = [
     ("adoptar", "()V"), ("nombres", "()Ljava/lang/String;"), ("ganchos", "(Ljava/lang/String;)I"), ("ganchosObjeto", "(Ljava/lang/String;)I"),
     ("ticAzaroso", "(IIIIJJ)J"), ("tic", "(IIIIJJ)J"), ("vecino", "(IIIIIZJJ)J"), ("alPoner", "(IIIIIZJJ)J"), ("forma", "(IIIIIIJ)I"),
     ("sobrevive", "(IIIIJ)Z"), ("aceptaHuesos", "(IIIIJ)Z"), ("hacenEfectoHuesos", "(IIIIJJ)J"), ("huesos", "(IIIIJJ)J"),
@@ -195,7 +195,7 @@ const METODOS: [(&str, &str); 86] = [
     ("suelta", "(ILjava/lang/String;Ljava/lang/String;II[BJ)[B"), ("experiencia", "(ILjava/lang/String;IJ)I"),
     ("pintar", "(ILjava/lang/String;Ljava/lang/String;[BJ)[I"), ("llevar", "(ILjava/lang/String;Ljava/lang/String;I[BJ)[B"), ("nuevo", "(ILjava/lang/String;J)[B"),
     ("yunque", "([B[BLjava/lang/String;J)[B"), ("sacaDelYunque", "([B[B[BIJJ)J"), ("encanta", "([BIIIIJJ)J"), ("seJuntan", "(IIIIJ)Z"), ("junta", "(IIIIIIJ)[I"), ("lanza", "([BZJ)[D"),
-    ("pasa", "(IZIILjava/lang/String;[BDDDJJ)J"), ("queda", "()[B"), ("piston", "(ZIIIIZIJ)Z"),
+    ("pasa", "(IZIILjava/lang/String;[BDDDJJ)J"), ("queda", "()[B"), ("piston", "(ZIIIIZIJ)Z"), ("alcances", "()Ljava/lang/String;"),
 ];
 
 struct Java { vm: &'static JavaVM, clase: GlobalRef, toques: GlobalRef, comandos: GlobalRef, golpes: GlobalRef, mapas: GlobalRef, mesas: GlobalRef, momentos: GlobalRef, metodos: Vec<JStaticMethodID>, prediccion: (GlobalRef, JStaticMethodID), al_empezar: JStaticMethodID }
@@ -1126,14 +1126,16 @@ extern "system" fn programar(mut env: JNIEnv, _: JClass, x: jint, y: jint, z: ji
         Mano::Programa(h) => programar_uno(unsafe { &mut *h }, &t) as u8,
         Mano::Escribe(h) => programar_uno(unsafe { &mut *h }, &t) as u8,
         Mano::Todo(h, l) => {
-            let (p, cual) = (t.pos, if t.liquido.is_empty() { t.bloque.id(unsafe { &*h }).to_string() } else { t.liquido.clone() });
+            let (p, este, cual) = (t.pos, t.liquido.is_empty().then_some(t.bloque), if t.liquido.is_empty() { t.bloque.id(unsafe { &*h }).to_string() } else { t.liquido.clone() });
             TICS.with(|v| v.borrow_mut().push(t));
             CEDER.set(true);
             l.block_tick(unsafe { &mut *h }, p);
             CEDER.set(false);
             // Si lo que hay en ese lugar no tiene turnos, o no está cargado, el tic no llegó a nosotros.
             let quedaron = TICS.with(|v| std::mem::take(&mut *v.borrow_mut()).len());
-            if quedaron > 0 { queja(&anyhow::anyhow!("no se pudo programar un tic para {cual} en {p:?}: lo que hay ahí no tiene turnos")); }
+            // Y si ahí ya hay otra cosa, en Minecraft ese tic llega y no hace nada.
+            let otra = este.is_some_and(|b| l.block_state(unsafe { &*h }, p).is_some_and(|s| s.block() != b));
+            if quedaron > 0 && !otra { queja(&anyhow::anyhow!("no se pudo programar un tic para {cual} en {p:?}: lo que hay ahí no tiene turnos")); }
             (quedaron == 0) as u8
         }
         _ => 0,

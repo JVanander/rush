@@ -364,6 +364,7 @@ public final class Golpes {
 
     // ---- Lo que suelta ----
 
+    private static final String SORTEA = "dropFromLootTable(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;Z)V";
     private static List<ItemEntity> salen;
     /** Hace algo que deja cosas en el suelo, y en vez de dejarlas las devuelve. */
     static List<ItemEntity> recogiendo(Runnable r) {
@@ -405,7 +406,12 @@ public final class Golpes {
             var lista = salen = new ArrayList<>();
             boolean nada;
             try {
-                nada = Injertos.correr(() -> v, Injertos.VIVA, "dropAllDeathLoot", null, () -> { for (ItemStack s : eran) v.spawnAtLocation(Bloques.nivel, s); }, Bloques.nivel, d);
+                nada = Injertos.correr(() -> v, Injertos.VIVA, "dropAllDeathLoot", null, () -> {
+                    Runnable deHorizon = () -> { for (ItemStack s : eran) v.spawnAtLocation(Bloques.nivel, s); };
+                    // Aquí adentro Minecraft sortea el botín. Un mod puede pedir otro sorteo, y ese sí lo hace Java.
+                    if (Interno.<Boolean>llamar(LivingEntity.class, "shouldDropLoot", v, new Class<?>[]{ServerLevel.class}, Bloques.nivel)) Injertos.correr(() -> v, Injertos.VIVA, SORTEA, null, deHorizon, Bloques.nivel, d, a instanceof JugadorRust);
+                    else deHorizon.run();
+                }, Bloques.nivel, d);
             } finally { salen = null; }
             // Si un mod cortó antes de tiempo, en Minecraft tampoco habría salido la experiencia.
             sinExperiencia = nada && lista.isEmpty() ? id : 0;
@@ -474,7 +480,7 @@ public final class Golpes {
                 viva.contains("actuallyHurt") || j.contains("actuallyHurt"),
                 viva.contains("knockback"),
                 Injertos.hayAlFinal(Injertos.VIVA, "hurtServer") || Eventos.hay(TRAS_HERIR),
-                viva.contains("dropAllDeathLoot"),
+                viva.contains("dropAllDeathLoot") || viva.contains("dropFromLootTable"),
                 viva.contains("dropExperience") || viva.contains("dropAllDeathLoot"),
                 s.contains("die") || Eventos.hay(DEJA_MORIR) || Eventos.hay(TRAS_MORIR)};
         int n = 0;

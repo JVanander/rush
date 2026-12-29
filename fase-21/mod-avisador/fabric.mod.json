@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "avisador",
+  "version": "1.0.0",
+  "name": "Avisador",
+  "description": "Cuenta los avisos de Fabric en la plataforma de prueba.",
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": { "main": ["avisador.Avisador"] },
+  "depends": { "fabric-api": "*" }
+}

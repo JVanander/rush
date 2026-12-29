@@ -12,8 +12,15 @@ el mod hace ese cambio con código (eso lo averigua cosechar.sh). Escribe:
     carpeta/informe.md         archivo por archivo, qué pasa con cada uno
 
 Con --sobre, además copia todo encima de un paquete ya hecho (el de fase-11/convertir).
+
+Un mod puede traer adentro paquetes de recursos que el jugador activa si quiere (resourcepacks/NOMBRE/).
+Ninguno se usa si no se pide, con --recursos o con la variable RUSH_RECURSOS:
+
+    RUSH_RECURSOS=clientsort:clientsort-dark-mode,otro_mod:otro     id del mod, dos puntos y la carpeta
+
+Si dos cambian lo mismo gana el último, y todos ganan sobre los mods.
 """
-import argparse, collections, hashlib, io, json, pathlib, re, shutil, zipfile
+import argparse, collections, hashlib, io, json, os, pathlib, re, shutil, zipfile
 
 # Condiciones de carga de Fabric que Horizon ya sabe contestar.
 CONDICIONES = {'fabric:' + x for x in ('true false not and or all_mods_loaded any_mod_loaded any_mods_loaded '
@@ -129,6 +136,64 @@ def archivos_de(jar, carpeta, formato):
     for capa in capas(jar, formato):
         r.update({n[len(capa):]: n for n in jar.namelist() if n.startswith(f'{capa}{carpeta}/') and not n.endswith('/')})
     return r
+
+
+# ---- Paquetes de recursos que un mod trae adentro ----
+DIBUJOS_ACEPTADOS = re.compile(r'assets/(?!minecraft/)|assets/minecraft/(atlases|items)/')  # lo demás de Minecraft no se deja tocar
+RUTA_DE_DIBUJO = re.compile(r'assets/[a-z0-9_-][a-z0-9_.-]*(?<!\.)/[a-z0-9_./-]+')
+RESERVADOS = {'rush', 'rush_contenido', 'horizon', 'neoforge', 'c'}  # nombres que no son de ningún mod de Fabric
+SE_SUMAN = re.compile(r'assets/[^/]+/(lang|atlases)/.+\.json')  # Minecraft junta los de todos los paquetes
+SIN_SUMAR = re.compile(r'assets/[^/]+/(sounds\.json|font/.+\.json)')  # estos también, pero aquí no se sabe hacerlo
+
+
+def segura(ruta):
+    """¿Ningún pedazo de la ruta está vacío ni sube de carpeta?"""
+    return not {'', '.', '..'} & set(ruta.split('/'))
+
+
+def pedidos(texto):
+    """Los paquetes que nombra RUSH_RECURSOS, en orden."""
+    lista = [x.strip() for x in texto.split(',') if x.strip()]
+    for x in lista:
+        if not re.fullmatch(r'[a-z0-9_-]+:[a-z0-9_./-]+', x) or not segura(x.split(':')[1]):
+            raise SystemExit(f'RUSH_RECURSOS: «{x}» no tiene la forma mod:paquete')
+        if lista.count(x) > 1:
+            raise SystemExit(f'RUSH_RECURSOS: «{x}» está repetido')
+    return lista
+
+
+class Incorporado:
+    """Una carpeta de un jar, que se lee como si fuera otro jar."""
+
+    def __init__(self, jar, raiz):
+        self.jar, self.raiz = jar, raiz
+        self.nombres = [n[len(raiz):] for n in jar.namelist() if n.startswith(raiz)]
+
+    def namelist(self):
+        return self.nombres
+
+    def read(self, n):
+        return self.jar.read(self.raiz + n)
+
+
+def con_codigo(o):
+    """¿Este dibujo de objeto pide una pieza que no es de Minecraft?"""
+    if isinstance(o, dict):
+        return propio(o.get('type')) or propio(o.get('property')) or any(map(con_codigo, o.values()))
+    return isinstance(o, list) and any(map(con_codigo, o))
+
+
+def sumar(ruta, textos):
+    """Un solo archivo con lo de todos; el más importante va al final."""
+    partes = [json.loads(t, strict=False) for t in textos]
+    if '/lang/' in ruta:
+        d = {k: v for p in partes for k, v in p.items()}
+    else:
+        fuentes = []
+        for p in partes:
+            fuentes += [s for s in p.get('sources', []) if s not in fuentes]
+        d = {'sources': fuentes}
+    return (json.dumps(d, indent=2, ensure_ascii=False) + '\n').encode()
 
 
 LARGO = 128                                                 # Horizon no lee comandos con más palabras que estas
@@ -268,7 +333,7 @@ class Preparador:
             else:
                 self.cerrar(ruta, None, None, [])
         for ruta, dentro in archivos_de(jar, 'assets', self.formato_dibujos).items():
-            if ruta != dentro and re.match(r'assets/(?!minecraft/)|assets/minecraft/(atlases|items)/', ruta):  # lo demás de Minecraft no se deja tocar
+            if ruta != dentro and DIBUJOS_ACEPTADOS.match(ruta):
                 self.archivos[ruta] = jar.read(dentro)
 
     def revisar_funcion(self, ruta, original):
@@ -553,6 +618,67 @@ class Preparador:
                 buscar(d)
                 self.agregar(n, d, f'etiqueta común que en Fabric trae Fabric API')
 
+    # ---- paquetes de recursos incorporados ----
+    def recursos(self, lista):
+        """Pone los dibujos de los paquetes pedidos como archivos propios, que ganan sobre los de cualquier jar."""
+        if not lista:
+            return
+        hay = collections.defaultdict(list)                 # mod:paquete -> jares que lo traen
+        for jar in self.jares.values():
+            mod = json.loads(jar.read('fabric.mod.json'), strict=False)['id']
+            for nombre in {m[1] for n in jar.namelist() if (m := re.fullmatch(r'resourcepacks/(.+)/pack\.mcmeta', n))}:
+                hay[f'{mod}:{nombre}'].append(jar)
+        for pedido in lista:
+            if len(hay.get(pedido, ())) != 1:
+                porque = 'lo traen varios jars' if pedido in hay else 'ningún mod lo trae'
+                raise SystemExit(f'RUSH_RECURSOS: «{pedido}»: {porque}. Hay: {", ".join(sorted(hay)) or "ninguno"}')
+        debajo = [(jar, archivos_de(jar, 'assets', self.formato_dibujos)) for jar in self.jares.values()]
+        puestos = set()
+        for pedido in lista:
+            pack = Incorporado(hay[pedido][0], f'resourcepacks/{pedido.split(":")[1]}/')
+            suyos = archivos_de(pack, 'assets', self.formato_dibujos)
+            nuevos = 0
+            if 'filter' in json.loads(pack.read('pack.mcmeta'), strict=False):
+                self.anotar(f'({pedido}) pack.mcmeta', 'rechazado', 'pide esconder archivos de otros paquetes, y eso no se hace')
+            if any(n.startswith('data/') and not n.endswith('/') for n in pack.namelist()):
+                self.anotar(f'({pedido}) data/', 'rechazado', 'de un paquete de recursos solo se usa assets/')
+            for ruta, dentro in sorted(suyos.items()):
+                if not RUTA_DE_DIBUJO.fullmatch(ruta) or not segura(ruta):
+                    self.anotar(f'({pedido}) {ruta}', 'sin uso', 'Minecraft no lee archivos con ese nombre')
+                    continue
+                contenido = pack.read(dentro)
+                antes = [self.archivos[ruta]] if ruta in puestos else [jar.read(de[ruta]) for jar, de in debajo if ruta in de]
+                porque = self.no_se_puede(ruta, contenido, antes)
+                if porque:
+                    self.anotar(f'({pedido}) {ruta}', 'rechazado', porque)
+                    continue
+                if antes and SE_SUMAN.fullmatch(ruta):
+                    contenido = sumar(ruta, antes + [contenido])
+                self.archivos[ruta] = contenido
+                self.anotar(ruta, 'recurso', f'de «{pedido}»')
+                puestos.add(ruta)
+                nuevos += 1
+                # Para Minecraft, el .mcmeta de una imagen tapada no cuenta para la que la tapa. Uno vacío dice lo mismo.
+                ficha = ruta + '.mcmeta'
+                if ruta.endswith('.png') and ficha not in suyos and (ficha in self.archivos or any(ficha in de for _, de in debajo)):
+                    self.archivos[ficha] = b'{}\n'
+                    self.anotar(ficha, 'recurso', f'vacío: «{pedido}» cambia la imagen y no trae este archivo')
+                    puestos.add(ficha)
+            if not nuevos:
+                raise SystemExit(f'RUSH_RECURSOS: «{pedido}» no trae nada que se pueda usar en Horizon')
+            print(f'{nuevos:5} archivos de {pedido}')
+
+    def no_se_puede(self, ruta, contenido, antes):
+        """Por qué no se puede usar ese archivo, o None."""
+        if not DIBUJOS_ACEPTADOS.match(ruta):
+            return 'cambia un dibujo de Minecraft, y eso Horizon no lo deja'
+        if ruta.split('/')[1] in RESERVADOS:
+            return 'usa un nombre reservado'
+        if antes and SIN_SUMAR.fullmatch(ruta):
+            return 'habría que juntarlo con el que ya existe, y este programa todavía no lo hace'
+        if re.fullmatch(r'assets/[^/]+/items/.+\.json', ruta) and con_codigo(json.loads(contenido, strict=False)):
+            return 'es un dibujo de objeto que usa código del mod'
+
     # ---- resultado ----
     def tomar(self, jar):
         """Horizon no deja excluir archivos de un jar, solo decir cuáles sí: todas las carpetas menos lo escondido."""
@@ -611,6 +737,7 @@ class Preparador:
 
 ESTADOS = {'igual': 'Horizon lo lee del jar tal como está', 'adaptado': 'se escribió una copia cambiada que gana sobre la del jar',
            'nuevo': 'no estaba en el jar: el mod lo hace con código o lo trae Fabric API',
+           'recurso': 'sale de un paquete de recursos pedido con RUSH_RECURSOS',
            'con el mod nativo': 'cargó porque el mod nativo registró lo que necesitaba',
            'espera': 'está bien, pero necesita que el mod nativo registre algo', 'apagado': 'el propio mod pide no cargarlo',
            'sin uso': 'Minecraft tampoco lo lee', 'rechazado': 'no se pudo adaptar', 'falló': 'Horizon se quejó al cargarlo'}
@@ -641,11 +768,14 @@ if __name__ == '__main__':
     p.add_argument('--formatos', nargs=2, type=int, required=True, help='los números de versión de los datos y de los dibujos de este Minecraft')
     p.add_argument('--salida', required=True)
     p.add_argument('--sobre', help='paquete de Horizon al que se le agrega todo')
+    p.add_argument('--recursos', default=os.environ.get('RUSH_RECURSOS', ''), help='paquetes de recursos incorporados que se activan: mod:paquete,mod:paquete')
     a = p.parse_args()
+    elegidos = pedidos(a.recursos)
     x = Preparador(a)
     x.revisar()
     x.del_codigo()
     x.etiquetas_comunes()
+    x.recursos(elegidos)
     x.escribir()
     if a.sobre:
         x.poner_sobre(a.sobre)

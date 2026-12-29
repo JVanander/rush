@@ -16,7 +16,7 @@ pub use capa::{Golpe, Hecho, Herida, Jugador, Mundo, Otra, Otras, Trozo, Turno, 
 pub use criaturas::{Prestada, V3};
 pub use pantalla::guardar;
 
-use bloques::toques::{self, comandos, cuerpo, golpes, mesas, momentos, tablero};
+use bloques::toques::{self, comandos, cuerpo, golpes, mesas, momentos, presencia, tablero};
 
 #[derive(Default)]
 struct Mod;
@@ -169,6 +169,8 @@ impl mod_api::Hooks for Mod {
     fn explosion_detonate(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::ExplosionDetonateEvent<'_>) { momentos::detona(h, e); }
     fn player_advancement_progress(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::PlayerAdvancementProgressEvent<'_>) { momentos::avanza_logro(h, e); }
     fn player_advancement_done(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::PlayerAdvancementDoneEvent<'_>) { momentos::logro(h, e); }
+    fn entity_join_level(&self, _: &mut dyn mod_api::ServerHost, e: &mut mod_api::EntityJoinLevelEvent<'_>) -> mod_api::Flow { presencia::llega(e); mod_api::Flow::Continue }
+    fn entity_leave_level(&self, _: &mut dyn mod_api::ServerHost, e: &mut mod_api::EntityLeaveLevelEvent<'_>) { presencia::se_va(e); }
     fn level_save(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::LevelSaveEvent<'_>) { momentos::guarda(h, e); }
     fn player_command(&self, h: &mut dyn mod_api::ServerHost, e: &mut mod_api::PlayerCommandEvent<'_>) -> mod_api::Flow { momentos::comando(h, e) }
     fn piston_pre(&self, h: &dyn mod_api::LevelHost, e: &mut mod_api::PistonPreEvent<'_>) -> mod_api::Flow { momentos::piston(h, false, &e.dimension, e.piston, e.direction, e.extending) }

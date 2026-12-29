@@ -184,13 +184,16 @@ public final class ServidorPuro {
         e.setDeltaMovement(d[15], d[16], d[17]);
     }
 
+    /** La edad con la que Horizon marca a un bebé que nunca crece, como el del zombi. Minecraft solo guarda que lo es. */
+    private static final int BEBE_SIEMPRE = Integer.MIN_VALUE / 2;
+
     /** En el mismo orden en que los escribe Rust. */
     static double[] datos(Entity e) {
         var p = e.position(); var v = e.getDeltaMovement(); var c = e.getBoundingBox();
         LivingEntity l = e instanceof LivingEntity x ? x : null;
         return new double[]{l == null ? 0 : l.getHealth(), l == null ? 0 : l.hurtTime, l == null ? 0 : l.deathTime, e.tickCount, e.fallDistance, e.onGround() ? 1 : 0,
                 e.getRemainingFireTicks(), e.getYRot(), e.getXRot(), l == null ? 0 : l.yHeadRot, l == null ? 0 : l.yBodyRot,
-                e instanceof AgeableMob a ? a.getAge() : 0,
+                e instanceof AgeableMob a ? a.getAge() : l != null && l.isBaby() ? BEBE_SIEMPRE : 0,
                 p.x, p.y, p.z, v.x, v.y, v.z, c.minX, c.minY, c.minZ, c.maxX, c.maxY, c.maxZ};
     }
 

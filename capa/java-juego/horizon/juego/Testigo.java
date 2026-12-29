@@ -152,7 +152,7 @@ final class Testigo {
     static void ambiente(String s) { if (anota()) guion.println("ambiente " + s); }
 
     /** Un mensaje de un mod para el cliente, con sus bytes. */
-    static void mensaje(String cual, byte[] b) { if (atento() || puro) hizo("mensaje " + cual + ' ' + Correo.hex(b)); }
+    static void mensaje(String cual, byte[] b) { if (Turnos.dentro()) return; /* el árbitro repite los turnos sin nadie conectado */ if (atento() || puro) hizo("mensaje " + cual + ' ' + Correo.hex(b)); }
 
     static void contesto(String que) { hizo("contesta " + que); }
 
@@ -227,6 +227,14 @@ final class Testigo {
         return d;
     }
 
+    /** Quién está viendo a esa criatura, por su conexión. */
+    static final Map<Integer, String> vistas = new java.util.HashMap<>();
+    static java.util.Set<Object> ven(int id, java.util.Set<Object> ahora) {
+        if (puro) return JugadorRust.presentes().stream().filter(j -> vistas.getOrDefault(id, "").contains(j.getStringUUID())).map(j -> (Object) j.connection).collect(java.util.stream.Collectors.toSet());
+        if (atento()) luces.add("ven " + id + JugadorRust.presentes().stream().filter(j -> ahora.contains(j.connection)).map(j -> " " + j.getStringUUID()).collect(java.util.stream.Collectors.joining()));
+        return ahora;
+    }
+
     static void herir(int id, String tipo, float cuanto, int directo, int quien) {
         hizo("hiere " + id + ' ' + tipo + ' ' + numero(cuanto) + ' ' + directo + ' ' + quien);
         if (!puro) Bloques.todo(() -> Salidas.herir(id, tipo, cuanto, directo, quien));
@@ -265,6 +273,7 @@ final class Testigo {
         switch (c[0]) {
             case "criatura" -> criaturas.put(Integer.parseInt(c[1]), HexFormat.of().parseHex(c[2]));
             case "cerca" -> cercanas.put(String.join(" ", java.util.Arrays.asList(c).subList(0, 8)), java.util.Arrays.stream(c).skip(8).mapToInt(Integer::parseInt).toArray());
+            case "ven" -> vistas.put(Integer.parseInt(c[1]), l);
             case "luz" -> luz.put(l.substring(0, l.lastIndexOf(' ')), Integer.parseInt(c[6]));
             case "esta" -> jugadores.put(c[1], java.util.Arrays.stream(c).skip(2).mapToDouble(Double::parseDouble).toArray());
             case "casa" -> casa = l;
@@ -273,7 +282,7 @@ final class Testigo {
         }
         return true;
     }
-    static void olvidarLoQueSupo() { criaturas.clear(); cercanas.clear(); luz.clear(); jugadores.clear(); }
+    static void olvidarLoQueSupo() { criaturas.clear(); cercanas.clear(); luz.clear(); jugadores.clear(); vistas.clear(); }
 
     static int luz(int cual, BlockPos p, int menos) {
         String que = "luz " + cual + ' ' + p.getX() + ' ' + p.getY() + ' ' + p.getZ() + ' ' + menos;

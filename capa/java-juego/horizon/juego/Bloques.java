@@ -93,6 +93,7 @@ public final class Bloques {
         entidades.olvidarTodo();
         pendientes.clear();
         Huespedes.olvidar();
+        Presencia.olvidar();
         senales.clear();
         Correo.olvidar();
         Mapas.olvidar();
@@ -399,7 +400,7 @@ public final class Bloques {
         return switch (que) {
             case CON_OBJETO -> b.useItemOn(s, n, j, mano, donde);
             case SIN_OBJETO -> b.useWithoutItem(n, j, donde);
-            case PONER_OTRO -> Toques.poneOtro(j, s, mano, donde) ? s.useOn(new net.minecraft.world.item.context.UseOnContext(j, mano, donde)) : InteractionResult.PASS;
+            case PONER_OTRO -> Toques.usoCambiado(s.getItem()) || Toques.poneOtro(j, s, mano, donde) ? s.useOn(new net.minecraft.world.item.context.UseOnContext(j, mano, donde)) : InteractionResult.PASS;
             case OBJETO_EN_BLOQUE -> s.useOn(new net.minecraft.world.item.context.UseOnContext(j, mano, donde));
             case EVENTO -> j instanceof JugadorRust s1 ? Comienzo.de(() -> s1.gameMode.useItemOn(s1, n, s, mano, donde)) : Eventos.<InteractionResult>disparar(Eventos.BLOQUE, InteractionResult.PASS, j, n, mano, donde);
             case EVENTO_OBJETO -> j instanceof JugadorRust s1 ? Toques.antesDeUsar(s1, n, s, mano) : Eventos.<InteractionResult>disparar(Eventos.OBJETO, InteractionResult.PASS, j, n, mano);

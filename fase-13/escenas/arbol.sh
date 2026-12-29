@@ -25,7 +25,7 @@ ver "agachado, corta solo uno" '^4 ' "$(cuantos minecraft:oak_log) troncos"
 # Con hacha de piedra, un tronco son 15 turnos y cinco son 75. Apuntar agrega unos 20 a cada uno, y varía.
 ver "cortar el árbol entero toma más tiempo que cortar un tronco" '^sí' "$([ $((entero - uno)) -gt 30 ] && echo sí || echo no): $entero turnos y $uno turnos"
 
-arbol; hacer "fallingtree toggle"; ver "un comando del mod lo apaga, y lo dice sobre la barra" 'actionbar":"FallingTree disabled' "$(ctl messages)"
+arbol; hacer "fallingtree toggle"; ver "un comando del mod lo apaga, y lo dice sobre la barra" 'actionbar":"FallingTree disabled' "$(esperar 4 'FallingTree disabled' ctl messages)"
 picar > /dev/null; sleep 0.3; ver "apagado, corta solo uno" '^4 ' "$(cuantos minecraft:oak_log) troncos"
 hacer "fallingtree toggle"; arbol; picar > /dev/null; sleep 0.5
 ver "y el mismo comando lo prende" '^0 ' "$(cuantos minecraft:oak_log) troncos"

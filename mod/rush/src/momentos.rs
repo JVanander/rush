@@ -36,17 +36,19 @@ const LOGRO: i32 = 26;
 static MOMENTOS: OnceLock<u32> = OnceLock::new();
 pub fn conectar(j: &Java) -> Result<()> { let _ = MOMENTOS.set(j.entero(M::QueMomentos, &[])? as u32); Ok(()) }
 /// No espera a Java: el mundo puede hacer todo esto antes de que haga falta.
-fn hay(cual: i32) -> bool { MOMENTOS.get().is_some_and(|m| m & 1 << cual != 0) }
+pub(super) fn hay(cual: i32) -> bool { MOMENTOS.get().is_some_and(|m| m & 1 << cual != 0) }
+/// Lo mismo, pero mientras Java arranca dice que sí: es para lo que se anota y se cuenta después.
+pub(super) fn quizas(cual: i32) -> bool { MOMENTOS.get().map_or_else(|| crate::encendido() && std::env::var_os("RUSH_MODS").is_some() && JAVA.get().is_none_or(Option::is_some), |m| m & 1 << cual != 0) }
 
 /// Lo que depende de cada momento. Ver Momentos.pasa.
 #[derive(Default)]
-struct Dato<'a> { a: i32, b: i32, texto: &'a str, cosa: Option<&'a ItemStack>, p: [f64; 3] }
+pub(super) struct Dato<'a> { pub a: i32, pub b: i32, pub texto: &'a str, pub cosa: Option<&'a ItemStack>, pub p: [f64; 3] }
 
 const NO: i32 = 1;
 const DISTINTO: i32 = 2;
 
 /// Le cuenta a Java que pasó. `quien` es el jugador al que le pasó, si fue a uno. Devuelve qué contestó y qué dejó distinto.
-fn pasa(h: &mut dyn ServerHost, quien: Option<u128>, cual: i32, t: Dato<'_>) -> (i32, Option<Vec<u8>>) {
+pub(super) fn pasa(h: &mut dyn ServerHost, quien: Option<u128>, cual: i32, t: Dato<'_>) -> (i32, Option<Vec<u8>>) {
     if !hay(cual) { return (0, None); }
     let Some(nivel) = h.level(SUPERFICIE) else { return (0, None) };
     if let Some(q) = quien && h.player(q).and_then(|p| p.level(&*h)) != Some(nivel) { return (0, None); }

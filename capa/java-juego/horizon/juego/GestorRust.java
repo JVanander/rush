@@ -42,14 +42,14 @@ final class GestorRust extends PersistentEntitySectionManager<Entity> {
         criaturas.poner(lugar, e, () -> avisos.onSectionChange(e), razon -> {
             PreguntasRust.murio(lugar);
             avisos.onTickingEnd(e);
-            avisos.onTrackingEnd(e);
+            Eventos.sin(Presencia.DESCARGA, () -> avisos.onTrackingEnd(e));
             if (razon.shouldDestroy()) avisos.onDestroyed(e);
             conocidas.remove(e.getUUID());
             e.setLevelCallback(EntityInLevelCallback.NULL);
             criaturas.poner(lugar, null);
         });
         avisos.onCreated(e);
-        avisos.onTrackingStart(e);
+        Eventos.sin(Presencia.CARGA, () -> avisos.onTrackingStart(e)); // a los mods les avisa Presencia, una sola vez y para todas
         avisos.onTickingStart(e);
         return true;
     }

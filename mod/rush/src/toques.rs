@@ -30,6 +30,8 @@ pub mod lluvia;
 pub mod avisos;
 #[path = "momentos.rs"]
 pub mod momentos;
+#[path = "presencia.rs"]
+pub mod presencia;
 
 // ---- Lo que hay que saber una sola vez ----
 
@@ -217,6 +219,7 @@ pub fn empieza_el_tic(h: &mut dyn ServerHost) {
         if !ENTRAN.lock().unwrap().is_empty() { recibir(h); }
         mensajes(h);
         momentos::pendientes(h);
+        presencia::contar(h, true);
         if escuchan(TIC_JUGADOR) { tic_de_los_jugadores(h); }
         if HAY_QUE_ANULAR.load(Relaxed) { mirar_alrededor(h); }
     }
@@ -823,6 +826,7 @@ pub fn pisar(e: &BlockStepOnEvent<'_>) {
 pub(super) fn fin_del_tick(h: &mut dyn ServerHost, nivel: LevelRef) {
     recordar_efectos(h, nivel);
     golpes::fin_del_tic(h, nivel);
+    presencia::contar(h, false);
     for (id, es_jugador, s, p) in std::mem::take(&mut *PISADAS.lock().unwrap()) {
         let quien = if es_jugador { let Some(q) = jugador_con(h, nivel, id as u32) else { continue }; Some(q) } else { None };
         let m = mano_todo(h, nivel);

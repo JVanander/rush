@@ -120,6 +120,16 @@ final class Correo {
         return c.equals("-") ? null : delServidor(new Carta(entiendo(List.of(c.split(","))), null, null));
     }
 
+    /** Antes de entrar, los mods de los dos lados se ponen de acuerdo: ver Saludo. Se busca por su nombre porque puede no haber cliente. */
+    static void saludar(JugadorRust j) {
+        try {
+            var m = Class.forName("horizon.juego.Saludo", true, Correo.class.getClassLoader()).getDeclaredMethod("entre", JugadorRust.class);
+            m.setAccessible(true);
+            m.invoke(null, j);
+        } catch (ClassNotFoundException e) { /* un servidor solo */ }
+        catch (ReflectiveOperationException e) { Bloques.avisar("los mods no se pudieron saludar antes de entrar: " + (e.getCause() == null ? e : e.getCause())); }
+    }
+
     /** Entró el jugador de este equipo: el cliente se entera antes que de cualquier otra cosa. */
     static synchronized void entra(UUID quien, String nombre, int id) {
         alCliente.clear();
