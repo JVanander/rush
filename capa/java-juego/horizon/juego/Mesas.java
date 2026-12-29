@@ -176,7 +176,8 @@ public final class Mesas {
         return (Injertos.cambiado(Injertos.YUNQUE, "createResult") ? YUNQUE : 0) | (Injertos.cambiado(Injertos.YUNQUE, "onTake") ? SACA : 0)
                 | (Injertos.cambiado(Injertos.ENCANTAR, "clickMenuButton") || Injertos.cambiado(Injertos.JUGADOR, "onEnchantmentPerformed") ? ENCANTA : 0)
                 | (Injertos.cambiado(Injertos.ORBE, "canMerge") || Injertos.cambiado(Injertos.ORBE, "merge") ? ORBES : 0)
-                | (Injertos.cambiado(Injertos.JUGADOR_SERVIDOR, "drop") || Injertos.cambiado(Injertos.JUGADOR, "drop") || Injertos.cambiado(Injertos.VIVA, "createItemStackToDrop") ? LANZA : 0);
+                | (Injertos.cambiado(Injertos.JUGADOR_SERVIDOR, "drop") || Injertos.cambiado(Injertos.JUGADOR, "drop") || Injertos.cambiado(Injertos.VIVA, "createItemStackToDrop") ? LANZA : 0)
+                | Puertas.cuales();
     }
 
     // ---- El árbitro ----

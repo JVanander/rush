@@ -263,6 +263,46 @@ public final class Injertos {
         return (T) ahora;
     }
 
+    /**
+     * Qué contestan los mods justo después de una llamada que hace un método: la vez número {@code vez}, desde 0, que llama a {@code llamada}.
+     * Para lo que un mod cambia del valor de una expresión cuando el resto del método lo hace Horizon. Sin mods devuelve {@code original}.
+     */
+    public static boolean trasLlamada(String clase, String metodo, String llamada, int vez, boolean original) {
+        boolean ahora = original;
+        try {
+            if (Puente.cargador == null) return original;
+            Class<?> c = Puente.cargador.loadClass(clase);
+            byte[] bytes = Puente.cargador.parchadas.get(clase);
+            if (bytes == null) return original;
+            ClassNode n = new ClassNode();
+            new ClassReader(bytes).accept(n, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            for (var m : n.methods) {
+                if (!es(m, metodo)) continue;
+                int van = -1;
+                for (var i : m.instructions) {
+                    if (!(i instanceof MethodInsnNode l)) continue;
+                    if (l.name.equals(llamada)) { van++; continue; }
+                    if (van != vez || !l.owner.equals(n.name) || !l.name.matches(METIDO) || !l.name.startsWith("modify")) {
+                        // Otra llamada de Minecraft: lo que venga después ya no es de la nuestra.
+                        if (van == vez && !l.name.matches(METIDO)) break;
+                        continue;
+                    }
+                    Class<?>[] tipos = MethodType.fromMethodDescriptorString(l.desc, Puente.cargador).parameterArray();
+                    if (tipos.length == 0 || tipos[0] != boolean.class) continue;
+                    Method que = c.getDeclaredMethod(l.name, tipos);
+                    que.setAccessible(true);
+                    Object[] con = new Object[tipos.length];
+                    con[0] = ahora;
+                    for (int k = 1; k < con.length; k++) con[k] = vacio(tipos[k]);
+                    ahora = (boolean) que.invoke(null, con);
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError x) {
+            System.err.println("[rush] no se pudo preguntar a un mod por " + clase + '.' + metodo + ": " + x);
+        }
+        return ahora;
+    }
+
     /** ¿Algún mod reemplaza una de las llamadas que hace ese método? */
     public static boolean redirige(String clase, String metodo) { return CAMBIOS.computeIfAbsent(clase + '.' + metodo, k -> buscarCambios(clase, metodo)).stream().anyMatch(i -> i.que.getName().startsWith("redirect$")); }
 

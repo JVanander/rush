@@ -184,7 +184,7 @@ pub fn suelta(h: &mut dyn ServerHost, e: &mut LivingDropsEvent<'_>) -> Flow {
         let Some(stack) = de_bytes(stack).and_then(|c| ItemStack::from_nbt(&*h_de(m), &c)) else { continue };
         // La que ya iba a salir conserva todo lo demás: quién la puede recoger, cuánto dura.
         v.push(match e.drops.get(cual as usize) {
-            Some(x) if cual >= 0 => { let mut x = x.clone(); x.stack = stack; x }
+            Some(x) if cual >= 0 => { let mut x = x.clone(); x.stack = stack; x.velocity = [n[3], n[4], n[5]]; x }
             _ => ItemDrop::new(stack, [n[0], n[1], n[2]], [n[3], n[4], n[5]], n[6].max(0.0) as u32),
         });
     }

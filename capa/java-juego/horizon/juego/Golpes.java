@@ -391,6 +391,9 @@ public final class Golpes {
             Bloques.anotar(JugadorRust.conNumero(id), Bloques.azar(), "suelta", 0, 0, 0, id, clase, tipo, directo, quien, Toques.hex(cosas));
             LivingEntity v = elQueSuelta(id, clase);
             if (v == null) return null;
+            // Un mod puede cambiar hacia dónde vuela lo que suelta un jugador sin tocar qué suelta.
+            boolean aventado = v instanceof JugadorRust && Injertos.cambiado(Injertos.VIVA, AVENTAR);
+            if (!aventado && !cambiaBotin()) { Bloques.contestar("igual"); Bloques.cerrarEntrada(); return null; }
             Entity a = alguien(quien);
             DamageSource d = fuente(tipo, directo == quien ? a : null, a);
             List<ItemStack> eran = new ArrayList<>(), copias = new ArrayList<>();
@@ -427,6 +430,16 @@ public final class Golpes {
                 byte[] x = Bloques.item(e.getItem());
                 Vec3 m = e.getDeltaMovement();
                 double[] p = cual >= 0 ? donde.get(cual) : new double[]{e.getX(), e.getY(), e.getZ(), m.x, m.y, m.z, Interno.<Integer>leer(ItemEntity.class, "pickupDelay", e)};
+                if (aventado && cual >= 0) {
+                    // Lo aventaría Minecraft así al morir (al azar, todo alrededor): corre el método entero, con lo de los mods.
+                    v.getRandom().setSeed(hora + n);
+                    ItemEntity x2 = v.createItemStackToDrop(e.getItem().copy(), true, false);
+                    if (x2 != null) {
+                        Vec3 impulso = x2.getDeltaMovement();
+                        p = p.clone(); p[3] = impulso.x; p[4] = impulso.y; p[5] = impulso.z;
+                        igual = false;
+                    }
+                }
                 out.writeInt(cual); out.writeInt(x.length); out.write(x);
                 for (double k : p) out.writeDouble(k);
             }
@@ -435,6 +448,12 @@ public final class Golpes {
             Bloques.cerrarEntrada();
             return igual ? null : b.toByteArray();
         } finally { Bloques.salir(antes, 0); }
+    }
+
+    private static final String AVENTAR = "createItemStackToDrop";
+    private static boolean cambiaBotin() {
+        var viva = Injertos.cambiados(Injertos.VIVA);
+        return viva.containsKey("dropAllDeathLoot") || viva.containsKey("dropFromLootTable");
     }
 
     private static int sinExperiencia, original;
@@ -480,7 +499,7 @@ public final class Golpes {
                 viva.contains("actuallyHurt") || j.contains("actuallyHurt"),
                 viva.contains("knockback"),
                 Injertos.hayAlFinal(Injertos.VIVA, "hurtServer") || Eventos.hay(TRAS_HERIR),
-                viva.contains("dropAllDeathLoot") || viva.contains("dropFromLootTable"),
+                viva.contains("dropAllDeathLoot") || viva.contains("dropFromLootTable") || Injertos.cambiado(Injertos.VIVA, AVENTAR),
                 viva.contains("dropExperience") || viva.contains("dropAllDeathLoot"),
                 s.contains("die") || Eventos.hay(DEJA_MORIR) || Eventos.hay(TRAS_MORIR)};
         int n = 0;

@@ -22,6 +22,8 @@ pub mod golpes;
 pub mod mapas;
 #[path = "mesas.rs"]
 pub mod mesas;
+#[path = "puertas.rs"]
+pub mod puertas;
 #[path = "cuerpo.rs"]
 pub mod cuerpo;
 #[path = "lluvia.rs"]
