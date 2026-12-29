@@ -219,6 +219,7 @@ pub fn empieza_el_tic(h: &mut dyn ServerHost) {
         if !ENTRAN.lock().unwrap().is_empty() { recibir(h); }
         mensajes(h);
         momentos::pendientes(h);
+        momentos::contar_recarga(h);
         presencia::contar(h, true);
         if escuchan(TIC_JUGADOR) { tic_de_los_jugadores(h); }
         if HAY_QUE_ANULAR.load(Relaxed) { mirar_alrededor(h); }

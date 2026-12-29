@@ -58,7 +58,7 @@ public final class Momentos {
     // Los mismos números que en momentos.rs.
     static final int EMPIEZA = 0, SIGUE = 1, SUELTA = 2, TERMINA = 3, PIERDE_EFECTO = 4, MONTA = 5, BAJA = 6, REVIVE = 7, SE_ACUESTA = 8, SE_LEVANTA = 9, ABRE = 10,
             VA_A_RECOGER = 11, RECOGIO = 12, PONE = 13, ROMPE = 14, EXPLOTA = 15, DETONA = 16, GUARDA = 17, COMANDO = 18, VUELVE = 19, MUNICION = 20, TENSA = 21, DISPARA = 22, USO = 23, AVANZA_LOGRO = 25, LOGRO = 26,
-            LLEGA = 27, SE_VA = 28, EMPIEZA_A_VER = 29, DEJA_DE_VER = 30;
+            LLEGA = 27, SE_VA = 28, EMPIEZA_A_VER = 29, DEJA_DE_VER = 30, RECARGA = 31;
 
     /** Lo que un mod dejó distinto en el último momento: un objeto, o qué queda de una explosión. */
     private static byte[] queda;
@@ -104,6 +104,7 @@ public final class Momentos {
             case EMPIEZA -> { j.usando(mano(a), b); try { yield no(Injertos.correr(() -> j, Injertos.VIVA, "startUsingItem", mano(a))); } finally { j.stopUsingItem(); } }
             case SIGUE -> { j.usando(mano(a), b); try { yield no(Injertos.correr(() -> j, Injertos.VIVA, "updateUsingItem", j.getItemInHand(mano(a)))); } finally { j.stopUsingItem(); } }
             case SUELTA -> { j.usando(mano(a), b); try { yield no(Injertos.correr(() -> j, Injertos.VIVA, "releaseUsingItem")); } finally { j.stopUsingItem(); } }
+            case RECARGA -> { Recarga.avisar(); yield 0; }
             case TERMINA -> {
                 // Lo que tenía antes de gastarlo ya no está en la mano: viene en "texto" quién era.
                 ItemStack antes = new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(texto)));
@@ -364,6 +365,7 @@ public final class Momentos {
                 {EXPLOSION, "explode", EXPLOSION, "hurtEntities"}, {Injertos.MUNDO, "save"}, {COMANDOS, "performCommand"}, {Injertos.JUGADOR_SERVIDOR, "triggerDimensionChangeTriggers"},
                 {Injertos.JUGADOR, "getProjectile"}, {ARCO, "use"}, {ARCO, "releaseUsing"}, {}, {PISTON, "triggerEvent"}, {LOGROS, "award"}, {LOGROS, "award"}};
         int r = 0;
+        if (Recarga.interesa()) r |= 1 << RECARGA;
         for (int i = 0; i < donde.length; i++) for (int k = 0; k < donde[i].length; k += 2) if (Injertos.cambiado(donde[i][k], donde[i][k + 1])) r |= 1 << i;
         // Los cuatro de la presencia llegan casi siempre por un aviso de Fabric.
         if (Presencia.interesa(Presencia.CARGA, Presencia.NIVEL, "onTrackingStart")) r |= 1 << LLEGA;

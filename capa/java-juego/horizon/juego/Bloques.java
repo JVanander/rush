@@ -724,6 +724,8 @@ public final class Bloques {
         // La barrita y el dibujo del globo los puede cambiar un mod en todos los objetos a la vez.
         if (Injertos.hay(Injertos.PILA, "isBarVisible") || Injertos.hay(Item.class.getName(), "isBarVisible")) bits |= 1 << 6;
         if (Injertos.hay(Injertos.PILA, "getTooltipImage")) bits |= 1 << 8;
+        // Igual al terminar de comer o beber: un mod puede haberlo cambiado en la pila, para cualquier objeto.
+        if (System.getenv("RUSH_SIN_ENCANTOS") == null && Injertos.hay(Injertos.PILA, "finishUsingItem")) bits |= 1 << 2;
         if (Injertos.hay(Injertos.JUGADOR, "itemAttackInteraction")) bits |= 1 << 10; // después de cada golpe, con lo que sea
         if ((bits & 1) != 0) bits |= 1 << DE_OBJETO.length; // tiene su propio uso, lo haga Java o lo haga Horizon
         // Un objeto que solo sirve para colocar su bloque lo coloca Horizon.

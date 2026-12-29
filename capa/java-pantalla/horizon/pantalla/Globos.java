@@ -47,7 +47,7 @@ public final class Globos {
     }
 
     /** ¿Algún mod retoca el globo de cualquier objeto? */
-    public static boolean hayRetoques() { return Eventos.hay(Eventos.AYUDA) || hayInjertos(); }
+    public static boolean hayRetoques() { return Eventos.hay(Eventos.AYUDA) || hayInjertos() || GloboEntero.hace(); }
     /** ¿Alguno lo hace metiéndose en el método de Minecraft, en vez de usar el aviso de Fabric? */
     public static boolean hayInjertos() { return Injertos.hay(Injertos.PILA, LINEAS); }
     private static final String LINEAS = "getTooltipLines";
@@ -75,8 +75,12 @@ public final class Globos {
             Map<Component, Integer> eran = new IdentityHashMap<>();
             for (String t : van.split("\n", -1)) { Component c = Component.literal(t); eran.put(c, l.size()); l.add(c); }
             ItemStack s = Vista.leerItem(item);
-            Eventos.disparar(Eventos.AYUDA, null, s, contexto(), modo(avanzado, creativo), l);
-            if (hayInjertos()) l = injertar(s, modo(avanzado, creativo), l);
+            // Si un mod cambió el nombre o los encantamientos, el globo entero lo arma Minecraft. Ahí ya corren su aviso y sus injertos.
+            if (GloboEntero.hace()) l = GloboEntero.armar(s, contexto(), modo(avanzado, creativo), l);
+            else {
+                Eventos.disparar(Eventos.AYUDA, null, s, contexto(), modo(avanzado, creativo), l);
+                if (hayInjertos()) l = injertar(s, modo(avanzado, creativo), l);
+            }
             boolean igual = l.size() == eran.size();
             for (int i = 0; igual && i < l.size(); i++) igual = eran.getOrDefault(l.get(i), -1) == i;
             if (igual) return null;

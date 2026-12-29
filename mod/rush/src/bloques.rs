@@ -783,7 +783,7 @@ pub fn al_usar(h: HostSide, e: &mut UseItemOnBlockEvent<'_>) -> Flow {
 /// Lo que llama `Hooks::living_entity_use_item_finish`: lo que agrega un objeto del mod al terminar de comerlo.
 pub fn al_terminar(h: HostSide, e: &mut LivingEntityUseItemFinishEvent<'_>) {
     let HostSide::Server(h) = h else { return };
-    if e.entity.is_some() || !objeto_importa(e.stack, 4) { return; }
+    if e.entity.is_some() || !(objeto_importa(e.stack, 4) || termina_en_java(&*h, e.stack)) { return; }
     let Some((m, quien)) = el_que_actua(h) else { return };
     let Some(item) = e.stack.to_nbt(&*h_de(m)).and_then(|n| a_bytes(&n)) else { return };
     QUEDA.set(None);
@@ -792,6 +792,17 @@ pub fn al_terminar(h: HostSide, e: &mut LivingEntityUseItemFinishEvent<'_>) {
         j.largo(M::Terminar, &[obj(&bytes(j.vm, Some(&item))?), z(e.hand == Hand::Off), l(hora), l(azar)])
     });
     if let (Some(_), Some(queda)) = (r, QUEDA.take()) { *e.result = queda; }
+}
+
+/// Los objetos de Minecraft no están en `OBJETOS`. Un mod puede cambiar en la pila lo que pasa al terminar
+/// de usar cualquiera: a Java se le pregunta una vez por cada uno.
+fn termina_en_java(h: &dyn Host, s: &ItemStack) -> bool {
+    static YA: std::sync::Mutex<Option<HashMap<ItemKey, bool>>> = std::sync::Mutex::new(None);
+    let Some(j) = JAVA.get().and_then(Option::as_ref) else { return false };
+    *YA.lock().unwrap().get_or_insert_default().entry(s.item()).or_insert_with(|| {
+        let id = jvm::entrar(j.vm).and_then(|env| Ok(env.new_string(s.item().id(h).to_string())?));
+        id.and_then(|t| j.entero(M::GanchosObjeto, &[obj(&t)])).is_ok_and(|b| b & 4 != 0)
+    })
 }
 
 /// Lo que llama `Hooks::consume_effect`: los efectos de comer que inventó un mod.
