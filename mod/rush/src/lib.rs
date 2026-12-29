@@ -202,6 +202,7 @@ impl mod_api::Hooks for Mod {
     fn should_apply_effect_tick_this_tick(&self, h: &dyn mod_api::Host, e: &mut mod_api::ShouldApplyEffectTickThisTickEvent) { toques::efecto_toca(h, e); }
     fn apply_effect_tick(&self, h: &dyn mod_api::Host, e: &mut mod_api::ApplyEffectTickEvent<'_>) { toques::efecto_tic(h, e); }
     fn can_eat_with_player(&self, h: &dyn mod_api::Host, e: &mut mod_api::CanEatWithPlayerEvent<'_>) -> Option<bool> { toques::puede_comer(h, e) }
+    fn tags_updated(&self, _: mod_api::HostSide, e: &mut mod_api::TagsUpdatedEvent) { momentos::recarga(e); }
     fn item_tooltip(&self, h: &dyn mod_api::ClientHost, e: &mut mod_api::ItemTooltipEvent<'_>) { toques::retocar_globo(h, e); }
     fn render_tooltip_gather_components(&self, h: &dyn mod_api::ClientHost, e: &mut mod_api::RenderTooltipGatherComponentsEvent<'_>) -> mod_api::Flow { toques::armar_globo(h, e); mod_api::Flow::Continue }
 

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "pruebaencantos",
+  "version": "1.0.0",
+  "name": "Prueba de objetos",
+  "description": "Cambia lo que pasa al terminar de comer y anota los avisos, en la plataforma de prueba.",
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": { "main": ["prueba.Prueba"], "client": ["prueba.PruebaCliente"] },
+  "mixins": ["prueba.mixins.json"],
+  "depends": { "fabric-api": "*" }
+}

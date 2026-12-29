@@ -32,6 +32,7 @@ const USO: i32 = 23;
 const PISTON: i32 = 24;
 const AVANZA_LOGRO: i32 = 25;
 const LOGRO: i32 = 26;
+pub(super) const RECARGA: i32 = 31;
 
 static MOMENTOS: OnceLock<u32> = OnceLock::new();
 pub fn conectar(j: &Java) -> Result<()> { let _ = MOMENTOS.set(j.entero(M::QueMomentos, &[])? as u32); Ok(()) }
@@ -73,6 +74,17 @@ fn jugador_n(h: &dyn ServerHost, id: Option<i32>) -> Option<u128> {
     }
 }
 fn bloque(p: [i32; 3]) -> [f64; 3] { p.map(|n| n as f64) }
+
+// ---- /reload ----
+
+/// Horizon avisa en medio de la recarga, cuando todavía no se puede tocar el mundo: se anota y se cuenta en el tic que sigue.
+static RECARGADO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub fn recarga(e: &TagsUpdatedEvent) {
+    if matches!(e.cause, TagsUpdateCause::ServerDataLoad { reload: true }) { RECARGADO.store(true, std::sync::atomic::Ordering::Relaxed); }
+}
+pub(super) fn contar_recarga(h: &mut dyn ServerHost) {
+    if RECARGADO.swap(false, std::sync::atomic::Ordering::Relaxed) { pasa(h, None, RECARGA, Dato::default()); }
+}
 
 // ---- Usar algo poco a poco ----
 
