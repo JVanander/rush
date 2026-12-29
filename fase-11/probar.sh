@@ -113,4 +113,4 @@ else
 fi
 cat "$SALIDA"/{a,b}.log
 echo; echo "$(cat "$SALIDA"/{a,b}.log | grep -c '^  bien') bien, $(cat "$SALIDA"/{a,b}.log | grep -c '^  FALLÓ') fallos, $((SECONDS - antes)) s"
-! cat "$SALIDA"/{a,b}.log | grep -q '^  FALLÓ'
+! grep -q '^  FALLÓ' "$SALIDA"/{a,b}.log

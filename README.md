@@ -472,6 +472,7 @@ No. Todo se genera en tu computadora con tu copia, y nada de eso se sube aquí.
 | [`fase-21/`](fase-21/README.md) | Quién llega al mundo, quién lo ve, y el saludo entre las dos mitades de cada mod |
 | [`instalar.sh`](instalar.sh) y [`packs/`](packs/) | Instala todo con una orden, y la lista de mods que usa |
 | [`probar.sh`](probar.sh) | Todas las pruebas que se juegan en Horizon, en una sola ronda |
+| [`comprobar.sh`](comprobar.sh) | Lo que se revisa en segundos y sin abrir el juego: scripts, Python y las firmas entre Rust y Java |
 | [`docs/cambios.md`](docs/cambios.md) | Registro de lo pequeño que cambia entre fases |
 | [`mod/`](mod/README.md) | El mod nativo para Horizon, que crece desde la fase 9. **Lo más avanzado del proyecto** |
 | [`capa/`](capa/README.md) | El código de Java que comparten las fases 2 y 4 a 21 |

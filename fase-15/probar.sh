@@ -17,4 +17,4 @@ sleep 20; [ "$(awk '/MemAvailable/ {print int($2 / 1048576)}' /proc/meminfo)" -g
 SALIDA=$S/todas bash ../fase-11/probar.sh especies > "$S/todas.log" 2>&1 &
 wait
 cat "$S"/{mods,todas}.log
-! cat "$S"/{mods,todas}.log | grep -q '^  FALLÓ'
+! grep -q '^  FALLÓ' "$S"/{mods,todas}.log

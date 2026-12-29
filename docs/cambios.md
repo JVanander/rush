@@ -4,6 +4,15 @@ Lo pequeño que va cambiando entre una fase y otra. Las entregas grandes tienen 
 
 ## Diciembre de 2026
 
+### Revisar sin abrir el juego
+
+[`comprobar.sh`](../comprobar.sh) revisa en unos 6 segundos lo que antes se notaba recién al jugar, o no se notaba:
+
+- **Las firmas entre Rust y Java.** Rust nombra cada función de Java con un texto que el compilador no revisa. [`mod/firmas.py`](../mod/firmas.py) busca las 197 en los jars, y compara las 41 funciones que Java le pide a Rust. Una se escribe de otra forma y queda sin revisar: el programa dice cuál.
+- **Los scripts y el código de Python**, con `shellcheck` y `ruff`. Solo cuentan los avisos que suelen ser fallas. Los 9 que ya estaban van en una lista, y uno más en el mismo archivo ya es una falla.
+
+No reemplaza a `probar.sh`: aquí no se juega nada.
+
 ### Armar y probar tarda menos
 
 Medimos cada orden del armado y de las pruebas, con 98 mods, para ver en qué se iba el tiempo.
